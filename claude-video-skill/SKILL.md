@@ -90,6 +90,7 @@ description: コードで作る動画(HyperFrames・three.js・Canvas・ffmpeg)�
 | **未検証** | 映画の技法辞書(`references/cinematic/`・`cin.py`)/スタイル辞書(`references/styles/`・`style.py`)/2D の質感部品(`depth-and-texture.md`)/人型部品(`character-acting.md`・`puppet.js`)/3D の品質基準の試験値(`3d-quality/`。既定値・ライセンスは一次情報で確認済み、試験値は未検証)/仕上げ(`look_pass.sh`)/審査役の型 |
 | **2026-11 の教訓**(担当の運用・音ハメ・歌詞時刻・人型・Suno・Windows・未解決) | `references/lessons-2026-11.md`(試作の `tools/mix_sfx_over_song.py`) |
 | 記録 | `references/case-notes.md`(他人の作例)/`references/prompt-templates.md`(雛形 A〜F)/`NOTICES.md`(ライセンス)/`archive/`(旧本体 `handbook.md` と旧版。実験の数字・ナレーションの設計・検討中の道具 ArtCraft) |
+| Windows(ローカル PC) | `references/windows-setup.md`(Git Bash での準備、環境変数 `PYTHON` / `FLUIDSYNTH` の指定、python の探し方 `tools/env.sh`、注意点) |
 
 ## 7. 未確定(正直に)
 - §0 の判定はどれも1回・1人。effort だけの優劣は確定していない(`archive/handbook.md` §16-7c。通しの映像では Opus 5.5 / high が選ばれたが、モデルと同時に変えた比較)。絵の「ポリゴンくささ」(コード描画の質感)は未解決(`references/lessons-2026-11.md` §4b)。
