@@ -3,7 +3,7 @@ import "./style.css";
 import App from "./App";
 import { Headless } from "./headless";
 import { hosted } from "./host";
-import { hot, listProjects, open, openSaved } from "./persist";
+import { embedded, hot, listProjects, open, openSaved } from "./persist";
 import { readAny } from "../ai/any";
 import { sanitize } from "../engine/sanitize";
 import { P, time, toast, U } from "./store";
@@ -13,7 +13,7 @@ declare global { interface Window { HAKUDO?: { headless: Headless; open(json: st
 async function embeddedProject(text: string): Promise<void> {
   try {
     const p = sanitize(readAny(text)).project, had = (await listProjects().catch(() => [])).find((x) => x.id === p.id); if (had) { await openSaved(had.id); return; }
-    const as = JSON.parse(document.getElementById("hk-assets")?.textContent || "{}") as Record<string, string>, blobs = new Map(Object.entries(as).map(([id, u]) => { const [h, d] = u.split(",") as [string, string], s = atob(d), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return [id, new Blob([b], { type: /data:([^;]+)/.exec(h)?.[1] ?? "" })] as const; }));
+    const blobs = embedded(document.getElementById("hk-assets")?.textContent ?? "");
     await open(p, blobs);
   } catch (e) { console.error(e); toast((e as Error).message, "bad"); }
 }

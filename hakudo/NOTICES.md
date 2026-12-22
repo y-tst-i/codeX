@@ -12,6 +12,14 @@ HAKUDO で作った動画は、仕事にも自由に使えます。内蔵の素�
 
 画面から案内している ACE Music（acemusic.ai）は別のサービスです。v1.5 系で作った曲は無料プランでも商用利用でき表記不要、というのは 2026年12月に[規約](https://acemusic.ai/terms)で確かめた内容です。使う前に、最新の規約を見てください。
 
+## 声
+
+声は入っていません。吹き込みは、お使いのパソコンの [AivisSpeech](https://github.com/Aivis-Project/AivisSpeech-Engine) に文を渡して作ります。使える範囲とクレジットの決まりは声のモデルごとに違うので、その声のページで確かめてください。
+
+## 参考にした物
+
+動きの呼び名と番号は、参考例集 [Motion Prompt](https://showheyohtaki.github.io/motion-prompt/)（MIT License © 2026 Shohei Ohtaki）に合わせています。動き・図解・作風のプログラムは、このツールのために書いた物です。
+
 ## 書体
 
 - 内蔵：Noto Sans JP（Google Inc.）を、よく使う約3,500字に絞った物。SIL Open Font License 1.1。画面の中では「Hakudo Sans」と呼びます。

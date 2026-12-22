@@ -225,11 +225,13 @@ export class Fixer {
     if (isObj(x.cam)) { const c: Obj = structuredClone(x.cam); for (const k of ["x", "y"]) this.num(c, k, -1e5, 1e5); this.num(c, "zoom", 0.05, 30); this.num(c, "rot", -7200, 7200); this.num(c, "focus", 0, 5); this.num(c, "dof", 0, 20); this.num(c, "dolly", -5, 20); for (const k of ["hand", "beat"]) if (c[k] !== undefined) c[k] = num(c[k], 0, 0, 10); if (c.shake !== undefined) c.shake = (Array.isArray(c.shake) ? c.shake : []).filter(isObj).map((q) => ({ at: num(q.at, 0, -3600, 3600), amt: num(q.amt, 1, 0, 10), dur: num(q.dur, 0.45, 0.05, 10) })); s.cam = c as Scene["cam"]; }
     if (x.step !== undefined && x.step !== null) s.step = num(x.step, 12, 1, 60);
     if (x.fx !== undefined) { const f = this.fx(x.fx); if (f.length) s.fx = f; }
-    if (isObj(x.recipe) && typeof x.recipe.id === "string") { const a = x.recipe.at; s.recipe = { id: x.recipe.id, slots: isObj(x.recipe.slots) ? structuredClone(x.recipe.slots) : {}, ...(isObj(a) && [a.w, a.h, a.dur, a.bpm, a.i].every((v) => typeof v === "number" && Number.isFinite(v)) && typeof a.style === "string" ? { at: { w: a.w, h: a.h, dur: a.dur, bpm: a.bpm, i: a.i, style: a.style } as BuiltAt } : {}) }; }
+    if (isObj(x.recipe) && typeof x.recipe.id === "string") { const a = x.recipe.at; s.recipe = { id: x.recipe.id, slots: isObj(x.recipe.slots) ? (plain(x.recipe.slots) as Record<string, unknown>) : {}, ...(isObj(a) && [a.w, a.h, a.dur, a.bpm, a.i].every((v) => typeof v === "number" && Number.isFinite(v)) && typeof a.style === "string" ? { at: { w: a.w, h: a.h, dur: a.dur, bpm: a.bpm, i: a.i, style: a.style } as BuiltAt } : {}) }; }
     return s;
   }
 }
 
+/** 数でない数（NaN・無限）を捨てて写す */
+function plain(x: unknown, d = 0): unknown { return Array.isArray(x) ? (d > 6 ? [] : x.slice(0, 500).map((v) => plain(v, d + 1)).filter((v) => v !== undefined)) : isObj(x) ? (d > 6 ? {} : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v, d + 1)]).filter((e) => e[1] !== undefined))) : typeof x === "number" ? (Number.isFinite(x) ? x : undefined) : typeof x === "function" || typeof x === "symbol" ? undefined : x; }
 export const DEFAULT_PALETTE: Palette = { bg: "#f2efe8", fg: "#16181c", a: "#e8432d", b: "#1f5fd0", c: "#f0b429", d: "#1d8a63" };
 const narr = (n: Obj): Narr => ({ fit: n.fit === "fit" || n.fit === "keep" ? n.fit : "grow", cap: n.cap === true, cast: (Array.isArray(n.cast) ? n.cast : []).filter(isObj).slice(0, 12).map((c) => ({ name: String(c.name ?? "").slice(0, 20), id: Math.round(num(c.id, 0, 0, 4294967295)), label: String(c.label ?? "").slice(0, 80), speed: num(c.speed, 1.05, 0.5, 2), inton: num(c.inton, 1, 0, 2), tempo: num(c.tempo, 1, 0, 2), pitch: num(c.pitch, 0, -0.15, 0.15) })) });
 export function sanitize(x: unknown): { project: Project; notes: string[] } {

@@ -18,7 +18,7 @@ describe("場面の型", () => {
   for (const r of RECIPES) it(`${r.id} は、どの作風・どの形・空の欄でも組める`, () => {
     for (const st of STYLES) for (const [w, h] of sizes) for (const empty of [false, true]) {
       const slots = empty ? Object.fromEntries(r.slots.filter((s) => ["text", "long", "items", "pairs", "num"].includes(s.kind)).map((s) => [s.k, s.kind === "items" || s.kind === "pairs" ? [] : s.kind === "num" ? 0 : ""])) : {};
-      const x = buildScene({ w, h, style: st.id, bpm: st.bpm }, { recipe: r.id, slots, beats: r.beats }, 1, "s1"); expect(x.scene.layers.length).toBeGreaterThanOrEqual(empty ? 0 : 1); expect(finite(x)).toBe(""); expect(new Set(x.scene.layers.map((l) => l.id)).size).toBe(x.scene.layers.length);
+      const x = buildScene({ w, h, style: st.id, bpm: st.bpm }, { recipe: r.id, slots, beats: r.beats }, 1, "s1"); expect(x.scene.layers.length).toBeGreaterThanOrEqual(empty ? 0 : 1); expect(finite(x)).toBe(""); if (st === STYLES[0]) expect(sanitize({ name: "x", w, h, fps: 30, scenes: [clone(x.scene)] }).notes).toEqual([]); expect(new Set(x.scene.layers.map((l) => l.id)).size).toBe(x.scene.layers.length);
     }
   });
 });

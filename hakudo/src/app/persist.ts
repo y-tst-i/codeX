@@ -68,7 +68,9 @@ export async function open(p: Project, blobs?: Map<string, Blob>): Promise<void>
 }
 export async function openSaved(id: string): Promise<void> { const s = (await listProjects()).find((x) => x.id === id); if (!s) throw new Error("見つかりませんでした"); await open(sanitize(JSON.parse(s.json)).project); }
 
-/** ファイル・貼り付けた文字から開く。.hakudo（素材入り）と JSON の両方を受け付ける */
+/** ページに埋め込まれた素材（data: の文字）を取り出す */
+export const embedded = (json: string): Map<string, Blob> => new Map(Object.entries(JSON.parse(json || "{}") as Record<string, string>).map(([id, u]) => { const [h, d] = u.split(",") as [string, string], s = atob(d), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return [id, new Blob([b], { type: /data:([^;]+)/.exec(h)?.[1] ?? "" })]; }));
+/** ファイル・貼り付けた文字から開く。.hakudo（素材入り）、JSON、作品が入った HTML（Claude のチャットで作った物）を受け付ける */
 export async function openFile(f: Blob): Promise<string[]> {
   const u = new Uint8Array(await f.arrayBuffer()); let json: string; const blobs = new Map<string, Blob>();
   if (u[0] === 0x50 && u[1] === 0x4b) {
@@ -77,6 +79,11 @@ export async function openFile(f: Blob): Promise<string[]> {
     json = strFromU8(z["project.json"]); const p = JSON.parse(json) as Project;
     for (const a of p.assets ?? []) { const d = z["assets/" + a.id]; if (d) blobs.set(a.id, new Blob([d as BlobPart], { type: a.mime })); }
   } else json = strFromU8(u);
+  if (/^\s*(\ufeff)?<!doctype html/i.test(json.slice(0, 200))) {
+    const at: Record<string, string> = {}; for (const m of json.matchAll(/<script type="application\/json" id="hk-(project|assets)">([^<]*)<\/script>/g)) at[m[1]!] = m[2]!;
+    if (!at.project) throw new Error("この HTML には作品が入っていません");
+    json = at.project; if (at.assets) for (const [k, v] of embedded(at.assets)) blobs.set(k, v);
+  }
   return openJson(json, blobs);
 }
 export async function openJson(json: string, blobs = new Map<string, Blob>()): Promise<string[]> {

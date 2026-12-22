@@ -11,7 +11,8 @@
     "test": "vitest run",
     "e2e": "node tests/e2e.mjs && node tests/hosted.mjs",
     "render": "node cli/render.mjs",
-    "skill": "node scripts/skill.mjs"
+    "skill": "node scripts/skill.mjs",
+    "zip": "node scripts/bundle.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.24.0",

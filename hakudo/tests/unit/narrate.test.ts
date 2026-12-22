@@ -17,7 +17,7 @@ const place = (p: Project, o: { fit: "grow" | "fit" | "keep"; cap: boolean } = {
 describe("読み上げる文を声に分ける", () => {
   it("1行が1つの声。強調の印は読まない", () => expect(linesOf("朝を、*光*で起こす。\n\n　\n二行目", cast)).toEqual([{ who: 0, text: "朝を、光で起こす。" }, { who: 0, text: "二行目" }]));
   it("決めた名前だけを声の指定として読む", () => expect(linesOf("母：おはよう\n日時：10月12日", cast)).toEqual([{ who: 1, text: "おはよう" }, { who: 0, text: "日時：10月12日" }]));
-  it("まだ声の無い名前を見つける", () => { const p = work(["子：おはよう\n母：おはよう\n子：ねむい", "店主：「いらっしゃい」", "日時：10月"]); expect(newNames(p)).toEqual(["子", "店主"]); });
+  it("まだ声の無い名前を見つける", () => { const p = work(["子：おはよう\n母：おはよう\n子：ねむい", "店主：「いらっしゃい」", "日時：10月"]); expect(newNames(p)).toEqual(["子", "店主"]); expect(newNames(work(["父：いってきます", "Q：いつ？", "場所：駅前"]))).toEqual(["父"]); });
   it("記号だけの行は読まない", () => expect(linesOf("……\n！？\n「」", cast)).toEqual([]));
 });
 

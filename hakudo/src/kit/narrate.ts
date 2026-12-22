@@ -19,11 +19,13 @@ const WHO = /^([^\s：:「」『』。、]{1,12})[：:]\s*(.+)$/;
 export function linesOf(say: string | undefined, cast: Cast[]): Line[] {
   return (say ?? "").split("\n").map((l) => l.replace(/\*/g, "").replace(/\u3000/g, " ").trim()).filter((l) => /[^\s。、！？!?…ー・「」]/.test(l)).map((l) => { const m = WHO.exec(l), i = m ? cast.findIndex((c) => c.name === m[1]) : -1; return i >= 0 ? { who: i, text: m![2]! } : { who: 0, text: l }; });
 }
-/** 台本に出てくるのに、まだ声が決まっていない名前（2回以上出るか、カギ括弧のセリフに付いている物） */
+/** 「日時：」のように、人の名前ではない見出しによく使う言葉 */
+const HEAD = /^(日時|日付|場所|会場|住所|時間|営業時間|定休日|期間|期限|対象|定員|料金|価格|値段|費用|特典|内容|概要|目的|結論|理由|原因|結果|方法|手順|条件|注意|注意点|補足|備考|参考|例|たとえば|問題|質問|答え|回答|問い合わせ|電話|メール|リンク|公式|ポイント|まとめ|その[0-9０-９一二三四五]|[0-9０-９]+.{0,2}|[A-Za-z]|第.+)$/;
+/** 台本に出てくるのに、まだ声が決まっていない名前 */
 export function newNames(p: Project): string[] {
-  const c = narrOf(p).cast, n = new Map<string, number>();
-  for (const s of p.scenes) for (const l of (s.say ?? "").split("\n")) { const m = WHO.exec(l.trim()); if (m && !c.some((x) => x.name === m[1])) n.set(m[1]!, (n.get(m[1]!) ?? 0) + (m[2]!.startsWith("「") ? 2 : 1)); }
-  return [...n].filter(([, k]) => k > 1).map(([x]) => x);
+  const c = narrOf(p).cast, n = new Set<string>();
+  for (const s of p.scenes) for (const l of (s.say ?? "").split("\n")) { const m = WHO.exec(l.trim()); if (m && !HEAD.test(m[1]!) && !c.some((x) => x.name === m[1])) n.add(m[1]!); }
+  return [...n];
 }
 /** 声と文が前と同じかを見分けるしるし */
 export const keyOf = (l: Line, cast: Cast[]): string => { const c = cast[l.who] ?? cast[0] ?? TELLER; return [c.id, c.speed, c.inton, c.tempo, c.pitch, l.text].join("|"); };

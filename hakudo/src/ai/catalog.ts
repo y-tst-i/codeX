@@ -26,7 +26,7 @@ export const CRAFT = `## 構成のしかた
 export const STORY_SHAPE = `## 返す形（JSON だけ。説明や \`\`\` は付けない）
 {"name":"作品名","style":"作風id","alt":-1,"w":1920,"h":1080,"song":"曲id または null","bpm":曲を使わない時だけ,"scenes":[{"recipe":"型id","beats":8,"ground":0,"slots":{…},"trans":"cut" または {"type":"zoom","dur":0.7,"lead":0.5} または省略,"say":"読み上げる文（声が要る時だけ）","note":"場面のねらい（任意）"}]}
 - ground は地の色の種類で 0〜4。続く場面で変えると画面に変化が出る。
-- trans.type：${TRANS.join(" ")}。iris と hole は "shape"（circle star heart diamond hex）で開く形を選べる
+- trans は、前の場面からその場面への切り替わり方（最初の場面には要らない）。type：${TRANS.join(" ")}。iris と hole は "shape"（circle star heart diamond hex）で開く形を選べる
 - say は、語りやセリフの声が要ると頼まれた時だけ書く。改行ごとに1つの声になり、「母：おはよう」のように書くとその人物の声になる。耳で聞いて分かる話し言葉で、1秒に6〜7文字が目安。画面の文字をそのまま読ませない。場面の長さは声に合わせて延びるので、beats は画面の読みやすさで決めてよい。
 - 文の中で *ことば* と囲むと、そこだけ強調色になる。1つの文に1か所まで。
 - slots は、書いた所だけ差し替わる。書かなかった所には例の文が入ってしまうので、文字の欄は必ず全部書く（使わない欄は空の文字 "" にする）。`;
