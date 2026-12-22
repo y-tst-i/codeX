@@ -248,6 +248,9 @@ export interface Camera {
   shake?: { at: number; amt: number; dur?: number }[];
 }
 
+/** 型を組んだ時の条件。あとで組み直す時、手で直した所だけを見分けて残すために使う */
+export interface BuiltAt { w: number; h: number; dur: number; bpm: number; style: string; i: number }
+
 export interface Scene {
   id: string;
   name?: string;
@@ -259,7 +262,7 @@ export interface Scene {
   fx?: Fx[];
   note?: string;
   /** 作った型（差し替えに使う） */
-  recipe?: { id: string; slots: Record<string, unknown> };
+  recipe?: { id: string; slots: Record<string, unknown>; at?: BuiltAt };
 }
 
 export interface Palette { bg: string; fg: string; a: string; b: string; c: string; d: string }

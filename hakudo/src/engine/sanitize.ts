@@ -3,7 +3,7 @@ import { FX_DEFS } from "./fx";
 import { FONTS } from "./fonts";
 import { GEN, TR } from "./glsl";
 import { uid } from "./rng";
-import type { Ease, Fx, Key, Layer, Move, Num, Palette, Project, Scene, TextAnim, Transition } from "./types";
+import type { BuiltAt, Ease, Fx, Key, Layer, Move, Num, Palette, Project, Scene, TextAnim, Transition } from "./types";
 
 /**
  * 読み込んだ JSON を必ず描ける形に直す。AI が書いた物や手で直した物は、
@@ -211,7 +211,7 @@ export class Fixer {
     const t = this.trans(x.trans ?? x.transition); if (t && t.type !== "cut") s.trans = t;
     if (isObj(x.cam)) { const c: Obj = structuredClone(x.cam); for (const k of ["x", "y"]) this.num(c, k, -1e5, 1e5); this.num(c, "zoom", 0.05, 30); this.num(c, "rot", -7200, 7200); for (const k of ["hand", "beat"]) if (c[k] !== undefined) c[k] = num(c[k], 0, 0, 10); if (c.shake !== undefined) c.shake = (Array.isArray(c.shake) ? c.shake : []).filter(isObj).map((q) => ({ at: num(q.at, 0, 0, 600), amt: num(q.amt, 1, 0, 10), dur: num(q.dur, 0.45, 0.05, 10) })); s.cam = c as Scene["cam"]; }
     if (x.fx !== undefined) { const f = this.fx(x.fx); if (f.length) s.fx = f; }
-    if (isObj(x.recipe) && typeof x.recipe.id === "string") s.recipe = { id: x.recipe.id, slots: isObj(x.recipe.slots) ? structuredClone(x.recipe.slots) : {} };
+    if (isObj(x.recipe) && typeof x.recipe.id === "string") { const a = x.recipe.at; s.recipe = { id: x.recipe.id, slots: isObj(x.recipe.slots) ? structuredClone(x.recipe.slots) : {}, ...(isObj(a) && [a.w, a.h, a.dur, a.bpm, a.i].every((v) => typeof v === "number" && Number.isFinite(v)) && typeof a.style === "string" ? { at: { w: a.w, h: a.h, dur: a.dur, bpm: a.bpm, i: a.i, style: a.style } as BuiltAt } : {}) }; }
     return s;
   }
 }

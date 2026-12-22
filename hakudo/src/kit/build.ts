@@ -34,7 +34,7 @@ export function buildScene(f: Frame, sp: SceneSpec, i: number, id = uid("s"), st
     id, dur, name: sp.name ?? r?.label ?? "場面", bg: sp.bg ?? g.bg,
     layers: [...g.layers, ...res.layers, ...(sp.layers ?? []), ...(st.trim?.(c, g, i) ?? [])],
     cam: sp.cam ?? { zoom: keys([0, 1, "linear"], [20, 1.16]), ...(st.id === "cinema" ? { hand: 0.35 } : {}), ...(res.scene?.cam ?? {}) },
-    ...(sp.fx ? { fx: sp.fx } : {}), ...(sp.note ? { note: sp.note } : {}), ...(r ? { recipe: { id: r.id, slots: { ...slots, _ground: gi } } } : {})
+    ...(sp.fx ? { fx: sp.fx } : {}), ...(sp.note ? { note: sp.note } : {}), ...(r ? { recipe: { id: r.id, slots: { ...slots, _ground: gi }, at: { w: f.w, h: f.h, dur, bpm: f.bpm, style: st.id, i } } } : {})
   };
   const tr = sp.trans === "auto" || (sp.trans === undefined && i > 0) ? st.trans[(i - 1 + st.trans.length) % st.trans.length] : sp.trans === "cut" ? undefined : sp.trans;
   if (tr && tr.type !== "cut" && i > 0) {
@@ -53,11 +53,12 @@ export function buildProject(sp: ProjectSpec, id = uid("p")): Project {
     audio: { bpm, beat0: 0, sfx, voice: [], ...(sp.song ? { bgm: { src: sp.song, fadeOut: 1.4 } } : {}) }, captions: [], capStyle: sp.capStyle ?? {}, assets: []
   };
 }
-/** 型の中身・画面の比率・作風を変えて組み直す。型を使っていない場面はそのまま返す */
-export function rebuildScene(p: Project, sc: Scene, i: number, over: { slots?: Record<string, unknown>; w?: number; h?: number; style?: string } = {}): { scene: Scene; sfx: SfxCue[] } | null {
+export interface Over { slots?: Record<string, unknown>; w?: number; h?: number; style?: string; dur?: number; bpm?: number; i?: number }
+/** 型の中身・画面の比率・作風・長さを変えて組み直す（手で直した所は残らない。残すのは edit.ts の rebuildKeep） */
+export function rebuildScene(p: Project, sc: Scene, i: number, over: Over = {}, exact = false): { scene: Scene; sfx: SfxCue[] } | null {
   if (!sc.recipe || !recipeOf(sc.recipe.id)) return null;
-  const { _ground, ...slots } = { ...sc.recipe.slots, ...over.slots } as Record<string, unknown>;
-  const r = buildScene({ w: over.w ?? p.w, h: over.h ?? p.h, style: over.style ?? p.style ?? "swiss", bpm: p.audio.bpm }, { recipe: sc.recipe.id, slots, dur: sc.dur, ground: Number(_ground) || 0, trans: over.style ? "auto" : sc.trans ?? "cut", name: sc.name, note: sc.note }, i, sc.id);
-  return r;
+  const { _ground, ...slots } = { ...sc.recipe.slots, ...over.slots } as Record<string, unknown>, at = exact ? sc.recipe.at : undefined;
+  const style = over.style ?? at?.style ?? p.style ?? "swiss", dur = over.dur ?? at?.dur ?? sc.dur, k = over.i ?? at?.i ?? i;
+  return buildScene({ w: over.w ?? at?.w ?? p.w, h: over.h ?? at?.h ?? p.h, style, bpm: over.bpm ?? at?.bpm ?? p.audio.bpm }, { recipe: sc.recipe.id, slots, dur, ground: Number(_ground) || 0, trans: over.style && over.style !== p.style ? "auto" : sc.trans ?? "cut", name: sc.name, note: sc.note }, k, sc.id);
 }
 export { RECIPES, recipeOf };

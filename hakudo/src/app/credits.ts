@@ -1,0 +1,9 @@
+export const CREDITS: { name: string; what: string; license: string }[] = [
+  { name: "効果音（録音）", what: "Kenney のゲーム用効果音から選び、長さ・音量・当たりの位置を整えた物", license: "CC0 1.0（著作権の放棄。表記不要）" },
+  { name: "効果音（合成）", what: "earshot で合成した物と、このツールのために計算で作った物", license: "MIT License（earshot）。できた音は用途を問わず利用可" },
+  { name: "内蔵の曲", what: "ACE-Step 1.5 で作った9曲。小節の頭で切り、音量をそろえた", license: "ACE-Step 1.5：MIT License。できた曲は商用利用可" },
+  { name: "書体", what: "Google Fonts の書体。使う時に読み込みます", license: "SIL Open Font License 1.1（動画・商用での利用可）" },
+  { name: "three.js", what: "立体の計算", license: "MIT License" },
+  { name: "Mediabunny", what: "MP4・WebM のファイル作り（変更せずに使用）", license: "Mozilla Public License 2.0　https://github.com/Vanilagy/mediabunny" },
+  { name: "React・Immer・fflate・Anthropic SDK", what: "画面・取り消し・圧縮・Claude との通信", license: "MIT License" }
+];

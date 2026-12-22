@@ -1,19 +1,10 @@
 import type { Media } from "../engine/media";
 import { cueTimes } from "../engine/render";
 import type { Project } from "../engine/types";
-import index from "./sfx-index.json";
-import songs from "./songs.json";
 import type { MixSource, Pcm } from "./mix";
+import { sfxInfo, songInfo } from "./library-index";
 
-export interface SfxInfo { id: string; cat: string; label: string; src: string; dur: number; sync: number; peaks: number[]; at: number; len: number }
-export const SFX = index as SfxInfo[];
-export const SFX_CATS = [...new Set(SFX.map((s) => s.cat))];
-const BY = new Map(SFX.map((s) => [s.id, s]));
-export const sfxInfo = (id: string): SfxInfo | undefined => BY.get(id);
-/** 内蔵の曲。頭（0秒）が小節の頭になるように切ってある */
-export interface Song { id: string; name: string; mood: string; bpm: number; key: string; dur: number; at: number; len: number }
-export const SONGS = songs as Song[];
-export const songInfo = (src: string | undefined): Song | undefined => (src?.startsWith("song:") ? SONGS.find((s) => "song:" + s.id === src) : undefined);
+export { SFX, SFX_CATS, sfxInfo, SONGS, songInfo, type SfxInfo, type Song } from "./library-index";
 
 let bin: Promise<Uint8Array> | null = null;
 /** 埋め込んだデータ（1ファイル版）か、public フォルダのファイルを読む */
@@ -28,7 +19,7 @@ const cache = new Map<string, Promise<Pcm & { sync: number }>>(), ready = new Ma
 export function loadSfx(id: string, media: Media): Promise<Pcm & { sync: number }> {
   let p = cache.get(id);
   if (!p) {
-    const s = BY.get(id);
+    const s = sfxInfo(id);
     if (!s) return Promise.reject(new Error(`効果音「${id}」はありません`));
     p = (async () => { bin ??= embedded("sfx.bin"); const u = await bin; const d = await media.decode(new Blob([u.slice(s.at, s.at + s.len)], { type: "audio/mpeg" }), s.label); const v = { ...d, sync: s.sync }; ready.set(id, v); return v; })();
     cache.set(id, p); p.catch(() => cache.delete(id));
@@ -55,6 +46,6 @@ export async function ensureAudio(p: Project, media: Media): Promise<MixSource> 
 }
 /** 使う効果音を先に全部読み込み、ミックスに渡せる形にする */
 export async function mixSource(sounds: Iterable<string>, media: Media): Promise<MixSource> {
-  await Promise.all([...new Set(sounds)].filter((s) => BY.has(s)).map((s) => loadSfx(s, media)));
+  await Promise.all([...new Set(sounds)].filter((s) => sfxInfo(s)).map((s) => loadSfx(s, media)));
   return { pcm: (id) => media.assets.get(id)?.pcm, sfx: (id) => ready.get(id) };
 }

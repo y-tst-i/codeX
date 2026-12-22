@@ -1,5 +1,5 @@
 import type { Project } from "../engine/types";
-import { songInfo } from "../audio/library";
+import { songInfo } from "../audio/library-index";
 import { buildProject, type ProjectSpec, type SceneSpec } from "./build";
 import { styleOf } from "./styles";
 
