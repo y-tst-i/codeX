@@ -274,7 +274,9 @@ export interface Voice { id: string; src: string; t: number; vol?: number; from?
 export interface Caption { id: string; t: number; end: number; text: string }
 
 export interface AudioSpec {
-  bgm?: { src: string; name?: string; vol?: number; offset?: number; fadeIn?: number; fadeOut?: number; loop?: boolean };
+  bgm?: { src: string; name?: string; vol?: number; offset?: number; fadeIn?: number; fadeOut?: number;
+    /** 動画の長さに合わせて、似た小節をつないで伸ばす・縮める */
+    fit?: boolean };
   bpm: number;
   /** 最初の拍の時刻（動画の時間） */
   beat0?: number;

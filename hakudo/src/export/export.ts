@@ -62,9 +62,9 @@ export async function exportProject(j: ExportJob): Promise<ExportResult> {
   const cut = (): [Float32Array, Float32Array] => { const s = Math.round(a * SR), n = Math.round(dur * SR); return [mixed!.ch[0].slice(s, s + n), mixed!.ch[1].slice(s, s + n)]; };
   const done = (blob: Blob | null, ext: string, codec: string, note?: string): ExportResult => { say(1); return { blob, ext, w: W, h: H, fps, dur, codec, ...(note ? { note } : {}) }; };
   if (j.format === "wav") { if (!mixed) throw new Error("音がありません"); return done(wavBlob(cut()), "wav", "PCM 16bit 48kHz"); }
-  await ensureFonts(fontNeeds(p)); j.media.setAudio(p.audio);
+  await ensureFonts(fontNeeds(p)); j.media.setAudio(p.audio, duration(p));
 
-  const cv = document.createElement("canvas"), R = new Renderer(cv), alpha = j.transparent || j.format === "alpha";
+  j.media.setVideoMax(Math.max(p.w, p.h) * scale); const cv = document.createElement("canvas"), R = new Renderer(cv), alpha = j.transparent || j.format === "alpha";
   const draw = async (i: number): Promise<void> => { const t = a + i / fps; await j.media.prepare(p, t); R.render(p, t, j.media.env, { scale, blur: j.blur ?? 1, shutter: j.shutter ?? 180, transparent: alpha }); };
   const each = async (f: (i: number) => Promise<void>): Promise<void> => {
     const t0 = performance.now();
@@ -107,12 +107,12 @@ export async function exportProject(j: ExportJob): Promise<ExportResult> {
     } catch (e) { await out.cancel().catch(() => undefined); throw e; }
     const buf = target instanceof BufferTarget ? target.buffer : null;
     return done(buf ? new Blob([buf], { type: mp4 ? "video/mp4" : "video/webm" }) : null, mp4 ? "mp4" : "webm", `${codec === "avc" ? "H.264" : "VP9"}${mixed ? (mp4 && can.aac ? "＋AAC" : "＋Opus") : ""}`, note);
-  } finally { R.g.gl.getExtension("WEBGL_lose_context")?.loseContext(); }
+  } finally { j.media.setVideoMax(0); R.g.gl.getExtension("WEBGL_lose_context")?.loseContext(); }
 }
 
 /** 1枚の絵として書き出す */
 export async function still(p: Project, media: Media, t: number, scale = 1, type = "image/png", transparent = false): Promise<Blob> {
-  await ensureFonts(fontNeeds(p)); media.setAudio(p.audio); await media.prepare(p, t);
+  await ensureFonts(fontNeeds(p)); media.setAudio(p.audio, duration(p)); await media.prepare(p, t);
   const cv = document.createElement("canvas"), R = new Renderer(cv);
   try { R.render(p, t, media.env, { scale, transparent }); return await new Promise<Blob>((r, x) => cv.toBlob((b) => (b ? r(b) : x(new Error("画像を作れませんでした"))), type, 0.94)); }
   finally { R.g.gl.getExtension("WEBGL_lose_context")?.loseContext(); }

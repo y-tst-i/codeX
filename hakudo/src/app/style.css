@@ -166,3 +166,4 @@ kbd{font:inherit;font-size:11px;color:var(--tx3)}
 .btn.inv{background:var(--tx);color:#141413;font-weight:600}.btn.inv:hover:not(:disabled){background:#fff}
 .full{margin-top:10px}.full summary{cursor:pointer;color:var(--se)}.full pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.5;color:var(--tx2);background:var(--b0);padding:12px;border-radius:8px;margin-top:8px;max-height:320px;overflow:auto}
 claude-share{--claude-color:var(--tx);--claude-background:var(--b2);--claude-radius:8px;--claude-height:36px}
+.newask .chips.ex{align-items:center;margin-top:2px}.newask .chips.ex>span{color:var(--tx2);font-size:13px;margin-right:2px}

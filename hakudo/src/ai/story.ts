@@ -65,10 +65,8 @@ export function readStory(x: unknown, base?: Partial<Story>): { story: Story; no
 export function storyProject(s: Story, assets: Project["assets"] = []): { project: Project; notes: string[] } {
   const song = s.song ? SONGS.find((x) => x.id === s.song) : undefined, st = styleOf(s.style);
   const p = buildProject({ name: s.name, style: s.style, w: s.w, h: s.h, fps: s.fps, bpm: song?.bpm ?? s.bpm ?? st.bpm, scenes: s.scenes, ...(song ? { song: "song:" + song.id } : {}), ...(s.alt >= 0 ? { palette: st.alts[s.alt]?.palette } : {}) });
-  p.assets = assets; loopSong(p, song?.dur); return sanitize(p);
+  p.assets = assets; return sanitize(p);
 }
-const total = (p: Project) => p.scenes.reduce((a, s) => a + s.dur, 0);
-const loopSong = (p: Project, d?: number): void => { if (p.audio.bgm && d) { if (d < total(p) - 0.5) p.audio.bgm.loop = true; else delete p.audio.bgm.loop; } };
 /** いまの作品を台本の形に戻す（書き直しを頼む時に渡す） */
 export function toStory(p: Project): Story {
   const b = 60 / p.audio.bpm, st = styleOf(p.style), alt = st.alts.findIndex((a) => JSON.stringify(a.palette) === JSON.stringify(p.palette));
@@ -81,7 +79,7 @@ export function applyStory(p0: Project, s: Story): Project {
   if (s.w !== p.w || s.h !== p.h) p = resizeProject(p, s.w, s.h);
   const song = s.song !== was.song && s.song ? SONGS.find((x) => x.id === s.song) : undefined, bpm = song?.bpm ?? (s.bpm && s.bpm !== was.bpm ? s.bpm : p.audio.bpm);
   if (Math.abs(bpm - p.audio.bpm) > 0.01) p = retempoProject(p, bpm);
-  if (song) p.audio.bgm = { src: "song:" + song.id, fadeOut: 1.4 }; else if (s.song === null && was.song) delete p.audio.bgm;
+  if (song) p.audio.bgm = { src: "song:" + song.id, fadeOut: 1.4, fit: true }; else if (s.song === null && was.song) delete p.audio.bgm;
   const by = new Map(p.scenes.map((x) => [x.id, x])), used = new Set<string>(), scenes: Scene[] = [], cues: SfxCue[] = p.audio.sfx.filter((c) => !c.sc), b = 60 / p.audio.bpm;
   s.scenes.forEach((x, i) => {
     const o = x.id && !used.has(x.id) ? by.get(x.id) : undefined, dur = x.dur ?? (x.beats ? x.beats * b : undefined);
@@ -91,7 +89,7 @@ export function applyStory(p0: Project, s: Story): Project {
       scenes.push(sc); cues.push(...(r?.sfx ?? p.audio.sfx.filter((c) => c.sc === o.id)));
     } else { const r = buildScene({ w: p.w, h: p.h, style: s.style, bpm: p.audio.bpm }, x, i, uid("s")); scenes.push(r.scene); cues.push(...r.sfx); }
   });
-  p.scenes = scenes; if (p.scenes[0]) delete p.scenes[0].trans; p.audio.sfx = cues; p.name = s.name; loopSong(p, SONGS.find((x) => "song:" + x.id === p.audio.bgm?.src)?.dur);
+  p.scenes = scenes; if (p.scenes[0]) delete p.scenes[0].trans; p.audio.sfx = cues; p.name = s.name;
   return sanitize(p).project;
 }
 

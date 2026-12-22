@@ -50,7 +50,7 @@ export function buildProject(sp: ProjectSpec, id = uid("p")): Project {
   sp.scenes.forEach((s, i) => { const r = buildScene({ w, h, style: st.id, bpm }, s, i, `s${i + 1}`, st); scenes.push(r.scene); sfx.push(...r.sfx); });
   return {
     hakudo: 1, id, name: sp.name, w, h, fps: sp.fps ?? 30, seed: 7, style: st.id, palette: { ...DEFAULT_PALETTE, ...st.palette, ...sp.palette }, fonts: { ...st.fonts, ...sp.fonts }, scenes, overlays: [], finish: structuredClone(sp.finish ?? st.finish),
-    audio: { bpm, beat0: 0, sfx, voice: [], ...(sp.song ? { bgm: { src: sp.song, fadeOut: 1.4 } } : {}) }, captions: [], capStyle: sp.capStyle ?? {}, assets: []
+    audio: { bpm, beat0: 0, sfx, voice: [], ...(sp.song ? { bgm: { src: sp.song, fadeOut: 1.4, fit: true } } : {}) }, captions: [], capStyle: sp.capStyle ?? {}, assets: []
   };
 }
 export interface Over { slots?: Record<string, unknown>; w?: number; h?: number; style?: string; dur?: number; bpm?: number; i?: number }

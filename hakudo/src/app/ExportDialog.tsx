@@ -3,7 +3,7 @@ import { bitrateOf, encoders, exportProject, FORMATS, sizeOf, still, type Export
 import { resizeProject } from "../kit/edit";
 import type { Project } from "../engine/types";
 import { curScene } from "./commands";
-import { canPick, hosted, pickSink, safeName, save } from "./host";
+import { canPick, hosted, pickSink, safeName, save, saveErr } from "./host";
 import { mmss, SIZES, sizeLabel } from "./labels";
 import { media, mixer, player } from "./player";
 import { duration, P, sceneStarts, time, toast, ui, useP, useUI } from "./store";
@@ -14,7 +14,7 @@ const MIME: Record<Format, [string, string]> = { mp4: ["video/mp4", "mp4"], webm
 const bytes = (n: number): string => (n > 1e9 ? (n / 1e9).toFixed(2) + " GB" : n > 1e6 ? (n / 1e6).toFixed(n > 1e7 ? 0 : 1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB");
 const wait = (s: number): string => (s < 60 ? `${Math.max(1, Math.round(s))}秒` : `${Math.floor(s / 60)}分${Math.round((s % 60) / 5) * 5}秒`);
 const RES: [number, string][] = [[720, "720p（軽い）"], [1080, "1080p（標準）"], [1440, "1440p"], [2160, "4K"]];
-export async function saveStill(): Promise<void> { ui({ busy: "静止画を作っています" }); try { const p = P(); await save(await still(p, media, time(), 1, "image/png"), `${safeName(p.name)}_${time().toFixed(2)}.png`); } catch (e) { toast((e as Error).message, "bad"); } finally { ui({ busy: null }); } }
+export async function saveStill(): Promise<void> { ui({ busy: "静止画を作っています" }); try { const p = P(); await save(await still(p, media, time(), 1, "image/png"), `${safeName(p.name)}_${time().toFixed(2)}.png`); } catch (e) { const m = saveErr(e); if (m) toast(m, "bad"); } finally { ui({ busy: null }); } }
 
 export default function ExportDialog() {
   const p = useP(), loop = useUI("loop"), [f, setF] = useState<Format>("mp4"), short = Math.min(p.w, p.h), [res, setRes] = useState(RES.some(([r]) => r === short) ? short : 1080), [fps, setFps] = useState(p.fps), [blur, setBlur] = useState(1), [q, setQ] = useState(2), [rg, setRg] = useState<"all" | "loop" | "scene">("all"), [tp, setTp] = useState(true), [more, setMore] = useState<number[]>([]), [run, setRun] = useState<{ r: number; note: string; i: number; n: number; t0: number } | null>(null), [done, setDone] = useState<Done[]>([]), [err, setErr] = useState(""), [av, setAv] = useState<{ avc: boolean } | null>(null), ab = useRef<AbortController | null>(null);
@@ -50,6 +50,6 @@ export default function ExportDialog() {
         {f === "mp4" && av && !av.avc && <p className="hint warn">このブラウザは MP4 を作れないため、WebM で書き出します。MP4 が必要な時は Chrome・Edge・Safari で開いてください。</p>}
         {vid && f !== "gif" && res > 1080 && <p className="hint">4K は1080pの約4倍の時間がかかります。</p>}</div></fieldset>
     {err && <p className="err" role="alert">{err}</p>}
-    {done.length > 0 && <div className="done">{done.map((d) => <div key={d.name}>{d.url && (d.ext === "mp4" || d.ext === "webm") ? <video src={d.url} controls playsInline style={{ aspectRatio: `${d.w}/${d.h}` }} /> : d.url && d.ext === "gif" ? <img src={d.url} alt="できた GIF" /> : null}<p><b>{d.name}</b><small>{d.w ? `${d.w}×${d.h}・` : ""}{d.codec}{d.blob ? `・${bytes(d.blob.size)}` : "・選んだ場所に保存しました"}</small>{d.note && <small>{d.note}</small>}</p>{d.blob && <Btn i="export" onClick={() => save(d.blob!, d.name).catch((e) => toast((e as Error).message || "保存をやめました", "bad"))}>保存する</Btn>}</div>)}</div>}
+    {done.length > 0 && <div className="done">{done.map((d) => <div key={d.name}>{d.url && (d.ext === "mp4" || d.ext === "webm") ? <video src={d.url} controls playsInline style={{ aspectRatio: `${d.w}/${d.h}` }} /> : d.url && d.ext === "gif" ? <img src={d.url} alt="できた GIF" /> : null}<p><b>{d.name}</b><small>{d.w ? `${d.w}×${d.h}・` : ""}{d.codec}{d.blob ? `・${bytes(d.blob.size)}` : "・選んだ場所に保存しました"}</small>{d.note && <small>{d.note}</small>}</p>{d.blob && <Btn i="export" onClick={() => save(d.blob!, d.name).catch((e) => { const m = saveErr(e); if (m) toast(m, "bad"); })}>保存する</Btn>}</div>)}</div>}
   </Dialog>;
 }

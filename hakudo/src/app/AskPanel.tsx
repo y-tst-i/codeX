@@ -33,6 +33,7 @@ export function AskBox({ ph, go, prompt, read, label, rows = 5, value, setValue,
     {err && <p className="err" role="alert">{err}</p>}<WayPick w={w} reload={reload} /></div>;
 }
 const EX = { all: ["全体を20秒に縮めて", "もっと明るい配色と元気な曲に", "最後に問い合わせ先の場面を足して", "文章をもっと短く、言い切る形に"], scene: ["文字をもっと大胆に大きく", "背景をゆっくり動くぼかしに", "数字のまわりに輪を回して", "選んだ物を拍に合わせて跳ねさせて"] };
+const NEW: [string, string][] = [["開店の告知", "駅前の小さなパン屋の開店告知。4月12日オープン、朝7時から。看板商品は塩バターパン。あたたかく、少し懐かしい感じで。"], ["アプリの紹介", "家計簿アプリの紹介。レシートを撮るだけで記録できる、家族で共有できる、月末に自動でまとめが届く、の3つを見せたい。すっきり信頼できる感じで。"], ["社員の募集", "町工場の採用動画。従業員23人、創業1974年、金属加工。若い人に、手で作る仕事の面白さを伝えたい。力強く。"], ["歌詞の動画", "自作の曲のサビの歌詞動画。「夜が明けるまで／走っていこう／まだ誰も知らない／朝の色」。青くて疾走感のある感じで。"], ["数字の報告", "今年の活動報告。参加者は412人で前年の1.6倍、開催は年24回、満足度は94%。来年は3都市に広げる。落ち着いた感じで。"]];
 /** 編集画面の「Claude に頼む」 */
 export function AskPanel() {
   const si = useScene(), sel = useUI("sel"), [m, setM] = useState<"scene" | "all">("scene"), [t, setT] = useState(""), all = m === "all", put = (q: Project, was: Project, label: string) => { if (P() !== was) { edit(label + "（作業中の変更は上書きされました）", q); } else edit(label, q); toast(`「${t.slice(0, 18)}${t.length > 18 ? "…" : ""}」を反映しました`, "ok", true); setT(""); };
@@ -48,5 +49,5 @@ export function AskPanel() {
 export function NewAsk({ done, start = "" }: { done: (p: Project, notes: string[]) => Promise<void>; start?: string }) {
   const [t, setT] = useState(start), [s, setS] = useState<"w" | "t" | "q">("w"), [sec, setSec] = useState<"15" | "30" | "60">("15"), b = (x: string): Brief => ({ text: x, seconds: Number(sec), w: s === "w" ? 1920 : 1080, h: s === "w" ? 1080 : s === "t" ? 1920 : 1080 });
   return <div className="newask"><AskBox rows={4} value={t} setValue={setT} label="動画を作る" ph="例：駅前の小さなパン屋の開店告知。4月12日オープン、朝7時から。看板商品は塩バターパン。あたたかく、少し懐かしい感じで。" prompt={(x) => `${storyGuide()}\n\n---\n\n${newAsk(b(x))}`} go={async (x, on, sig) => { const r = await makeNew(b(x), on, sig); await done(r.project, r.notes); }} read={async (a) => { const r = readNew(a, b(t)); await done(r.project, r.notes); }} />
-    <div className="opt"><Seg v={s} label="画面の形" o={[["w", "横長"], ["t", "縦長"], ["q", "正方形"]]} on={setS} /><Seg v={sec} label="長さ" o={[["15", "15秒"], ["30", "30秒"], ["60", "60秒"]]} on={setSec} /></div></div>;
+    <div className="opt"><Seg v={s} label="画面の形" o={[["w", "横長"], ["t", "縦長"], ["q", "正方形"]]} on={setS} /><Seg v={sec} label="長さ" o={[["15", "15秒"], ["30", "30秒"], ["60", "60秒"]]} on={setSec} /></div><div className="chips ex" aria-label="依頼の例"><span>例</span>{NEW.map(([n, x]) => <button type="button" key={n} onClick={() => setT(x)}>{n}</button>)}</div></div>;
 }

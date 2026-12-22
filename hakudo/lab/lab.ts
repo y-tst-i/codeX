@@ -20,7 +20,7 @@ async function sheet(cells: Cell[], cols: number, cellW: number): Promise<{ url:
   const t0 = performance.now();
   for (let i = 0; i < cells.length; i++) {
     const p = ps[i]!, X = pad + (i % cols) * (cellW + pad), Y = pad + Math.floor(i / cols) * (cellH + pad + lab);
-    media.setAudio(p.audio); await media.prepare(p, cells[i]!.t);
+    media.setAudio(p.audio, duration(p)); await media.prepare(p, cells[i]!.t);
     R.render(p, cells[i]!.t, media.env, { scale: Math.min(1, (cellW * 1.25) / p.w) });
     const w = Math.min(cellW, (cellH * p.w) / p.h), h = (w * p.h) / p.w; x.imageSmoothingQuality = "high"; x.drawImage(canvas, X + (cellW - w) / 2, Y, w, h);
     if (lab) { x.fillStyle = "#fff"; x.fillText(cells[i]!.label ?? "", X + 2, Y + cellH + 3); }

@@ -61,7 +61,7 @@ export function Dialog({ title, close, children, w = 720, foot }: { title: strin
 }
 
 /* ---------- 色 ---------- */
-const TOKENS: [string, string][] = [["$bg", "地"], ["$fg", "文字"], ["$a", "主役"], ["$b", "2番目"], ["$c", "3番目"], ["$d", "4番目"]];
+const TOKENS: [string, string][] = [["$bg", "地"], ["$fg", "文字"], ["$a", "主役"], ["$b", "2色目"], ["$c", "3色目"], ["$d", "4色目"]];
 export const solidOf = (c: Color | undefined, p: Palette): string => { const x = resolve(c ?? "#000000", p); return css(x); };
 function hsv(r: number, g: number, b: number): [number, number, number] { r /= 255; g /= 255; b /= 255; const m = Math.max(r, g, b), d = m - Math.min(r, g, b); let h = 0; if (d) h = m === r ? ((g - b) / d) % 6 : m === g ? (b - r) / d + 2 : (r - g) / d + 4; return [((h * 60) + 360) % 360, m ? d / m : 0, m]; }
 function rgb(h: number, s: number, v: number): [number, number, number] { const f = (n: number) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))); }; return [f(5), f(3), f(1)]; }

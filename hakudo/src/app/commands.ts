@@ -141,8 +141,8 @@ export async function useSong(m: { src: string; name?: string; bpm?: number }, f
   try {
     const an = m.bpm ? null : a ? analyze(a.ch, a.sr) : null, bpm = m.bpm ?? an?.bpm ?? P().audio.bpm, off = an ? an.beats[an.bar] ?? 0 : 0;
     const q = fit && Math.abs(bpm - P().audio.bpm) > 0.01 ? retempoProject(P(), bpm) : P();
-    const D = duration(q), len = a ? a.ch[0]!.length / a.sr - off : D;
-    edit("曲を入れる", { ...q, audio: { ...q.audio, bgm: { src: m.src, ...(m.name ? { name: m.name } : {}), offset: +off.toFixed(4), fadeOut: 1.4, ...(len < D - 0.5 ? { loop: true } : {}) }, bpm, beat0: 0, ...(an ? { beats: an.beats.map((b) => +b.toFixed(4)) } : { beats: undefined }) } });
+    const D = duration(q), len = a ? a.ch[0]!.length / a.sr - off : D, clear = !an || an.conf >= 0.25;
+    edit("曲を入れる", { ...q, audio: { ...q.audio, bgm: { src: m.src, ...(m.name ? { name: m.name } : {}), offset: +off.toFixed(4), fadeOut: 1.4, ...(clear || len < D - 0.5 ? { fit: true } : {}) }, bpm, beat0: 0, ...(an ? { beats: an.beats.map((b) => +b.toFixed(4)) } : { beats: undefined }) } });
     toast(`曲を入れました（1分に${Math.round(bpm * 10) / 10}拍）${fit ? "。場面の切れ目も拍に合わせました" : ""}`);
     if (an && an.conf < 0.25) toast("拍がはっきりしない曲です。ずれている時は「音」でテンポを直してください", "bad");
   } finally { ui({ busy: null }); }

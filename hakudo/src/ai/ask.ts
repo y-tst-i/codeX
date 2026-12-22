@@ -12,24 +12,27 @@ export const setKey = (k: string, keep: boolean): void => { mem = k.trim(); try 
 /** いま使える頼み方。Claude の中で開いていればそのまま、手元なら API キーか貼り付け */
 export async function way(): Promise<Way> { if (hosted()) return (await sampler()) ? "claude" : "paste"; return getKey() ? "key" : "paste"; }
 
+const LONG = "返事が長くなりすぎて途中で切れました。秒数を短くするか、頼むことを分けてください";
+const CODES: Record<string, string> = { refused: "この内容では作れないと返事がありました。言い方を変えてみてください", session_expired: "Claude のログインが切れています。ページを読み込み直してください", prompt_too_large: "作品が大きすぎて一度に渡せません。直す範囲を「場面」にして頼んでください", sampling_disabled: "このアカウントでは、画面の中から Claude に頼めません", upstream_error: "Claude との通信が途中で切れました。もう一度試してください", empty_completion: "返事が空でした。言い方を変えて、もう一度試してください" };
 const friendly = (e: unknown): Error => {
   const c = (e as { code?: string })?.code, m = (e as Error)?.message ?? String(e);
-  if ((e as Error)?.name === "AbortError" || e instanceof Anthropic.APIUserAbortError) return new DOMException("中止しました", "AbortError");
+  if ((e as Error)?.name === "AbortError" || c === "cancelled" || e instanceof Anthropic.APIUserAbortError) return new DOMException("中止しました", "AbortError");
   if (e instanceof Anthropic.AuthenticationError) return new Error("API キーが正しくないようです");
   if (e instanceof Anthropic.RateLimitError || c === "rate_limited") return new Error("いま混み合っているか、使える回数を超えました。少し待ってからもう一度試してください");
   if (e instanceof Anthropic.APIConnectionError) return new Error("Claude につながりませんでした。ネットの接続を確かめてください");
   if (c === "not_granted") return new Error("Claude を使う許可がもらえませんでした。もう一度押して「許可」を選んでください");
-  return new Error(m);
+  return new Error((c && CODES[c]) || m);
 };
 async function run(guide: string, ask: string, onText: (n: number) => void, signal: AbortSignal): Promise<string> {
   try {
     const s = hosted() ? await sampler() : null;
-    if (s) { const r = await s(`${guide}\n\n---\n\n${ask}`, { onText: ((x: unknown) => onText((typeof x === "string" ? x : (x as { text?: string })?.text ?? "").length)) as (t: string) => void, signal, modelTier: "complex" }); return r.text; }
+    if (s) { const r = await s(`${guide}\n\n---\n\n${ask}`, { onText: (u) => onText(u.text.length), signal, modelTier: "complex", cache: false }); if (r.truncated) throw new Error(LONG); return r.text; }
     const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true });
     const st = client.beta.messages.stream({ model: "claude-opus-5-6", max_tokens: 32000, output_config: { effort: "medium" }, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", system: [{ type: "text", text: guide, cache_control: { type: "ephemeral" } }], messages: [{ role: "user", content: ask }] }, { signal });
     let n = 0; st.on("text", (t) => { n += t.length; onText(n); });
     const m = await st.finalMessage();
     if (m.stop_reason === "refusal") throw new Error("この内容では作れないと返事がありました。言い方を変えてみてください");
+    if (m.stop_reason === "max_tokens") throw new Error(LONG);
     return m.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
   } catch (e) { throw friendly(e); }
 }

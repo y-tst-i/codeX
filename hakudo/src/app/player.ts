@@ -20,7 +20,7 @@ class Player {
   onDraw = new Set<() => void>();
 
   constructor() {
-    onDoc((p) => { media.setAudio(p.audio); this.fonts(p); this.invalidate(); if (time() > duration(p)) this.seek(Math.max(0, duration(p) - 0.01)); clearTimeout(this.pre); this.pre = setTimeout(() => { if (U().view === "edit" && P().scenes.length) this.mix().catch(() => undefined); }, 700) as unknown as number; if (U().playing && this.mixed && this.mixed.key !== mixKey(p)) this.restartSoon(); });
+    onDoc((p) => { media.setAudio(p.audio, duration(p)); this.fonts(p); this.invalidate(); if (time() > duration(p)) this.seek(Math.max(0, duration(p) - 0.01)); clearTimeout(this.pre); this.pre = setTimeout(() => { if (U().view === "edit" && P().scenes.length) this.mix().catch(() => undefined); }, 700) as unknown as number; if (U().playing && this.mixed && this.mixed.key !== mixKey(p)) this.restartSoon(); });
     let q = U().quality, ed = U().editing; onAny(() => { const u = U(); if (u.quality !== q || u.editing !== ed) { q = u.quality; ed = u.editing; this.invalidate(); } });
   }
   attach(c: HTMLCanvasElement): void {

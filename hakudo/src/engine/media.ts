@@ -1,3 +1,4 @@
+import { arrange, songAt, type Part } from "../audio/arrange";
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
 import { spectrumAt } from "../audio/analyze";
 import { addCustomFont } from "./fonts";
@@ -65,28 +66,35 @@ export class Media {
   clear(): void { this.assets.clear(); this.vids.clear(); this.song = null; this.songId = ""; }
 
   /** 音に反応する表示のために、いまの音の設定を渡しておく */
-  setAudio(a: AudioSpec): void {
-    this.spec = a;
+  setAudio(a: AudioSpec, dur: number): void {
+    this.spec = a; this.dur = dur;
     const id = a.bgm?.src ?? "";
     if (id !== this.songId || (id && !this.song)) {
       this.songId = id; const pcm = this.assets.get(id)?.pcm; this.song = null;
       if (pcm) { const [l, r] = [pcm.ch[0]!, pcm.ch[1] ?? pcm.ch[0]!], x = new Float32Array(l.length); for (let i = 0; i < x.length; i++) x[i] = (l[i]! + r[i]!) / 2; this.song = { x, sr: pcm.sr }; }
     }
   }
+  private dur = 0; private pl = { key: "", x: null as Float32Array | null, v: null as Part[] | null };
+  /** 曲のどこを、動画のいつ鳴らすか */
+  parts(): Part[] | null {
+    const a = this.spec, s = this.song; if (!a?.bgm || !s) return null;
+    const key = [a.bpm, a.beat0, a.bgm.offset, a.bgm.fit, a.beats?.length, a.beats?.[0], this.dur].join(), pcm = this.assets.get(a.bgm.src)?.pcm; if (!pcm) return null;
+    if (this.pl.key !== key || this.pl.x !== s.x) this.pl = { key, x: s.x, v: arrange(pcm, a, this.dur) };
+    return this.pl.v;
+  }
   private songT(t: number): number {
-    const b = this.spec?.bgm; let s = t + (b?.offset ?? 0);
-    if (b?.loop && this.song) s %= this.song.x.length / this.song.sr;
-    return s;
+    const ps = this.parts(); return ps ? songAt(ps, t) : t + (this.spec?.bgm?.offset ?? 0);
   }
   private bt = { key: "", v: [] as number[] };
   /** 動画の時間での拍の並び */
   beats(until = 600): number[] {
     const a = this.spec;
     if (!a) return [];
-    const key = [a.bpm, a.beat0, a.bgm?.offset, a.beats?.length, a.beats?.[0], until].join();
+    const ps = a.beats?.length ? this.parts() : null, key = [a.bpm, a.beat0, a.bgm?.offset, a.beats?.length, a.beats?.[0], until, ps?.map((x) => x.at + ":" + x.head)].join();
     if (key === this.bt.key) return this.bt.v;
     const out: number[] = [];
-    if (a.beats?.length) for (const b of a.beats) { const t = b - (a.bgm?.offset ?? 0); if (t > -0.02) out.push(Math.max(0, t)); }
+    if (a.beats?.length && ps && ps.length > 1) ps.forEach((x, i) => { const e = i < ps.length - 1 ? x.head + x.len - 0.03 : Infinity; for (const b of a.beats!) if (b >= x.head - 0.03 && b < e) out.push(Math.max(0, x.at + b - x.head)); });
+    else if (a.beats?.length) for (const b of a.beats) { const t = b - (a.bgm?.offset ?? 0); if (t > -0.02) out.push(Math.max(0, t)); }
     else { const p = 60 / Math.max(20, a.bpm || 120); for (let t = a.beat0 ?? 0; t < until; t += p) if (t > -0.02) out.push(t); }
     this.bt = { key, v: out };
     return out;
@@ -112,6 +120,9 @@ export class Media {
     wave: (t, n) => { const o = new Float32Array(n), s = this.song; if (s) { const c = this.songT(t) * s.sr; for (let i = 0; i < n; i++) o[i] = (s.x[Math.round(c + (i - n / 2) * 12)] ?? 0) * 1.6; } else { const k = 0.3 + 0.7 * Math.exp(-this.env.beat(t).since * 4); for (let i = 0; i < n; i++) o[i] = k * 0.6 * Math.sin(i * 0.55 + t * 12) * Math.sin(i * 0.13 + t * 3); } return o; }
   };
 
+  private vmax = 1920;
+  /** 動画素材を読む細かさ（長辺の画素）。編集中は 1920 まで、4K で書き出す時は元の細かさまで上げる */
+  setVideoMax(n: number): void { const v = Math.max(1920, Math.round(n)); if (v === this.vmax) return; this.vmax = v; for (const x of this.vids.values()) void x.it?.return(undefined); this.vids.clear(); }
   /** 時刻 t を描くのに要る動画のコマを用意する */
   async prepare(p: Project, t: number): Promise<void> {
     const jobs: Promise<void>[] = [], st = sceneStarts(p), total = p.scenes.reduce((s, x) => s + x.dur, 0);
@@ -127,8 +138,8 @@ export class Media {
   private async frame(l: ImageLayer, tl: number): Promise<void> {
     const a = this.assets.get(l.src!); if (!a?.input) return;
     const key = l.src! + "|" + l.id; let v = this.vids.get(key);
-    if (!v) { const tr = await a.input.getPrimaryVideoTrack(); if (!tr) return; const k = Math.min(1, 1920 / Math.max(tr.displayWidth, tr.displayHeight)); v = { sink: new CanvasSink(tr, { width: Math.round(tr.displayWidth * k), height: Math.round(tr.displayHeight * k), fit: "fill", poolSize: 4 }), it: null, cur: null, next: null, done: false }; this.vids.set(key, v); }
-    const D = a.meta.dur ?? 1; let T = (l.from ?? 0) + tl * (l.speed ?? 1); T = l.loopVideo !== false ? T % D : Math.min(T, D - 0.001);
+    if (!v) { const tr = await a.input.getPrimaryVideoTrack(); if (!tr) return; const k = Math.min(1, this.vmax / Math.max(tr.displayWidth, tr.displayHeight)); v = { sink: new CanvasSink(tr, { width: Math.round(tr.displayWidth * k), height: Math.round(tr.displayHeight * k), fit: "fill", poolSize: 4 }), it: null, cur: null, next: null, done: false }; this.vids.set(key, v); }
+    const D = a.meta.dur ?? 1; let T = (l.from ?? 0) + tl * (l.speed ?? 1); T = Math.min((l.loopVideo !== false ? T % D : T) + 0.002, D - 0.001); // WebM などはコマの時刻をミリ秒に丸めているので、その分だけ先を見る
     if (v.cur && T >= v.cur.t - 1e-4 && T < v.cur.t + v.cur.d + 1e-4) return;
     if (!v.it || !v.cur || T < v.cur.t || T > v.cur.t + 1.2) { await v.it?.return(undefined); v.it = v.sink.canvases(T) as VideoState["it"]; v.next = null; v.done = false; const f = await v.it!.next(); if (f.done || !f.value) { v.done = true; return; } v.cur = vidCanvas(f.value); }
     while (!v.done && T >= v.cur.t + v.cur.d - 1e-4) { const f = await v.it!.next(); if (f.done || !f.value) { v.done = true; v.it = null; break; } v.cur = vidCanvas(f.value); }

@@ -4,7 +4,7 @@ import { songInfo } from "../audio/library";
 import { duration } from "../engine/render";
 import { styleOf } from "../kit/styles";
 import { parseSrt, scriptToCaptions, setCaptions, toSrt } from "./commands";
-import { copy, safeName, save } from "./host";
+import { copy, safeName, save, saveErr } from "./host";
 import { KeyEase } from "./EaseEditor";
 import { AUD, FileBtn, importSong } from "./Library";
 import { CREDITS } from "./credits";
@@ -25,8 +25,8 @@ export function AceDialog() {
 export function CaptionsDialog() {
   const p = useP(), v = p.audio.voice.find((x) => x.text) ?? p.audio.voice[0], [k, setK] = useState<"s" | "f">("s"), [t, setT] = useState(v?.text ?? ""), [r, setR] = useState<"all" | "voice">(v ? "voice" : "all"), vd = v ? v.dur ?? (media.assets.get(v.src)?.meta.dur ?? duration(p)) - (v.from ?? 0) : 0;
   const list = useMemo(() => { try { return k === "f" ? parseSrt(t) : r === "voice" && v ? scriptToCaptions(t, v.t, Math.min(duration(p), v.t + vd)) : scriptToCaptions(t); } catch { return []; } }, [t, k, r, v, vd, p]);
-  return <Dialog title="字幕をまとめて作る" close={close} w={720} foot={<><span className="pn">{list.length ? `${list.length}枚の字幕になります` : "文を入れてください"}{p.captions.length > 0 && <small>いまの字幕{p.captions.length}枚は置き換わります</small>}</span>{p.captions.length > 0 && <Btn onClick={() => save(new Blob([toSrt(p)], { type: "text/plain" }), safeName(p.name) + ".srt").catch((e) => toast((e as Error).message, "bad"))}>いまの字幕を SRT で保存</Btn>}<Btn kind="pri big" disabled={!list.length} onClick={() => { setCaptions(list); close(); }}>字幕にする</Btn></>}>
-    <Seg v={k} label="作り方" o={[["s", "台本から"], ["f", "SRT・VTT を貼る"]]} on={setK} /><Text rows={8} v={t} on={(x) => setT(x)} ph={k === "s" ? "話す内容をそのまま貼ってください。文ごとに分けて、長さに合わせて並べます。" : "1\n00:00:01,000 --> 00:00:03,200\nこんにちは"} label="字幕のもと" />
+  return <Dialog title="字幕をまとめて作る" close={close} w={720} foot={<><span className="pn">{list.length ? `${list.length}枚の字幕になります` : "文を入れてください"}{p.captions.length > 0 && <small>いまの字幕{p.captions.length}枚は置き換わります</small>}</span>{p.captions.length > 0 && <Btn onClick={() => save(new Blob([toSrt(p)], { type: "text/plain" }), safeName(p.name) + ".srt").catch((e) => { const m = saveErr(e); if (m) toast(m, "bad"); })}>いまの字幕を SRT で保存</Btn>}<Btn kind="pri big" disabled={!list.length} onClick={() => { setCaptions(list); close(); }}>字幕にする</Btn></>}>
+    <Seg v={k} label="作り方" o={[["s", "台本から"], ["f", "SRT・VTT を貼る"]]} on={setK} /><Text rows={8} v={t} on={(x) => { setT(x); if (/\d:\d\d[.,]\d{3}\s*-->/.test(x)) setK("f"); }} ph={k === "s" ? "話す内容をそのまま貼ってください。文ごとに分けて、長さに合わせて並べます。" : "1\n00:00:01,000 --> 00:00:03,200\nこんにちは"} label="字幕のもと" />
     {k === "s" && v && <Row label="合わせる所"><Seg v={r} o={[["voice", "声の長さに"], ["all", "動画全体に"]]} on={setR} /></Row>}
     {list.length > 0 && <ol className="caps">{list.slice(0, 40).map((c, i) => <li key={i}><small>{c.t.toFixed(1)}〜{c.end.toFixed(1)}秒</small>{c.text}</li>)}</ol>}</Dialog>;
 }

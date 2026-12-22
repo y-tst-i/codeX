@@ -1,4 +1,5 @@
 import type { AudioSpec } from "../engine/types";
+import { arrange } from "./arrange";
 import { db, limit, loudness, truePeak } from "./dsp";
 
 export const SR = 48000;
@@ -37,15 +38,16 @@ export function mixdown(a: AudioSpec, dur: number, S: MixSource, from = 0, cues:
   }
   const b = a.bgm, bp = b && S.pcm(b.src);
   if (b && bp) {
-    const g = trimTo(bp, -16) * (b.vol ?? 1), k = bp.sr / SR, len = bp.ch[0]!.length, l = bp.ch[0]!, r = bp.ch[1] ?? l, fi = (b.fadeIn ?? 0) * SR, fo = Math.max(1, (b.fadeOut ?? 1.2) * SR), tot = dur * SR, xf = 0.03 * bp.sr;
-    for (let i = 0; i < n; i++) {
-      const T = i + O; let x = (b.offset ?? 0) * bp.sr + T * k, e = g;
-      if (x >= len - 1) { if (!b.loop) break; const q = x % len; if (q < xf) e *= q / xf; x = q; }
+    const g = trimTo(bp, -16) * (b.vol ?? 1), k = bp.sr / SR, len = bp.ch[0]!.length, l = bp.ch[0]!, r = bp.ch[1] ?? l, fi = (b.fadeIn ?? 0) * SR, fo = Math.max(1, (b.fadeOut ?? 1.2) * SR), tot = dur * SR, ps = arrange(bp, a, dur), X = 0.035 * SR, Z = 0.002 * SR;
+    // 継ぎ目は小節の頭の直前で入れ替える（頭の打音は、次の部分の物をそのまま鳴らす）
+    ps.forEach((q, j) => { const t0 = q.at * SR, t1 = (q.at + q.len) * SR, A = j ? t0 - X - Z : t0, B = j < ps.length - 1 ? t1 - Z : t1; for (let i = Math.max(0, Math.ceil(A) - O); i < n && i + O < B; i++) {
+      const T = i + O, x = q.from * bp.sr + (T - t0) * k; let e = g; if (x < 0) continue; if (x >= len - 1) break;
+      if (j && T < t0 - Z) e *= Math.sin((((T - A) / X) * Math.PI) / 2); if (j < ps.length - 1 && T > B - X) e *= Math.sin((((B - T) / X) * Math.PI) / 2);
       if (fi && T < fi) e *= Math.sin(((T / fi) * Math.PI) / 2);
       if (tot - T < fo) { const q = Math.max(0, (tot - T) / fo); e *= q * q * (3 - 2 * q); }
       if (duck) e *= duck[i]!;
       L[i]! += at(l, x) * e; R[i]! += at(r, x) * e;
-    }
+    } });
   }
   for (const c of cues) {
     const p = S.sfx(c.sound); if (!p) continue;

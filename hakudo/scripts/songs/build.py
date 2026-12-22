@@ -7,15 +7,15 @@ import numpy as np
 root = Path(__file__).resolve().parents[2]
 # id: (曲名, 曲調, 頭を切る秒, テンポ, キー)
 SONGS = {
-    "launch": ("朝焼けの発表会", "launch", 0.0, 120.04, "E minor"),
-    "swiss": ("格子の上で", "clean", 0.0, 124.04, "A minor"),
-    "riso": ("二色刷り", "pop", 0.0, 100.2, "F major"),
+    "launch": ("朝焼けの発表会", "launch", 0.0, 120.0, "E minor"),
+    "swiss": ("格子の上で", "clean", 0.0, 124.0, "A minor"),
+    "riso": ("二色刷り", "pop", 0.0, 100.0, "F major"),
     "mincho": ("藍と余白", "elegant", 0.373, 80.0, "D minor"),
-    "sale": ("本日限り", "sale", 0.3, 149.94, "C major"),
-    "cinema": ("日食", "cinema", 0.492, 90.4, "C minor"),
-    "explain": ("道案内", "warm", 0.02, 107.2, "G major"),
-    "music": ("回転数", "breaks", 0.0, 140.05, "F# minor"),
-    "tech": ("計測中", "tech", 0.01, 128.05, "D minor"),
+    "sale": ("本日限り", "sale", 0.3, 149.98, "C major"),
+    "cinema": ("日食", "cinema", 0.492, 90.0, "C minor"),
+    "explain": ("道案内", "warm", 0.02, 106.97, "G major"),
+    "music": ("回転数", "breaks", 0.0, 139.97, "F# minor"),
+    "tech": ("計測中", "tech", 0.01, 127.95, "D minor"),
 }
 src = Path(sys.argv[1]); out = bytearray(); idx = []
 for sid, (name, mood, cut, bpm, key) in SONGS.items():

@@ -9,5 +9,7 @@ parts.unshift(`<script type="text/plain" id="hk-licenses">${lic.replace(/<\//g, 
 if (!h.includes("</body>")) throw new Error("dist/index.html に </body> がありません");
 const i = h.lastIndexOf("</body>"); h = h.slice(0, i) + parts.join("\n") + "\n" + h.slice(i);
 if (Buffer.byteLength(h) > 16 * 1024 * 1024) throw new Error("16MB を超えました");
+// ライブラリが置き換え用に持つ U+FFFD は、壊れた文字と区別がつかないので \\u の書き方にする（文字列の中だけに出る）
+h = h.replaceAll("\ufffd", "\\ufffd");
 writeFileSync(at("dist/HAKUDO.html"), h); for (const f of ["dist/index.html", "dist/font.bin", "dist/sfx.bin", "dist/songs.bin"]) rmSync(at(f), { force: true });
 console.log(`dist/HAKUDO.html  ${(Buffer.byteLength(h) / 1048576).toFixed(2)} MB`);
