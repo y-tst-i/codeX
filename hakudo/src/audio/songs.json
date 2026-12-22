@@ -1,0 +1,92 @@
+[
+ {
+  "id": "launch",
+  "name": "朝焼けの発表会",
+  "mood": "launch",
+  "bpm": 120.0,
+  "key": "E minor",
+  "dur": 24.228,
+  "at": 0,
+  "len": 485325
+ },
+ {
+  "id": "swiss",
+  "name": "格子の上で",
+  "mood": "clean",
+  "bpm": 124.0,
+  "key": "A minor",
+  "dur": 23.565,
+  "at": 485325,
+  "len": 471885
+ },
+ {
+  "id": "riso",
+  "name": "二色刷り",
+  "mood": "pop",
+  "bpm": 100.0,
+  "key": "F major",
+  "dur": 22.789,
+  "at": 957210,
+  "len": 456525
+ },
+ {
+  "id": "mincho",
+  "name": "藍と余白",
+  "mood": "elegant",
+  "bpm": 80.0,
+  "key": "D minor",
+  "dur": 24.829,
+  "at": 1413735,
+  "len": 497325
+ },
+ {
+  "id": "sale",
+  "name": "本日限り",
+  "mood": "sale",
+  "bpm": 149.98,
+  "key": "C major",
+  "dur": 15.618,
+  "at": 1911060,
+  "len": 313005
+ },
+ {
+  "id": "cinema",
+  "name": "日食",
+  "mood": "cinema",
+  "bpm": 90.0,
+  "key": "C minor",
+  "dur": 24.793,
+  "at": 2224065,
+  "len": 496845
+ },
+ {
+  "id": "explain",
+  "name": "道案内",
+  "mood": "warm",
+  "bpm": 106.97,
+  "key": "G major",
+  "dur": 25.357,
+  "at": 2720910,
+  "len": 507885
+ },
+ {
+  "id": "music",
+  "name": "回転数",
+  "mood": "breaks",
+  "bpm": 139.97,
+  "key": "F# minor",
+  "dur": 22.637,
+  "at": 3228795,
+  "len": 453645
+ },
+ {
+  "id": "tech",
+  "name": "計測中",
+  "mood": "tech",
+  "bpm": 127.95,
+  "key": "D minor",
+  "dur": 19.59,
+  "at": 3682440,
+  "len": 392685
+ }
+]

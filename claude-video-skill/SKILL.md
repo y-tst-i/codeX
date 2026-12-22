@@ -5,6 +5,8 @@ description: コードで作る動画(HyperFrames・three.js・Canvas・ffmpeg)�
 
 # 動画づくり — 入口はこのファイルだけ
 
+> **文字・図形・立体・音で見せる動画（モーショングラフィックス）は、まず [`../hakudo/`](../hakudo/README.md) を使う。** 台本から動画を組み立て、画面で直して MP4 に書き出すところまで1つにまとまっている。Claude のチャット用のスキルもそこで作れる。このフォルダは、HyperFrames などで1本ずつコードを書いて作る時の資料と、これまでの試験の記録として残している。
+
 他の資料と食い違ったら、**このファイルの §2 が正**。過去の本体と実験の記録は `archive/`(普段は読まない)。
 文中の `../docs/sound-upgrade/` は**リポジトリ直下の `../docs/sound-upgrade/`**(このフォルダの1つ上。`claude-video-skill/docs/` ではない)。
 
@@ -90,8 +92,10 @@ description: コードで作る動画(HyperFrames・three.js・Canvas・ffmpeg)�
 | **未検証** | 映画の技法辞書(`references/cinematic/`・`cin.py`)/スタイル辞書(`references/styles/`・`style.py`)/2D の質感部品(`depth-and-texture.md`)/人型部品(`character-acting.md`・`puppet.js`)/3D の品質基準の試験値(`3d-quality/`。既定値・ライセンスは一次情報で確認済み、試験値は未検証)/仕上げ(`look_pass.sh`)/審査役の型 |
 | **2026-11 の教訓**(担当の運用・音ハメ・歌詞時刻・人型・Suno・Windows・未解決) | `references/lessons-2026-11.md`(試作の `tools/mix_sfx_over_song.py`) |
 | 記録 | `references/case-notes.md`(他人の作例)/`references/prompt-templates.md`(雛形 A〜F)/`NOTICES.md`(ライセンス)/`archive/`(旧本体 `handbook.md` と旧版。実験の数字・ナレーションの設計・検討中の道具 ArtCraft) |
+| 作品ブランチの索引 | `references/work-branches.md`(試験の作品はブランチに残してある。どれが何か・道具の場所・途中の物) |
+| Windows(ローカル PC) | `references/windows-setup.md`(Git Bash での準備、環境変数 `PYTHON` / `FLUIDSYNTH` の指定、python の探し方 `tools/env.sh`、注意点) |
 
 ## 7. 未確定(正直に)
-- §0 の判定はどれも1回・1人。effort だけの優劣は確定していない(`archive/handbook.md` §16-7c。通しの映像では Opus 5.5 / high が選ばれたが、モデルと同時に変えた比較)。絵の「ポリゴンくささ」(コード描画の質感)は未解決(`references/lessons-2026-11.md` §4b)。
+- §0 の判定はどれも1回・1人。effort だけの優劣は確定していない(`archive/handbook.md` §16-7c。通しの映像では Opus 5.5 / high が選ばれたが、モデルと同時に変えた比較)。絵の「ポリゴンくささ」(コード描画の質感)は未解決。対策の試験(美術を先に決める・木版画風 + 2.5D)が途中で、利用者の判定待ち(`references/lessons-2026-11.md` §4b)。
 - 長尺(1分超)で分業が効くか、§6 の未検証の道具が効くかは試していない。
 - 実例・試験の記録は作業用の枝 `claude/anime-ad` の `anime-ad/` にある(`main` には無い)。

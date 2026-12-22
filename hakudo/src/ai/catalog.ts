@@ -1,0 +1,56 @@
+import { SONGS } from "../audio/library-index";
+import { TRANS } from "../engine/sanitize";
+import type { Slot } from "../kit/core";
+import { RECIPES } from "../kit/recipes";
+import { STYLES } from "../kit/styles";
+import { TEMPLATES } from "../kit/templates";
+import { moveLayers, moveStory } from "./moves";
+
+const KIND: Record<Slot["kind"], string> = { text: "短い文", long: "文（\\n で改行）", items: "文の配列", num: "数", pairs: "{label,value,hi?} の配列", image: "素材の id。無ければ書かない", choice: "選択", bool: "true/false" };
+const slot = (s: Slot): string => `${s.k}＝${s.label}（${s.kind === "choice" ? (s.options ?? []).map(([k, v]) => `"${k}" ${v}`).join(" / ") : KIND[s.kind]}${s.max ? `・最大${s.max}` : ""}${s.hint ? `・${s.hint}` : ""}）${s.kind === "image" || s.kind === "choice" ? "" : ` 例 ${JSON.stringify(s.def)}`}`;
+/** 型の一覧。Claude に渡す説明書でもある */
+export const recipeDoc = (): string => RECIPES.map((r) => `### ${r.id}｜${r.label}（${r.group}・標準${r.beats}拍）\n${r.desc}\n${r.slots.map((s) => "- " + slot(s)).join("\n")}`).join("\n\n");
+export const styleDoc = (): string => STYLES.map((s) => `- ${s.id}｜${s.label}：${s.desc} 標準テンポ${s.bpm}。配色 -1＝標準、${s.alts.map((a, i) => `${i}＝${a.name}`).join("、")}`).join("\n");
+export const songDoc = (): string => SONGS.map((s) => `- ${s.id}｜${s.name}：${s.mood}、1分に${Math.round(s.bpm)}拍、${Math.round(s.dur)}秒（長い動画ではくり返す）`).join("\n");
+const example = (): string => { const t = TEMPLATES.find((x) => x.id === "launch")!; return JSON.stringify({ name: "朝の新しい道具", style: t.style, alt: -1, w: 1920, h: 1080, song: "launch", scenes: t.scenes.slice(0, 4).map((s) => ({ recipe: s.recipe, beats: s.beats, ground: s.ground, slots: s.slots, ...(s.trans ? { trans: s.trans } : {}) })) }); };
+
+export const CRAFT = `## 構成のしかた
+- 最初の2秒で、見る人に関係のある具体的なことを言う。会社名やロゴから始めない（ロゴは最後）。
+- 1場面で言うことは1つ。短く言い切り、画面の文字は1行12〜14字まで、本文でも40字まで。
+- 具体的な名詞・数・場面を使う。「革新的」「未来を変える」「最高の体験」のような、何にでも言える言葉は使わない。
+- 場面は6〜9個。同じ型を続けて使わない。大きな文字の場面と、図・写真・数字の場面を交互に置いて緩急をつける。
+- 長さは拍で決める。読む文字が多い場面は8〜12拍、短い言葉の連打は4拍、最後のロゴは4〜8拍。文字は「出てから消えるまでに声に出して1.5回読める」長さにする。
+- 転換は多くを "cut" か省略（作風のおまかせ）にし、山場だけ zoom・flash・whip などを指定する。
+- 図解（group が「図解」の型）は、関係や流れを1枚で分からせたい時に使う。1本に1〜2場面まで。
+- 頼まれていない事実・数字・人の声は作らない。分からない数字は、頼んだ人が差し替えられるよう「○○」と書く。`;
+export const STORY_SHAPE = `## 返す形（JSON だけ。説明や \`\`\` は付けない）
+{"name":"作品名","style":"作風id","alt":-1,"w":1920,"h":1080,"song":"曲id または null","bpm":曲を使わない時だけ,"scenes":[{"recipe":"型id","beats":8,"ground":0,"slots":{…},"trans":"cut" または {"type":"zoom","dur":0.7,"lead":0.5} または省略,"say":"読み上げる文（声が要る時だけ）","note":"場面のねらい（任意）"}]}
+- ground は地の色の種類で 0〜4。続く場面で変えると画面に変化が出る。
+- trans は、前の場面からその場面への切り替わり方（最初の場面には要らない）。type：${TRANS.join(" ")}。iris と hole は "shape"（circle star heart diamond hex）で開く形を選べる
+- say は、語りやセリフの声が要ると頼まれた時だけ書く。改行ごとに1つの声になり、「母：おはよう」のように書くとその人物の声になる。耳で聞いて分かる話し言葉で、1秒に6〜7文字が目安。画面の文字をそのまま読ませない。場面の長さは声に合わせて延びるので、beats は画面の読みやすさで決めてよい。
+- 文の中で *ことば* と囲むと、そこだけ強調色になる。1つの文に1か所まで。
+- slots は、書いた所だけ差し替わる。書かなかった所には例の文が入ってしまうので、文字の欄は必ず全部書く（使わない欄は空の文字 "" にする）。`;
+export const storyGuide = (): string => `あなたはモーショングラフィックスの演出家です。HAKUDO という道具で動く映像の台本を、決まった JSON で書きます。\n\n${CRAFT}\n\n${STORY_SHAPE}\n\n## 作風\n${styleDoc()}\n\n## 内蔵の曲\n${songDoc()}\n\n## 型\n${recipeDoc()}\n\n## 番号で頼まれた時（参考例集 Motion Prompt の番号）\n${moveStory()}\n\n## 例\n${example()}`;
+
+export const LAYER_DOC = `## 場面とレイヤー
+座標は画面のピクセル。左上が (0,0)。x,y は基準点（ax,ay は 0〜1、省略で中央）。時間は場面の頭からの秒。
+数の欄は、数か、キーフレームの配列 [{"t":0,"v":0,"e":"outExpo"},{"t":0.8,"v":100}]（e は次のキーまでの動き方）。
+色は "#rrggbb" か配色の名前 "$bg" "$fg" "$a" "$b" "$c" "$d"。"/0.5" で濃さ。"on($a)" は「$a の上で読める色」。塗りには {"type":"linear","angle":90,"stops":[[0,"$a"],[1,"$b"]]} も使える。
+共通：id, type, name, x, y, ax, ay, scale(1), sx, sy, rot(度), rx, ry(奥行きの傾き), skew, opacity(0〜1), start, end, depth(カメラの効き 0〜2), blend(normal multiply screen overlay add softLight hardLight difference darken lighten colorDodge), in/out {type,dur,delay,ease,amt}（fade rise drop left right pop scale zoom blur spin flipX flipY wipeL wipeR wipeU wipeD iris draw stamp swing stretch bounce leap jelly）, loop {type,amt,speed}（float sway spin pulse beat beatShake beatFlash wiggle hop heart）, matte(抜く形にする id), parent(一緒に動く id。lag:秒 で遅れて付いていく), clip {type,x,y,w,h}, fx [{type,…}],
+along{d,p,turn}（SVG パス d に沿って動く。p は 0→1 のキー、turn で進む向きに回る）, stop{fps,jit}（コマ打ち）, drag{amt,hz}（動きの後に遅れて揺れる）, cycle{type:"loop"か"pingpong",dur}（自分のキーをくり返す）
+- text：text（*強調*）, font("$head" "$body" "$num"), weight(キーを打つと太さが動く), size, color, align, width(折り返し), lh, ls(em), vertical, stroke{color,w,only}, shadow{color,blur,x,y}, extrude{color,depth,angle}, box{color,px,py,r,line,grow}, em{color,marker}, count{from,to,dur,dec,sep}（文中の {n} に入る）, tin/tout {type,by(char word line all),dur,gap,order,ease}（fade rise drop maskUp maskDown maskSide blur pop type scramble tracking flip rotate stamp wave stretch slide split random outline elastic）, tloop{type,amt,speed}（wave hop boil：出た後も字が動き続ける）, curve{type(arc circle wave path),amt,r,d,speed,fill}（線に沿わせる。fill で一周うめる）
+- shape：shape(rect ellipse polygon star burst line arrow ring arc path check cross heart bubble blob wave triangle plus pin bolt cloud scribble underline circleMark leaf drop moon hill quarter), w, h, r, n, inner, fill(null で塗らない), stroke{color,w,dash}, trim{from,to}, repeat{n,dx,dy,rot,scale,fade,gap,cols,radial}, d+vb(path), morph{to:["star","heart"],at,hold,dur,loop,colors}（別の形に変わる）
+- gen（動く背景）：gen(linear radial mesh silk rays stripes dots grid floor waves topo metaball caustic bokeh rings checker paper leak smoke speed scales terrazzo sky print tunnel ribbons), colors, speed, scale0, angle, p1, p2, p3。w,h を省くと全面
+- particles：kind(confetti dust snow sparks burst petals bubbles stars shards rain), colors, n, size, speed
+- chart：kind(bar hbar line area ring progress dots radar gauge stack picto scatter bubble combo heat funnel gantt treemap), data[{label,value,hi, v2(比べる値・大きさ), parts[…](stack heat), x,y(scatter bubble), from,to(gantt)}], series[…](系列や目盛りの名前), max, w, h, unit, hi, color, ink, fsize
+- solid（本物の3D）：kind(text sphere torus box knot coin blob ribbon gem cylinder cone capsule stack svg spring grid pill cluster), text, mat(matte gloss chrome gold glass satin toon clay holo), colors, w, h, size, tx, ty, tz, turn{y}, light
+- image：src(素材id), w, h, r, fit, kb[1,1.14], frame(none browser phone tablet polaroid card film), speed(動画の速さ。キーを打つと途中で遅く・止められる)
+- viz（音の波形）：kind(bars mirror wave circle dots blocks), w, h, n, color
+- adjust：下の全部に fx をかける
+場面：cam{x,y,zoom,rot,hand,beat,shake[{at,amt,dur}], dof(奥行きのぼけ 0〜1), focus(ピントの合う depth), dolly(めまいのような寄り)}、step(場面全体のコマ打ち。1秒のコマ数)
+fx：blur dirBlur zoomBlur glow shadow rgbShift glitch grain halftone riso roughen displace wave pixelate adjust duotone tint vignette scanlines posterize lens sweep paper outline mirror echo goo（amt が強さ）
+動き方：linear inOut outCubic outExpo inOutQuint outBack spring outElastic outBounce snap hold、または [x1,y1,x2,y2]
+後に書いたレイヤーほど手前に出る。
+
+## 番号で頼まれた時（参考例集 Motion Prompt の番号）
+${moveLayers()}`;

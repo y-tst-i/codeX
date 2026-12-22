@@ -28,10 +28,11 @@ LUMIWAKE(2D ゲームティザー 30秒)と MV『夜明けの回路』(2D タイ
 ## 4b. 未解決: 絵が「ポリゴンくさい」
 - MV 初稿(2026-11-10)に対する利用者の感想: タイポの演出は良いが、**絵がまだかなり「ポリゴンくさい」**(コードの図形・グラデーションの質感)。「Xなどに上がっている人たちの動画のほうが質が高い」とも言われている。
 - 試す候補(どれも未検証): ①質感素材を実写・画像生成(Codex)で作って2Dに合成(以前、フラットな画像の貼り合わせは不評だったので、質感の素材に限る)②ブレンダーのトゥーン/ペイント風の描画を素材にする ③CC0 の質感テクスチャ・ブラシで手描き風にする ④three.js の3Dで奥行き(3Dの試験は質が出たが、書き出しが重い)。
+- **途中の試験(2026-11-10〜12、ブランチ `claude/mv-art-direction-first`)**: 利用者が渡した資料「Art Direction First」に沿って、①美術の方式を3案の静止画で比べて先に決め(木版画風 + 字の中の日を採用)②53秒の静止画ボードを独立審査で直し(v2〜v4)③動きを区間ごとに作った(2.5D のカメラは3カットだけ)。**美術の判定は利用者の判断待ち**、53秒の通しは未。最新の報告: `examples/mv-yoake/art-direction/MOTION_PART2_REVIEW.md`(そのブランチの中)。分かったこと(1回): 2.5D は弱い動き(前景で 6%)だと利用者が「違いが分からない」と言い、前景で 15% 前後に強めた。
 
 ## 5. ローカルPC(CL716、Windows)
 - 調査結果(2026-11-04): Ryzen 5 PRO 215、内蔵 Radeon 740M(独立GPUなし)、メモリ約15GB(空き約1.7GB)、Node 24、ffmpeg 9、git 2.56、Blender 4.5.14、Python は PATH に無い(Audio Studio の専用 venv とブレンダー同梱がある)、fluidsynth は無かった(作業フォルダに展開して使える)。書き出しは、同じ雛形(1080p・90コマ)で、ローカル約0.15〜0.19秒/コマ、クラウド約0.06〜0.08秒/コマ(クラウドが約2倍速い)。2D の Canvas 作品はローカルでも約0.07〜0.08秒/コマで十分。→ 書き出しを理由にした移行はしない。PC の道具(Audio Studio、ブレンダー、Suno)を使うために、ローカルの Claude を使う。
-- Windows(Git Bash)で動くようにしたスクリプト修正はブランチ `claude/skill-windows-compat`(未マージ。実機での確認が必要な点は `references/windows-setup.md`)。
+- Windows(Git Bash)で動くようにしたスクリプト修正は `main` に取り込み済み(2026-12-21。実機での確認が必要な点は `references/windows-setup.md`)。
 
-## 6. 未マージのブランチ(2026-11-10 時点)
-`claude/skill-3d-quality`(3D品質基準)/`claude/skill-windows-compat`(Windows 対応)/`claude/cleanup-pycache`(Python キャッシュの整理)/`claude/skill-2d-trial`・`claude/skill-2d-trial2`(LUMIWAKE の記録とソース)/`claude/mv-yoake-no-kairo`(MV のソースと道具)/`claude/crystal-sky`(3D 映像)。
+## 6. 未マージのブランチ
+一覧は `references/work-branches.md`(2026-12-21 に整理。Windows 対応と TikTok Studio の修正は `main` に取り込み済み)。
