@@ -226,6 +226,9 @@ function compose0(raw: string, l: TextLayer, set: FontSet, size: number, ls: num
   let W: number, H: number;
   if (V) { H = l.height && !l.fit ? l.height : longest; W = Math.max(size, step * lines.length - (lh - 1) * size); }
   else { W = l.width || longest; H = Math.max(size, step * lines.length); }
+  // 大きくした強調がある行は、上の行に重ならないように下げる
+  const drop: number[] = []; let dy = 0;
+  if (!V) { for (const ln of lines) { dy += 0.8 * size * Math.max(0, ...ln.g.map((g) => g.s - 1)); drop.push(dy); } H += dy; }
   let gi = 0;
   lines.forEach((ln, li) => {
     const from = gi;
@@ -249,7 +252,7 @@ function compose0(raw: string, l: TextLayer, set: FontSet, size: number, ls: num
       }
     } else {
       let x = l.align === "center" ? (W - ln.len) / 2 : l.align === "right" ? W - ln.len : 0;
-      const top = li * step;
+      const top = li * step + drop[li]!;
       const base = top + (step - size) / 2 + 0.875 * size;
       L.push({ x, y: top + (step - size) / 2, w: ln.len, h: size, from, to: from + ln.g.length });
       ln.g.forEach((g, i) => {

@@ -14,7 +14,7 @@ export interface SceneSpec {
   ground?: number;
   trans?: Transition | "auto" | "cut"; name?: string; note?: string; say?: string;
   /** 型に足す・型を使わずに直接置くレイヤー */
-  layers?: Layer[]; bg?: Scene["bg"]; cam?: Scene["cam"]; fx?: Scene["fx"];
+  layers?: Layer[]; tune?: Record<string, unknown>; bg?: Scene["bg"]; cam?: Scene["cam"]; fx?: Scene["fx"];
 }
 export interface Frame { w: number; h: number; style: string; bpm: number }
 
@@ -48,6 +48,8 @@ export interface ProjectSpec { name: string; style: string; w?: number; h?: numb
 export function buildProject(sp: ProjectSpec, id = uid("p")): Project {
   const st = styleOf(sp.style), w = sp.w ?? 1920, h = sp.h ?? 1080, bpm = sp.bpm ?? st.bpm, scenes: Scene[] = [], sfx: SfxCue[] = [];
   sp.scenes.forEach((s, i) => { const r = buildScene({ w, h, style: st.id, bpm }, s, i, `s${i + 1}`, st); scenes.push(r.scene); sfx.push(...r.sfx); });
+  // 最後の場面は、文字も絵も出たままで終わる（再生が終わった後に残る絵になるため）
+  const z = scenes.length > 1 ? scenes[scenes.length - 1] : undefined; if (z?.recipe) for (const l of z.layers) { delete l.out; if (l.type === "text") delete l.tout; }
   return {
     hakudo: 1, id, name: sp.name, w, h, fps: sp.fps ?? 30, seed: 7, style: st.id, palette: { ...DEFAULT_PALETTE, ...st.palette, ...sp.palette }, fonts: { ...st.fonts, ...sp.fonts }, scenes, overlays: [], finish: structuredClone(sp.finish ?? st.finish),
     audio: { bpm, beat0: 0, sfx, voice: [], ...(sp.song ? { bgm: { src: sp.song, fadeOut: 1.4, fit: true } } : {}) }, captions: [], capStyle: sp.capStyle ?? {}, assets: []

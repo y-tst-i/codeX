@@ -1,5 +1,5 @@
 import { duration, sceneStarts } from "../engine/render";
-import type { Project } from "../engine/types";
+import type { Music, Project } from "../engine/types";
 
 /**
  * ACE-Step 1.5 XL に渡す指示を作る。
@@ -22,6 +22,11 @@ export const ACE_MOODS: AceMood[] = [
 
 export interface AceSheet { caption: string; lyrics: string; bpm: number; key: string; duration: number; time: string; bars: number }
 /** 場面の長さがちょうど小節になるテンポを、曲調の範囲の中から選ぶ */
+/** ACE-Step の画面に貼る順に並べた、曲の指示書 */
+export function aceBrief(p: Project, u: Music, mood: AceMood): string {
+  const s = aceSheet(p, mood), bpm = u.bpm ?? s.bpm, st = sceneStarts(p), box = (h: string, v: string) => `■ ${h}\n${v}\n`;
+  return [`「${p.name}」の曲の指示書（動画 ${duration(p).toFixed(1)}秒）`, "", `1. ${ACE_LINKS.music.url} を開き、モデルは ACE-Step v1.5 XL を選ぶ`, "2. 下の欄を、同じ名前の欄にそれぞれ貼る", "3. 2〜4曲作って、いちばん合う曲を保存する", "", box("曲調（Caption / Style）", u.caption ?? s.caption), box("歌詞（Lyrics）", u.lyrics ?? s.lyrics), box("テンポ BPM", String(bpm)), box("キー Key", u.key ?? s.key), box("長さ 秒", String(s.duration)), "■ 動画の流れ（曲を選ぶ時の目安。貼らない）", ...p.scenes.map((x, i) => `${st[i]!.toFixed(1).padStart(5)}秒  ${x.note ?? x.name ?? "場面"}`), "", "テンポや長さが少しずれても大丈夫です。曲を入れる時に、動画のほうを合わせます。"].join("\n");
+}
 export function fitBpm(p: Project, m: AceMood): number {
   const cuts = sceneStarts(p).slice(1).concat(duration(p));
   let best = Math.round((m.bpm[0] + m.bpm[1]) / 2), bs = Infinity;
@@ -32,7 +37,7 @@ export function fitBpm(p: Project, m: AceMood): number {
   return best;
 }
 export function aceSheet(p: Project, m: AceMood, extra = ""): AceSheet {
-  const bpm = p.audio.bgm ? fitBpm(p, m) : p.audio.bpm >= m.bpm[0] - 12 && p.audio.bpm <= m.bpm[1] + 12 ? Math.round(p.audio.bpm) : fitBpm(p, m);
+  const bpm = p.audio.bpm >= m.bpm[0] - 12 && p.audio.bpm <= m.bpm[1] + 12 ? Math.round(p.audio.bpm) : fitBpm(p, m);
   const D = duration(p), bars = Math.ceil(D / (240 / bpm)), n = p.scenes.length, tags: string[] = [];
   const st = sceneStarts(p);
   for (let i = 0; i < n; i++) {

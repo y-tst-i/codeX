@@ -1,14 +1,20 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LAYER_DOC, recipeDoc, songDoc, storyGuide, styleDoc } from "../ai/catalog";
 import { pickJson, readStory, storyProject } from "../ai/story";
+import { ACE_MOODS, aceBrief } from "../audio/ace";
 import { AIVIS_URL, byName, speak, speakers, wavPcm } from "../audio/aivis";
+import { analyze } from "../audio/analyze";
 import { SFX } from "../audio/library-index";
 import { FONTS } from "../engine/fonts";
 import { sanitize } from "../engine/sanitize";
 import type { AssetMeta, Project } from "../engine/types";
 import { allLines, fileKey, keyOf, match, narrOf, placeTakes, sheet, spoken, spokenSpan, TELLER, type Take } from "../kit/narrate";
+import { blanks, review } from "../kit/direct";
+import { withSong } from "../kit/song";
+import { styleOf } from "../kit/styles";
 import { makeTemplate, TEMPLATES } from "../kit/templates";
 
 const [cmd, ...rest] = process.argv.slice(2), HERE = dirname(fileURLToPath(import.meta.url)), die = (m: string): never => { console.error("✗ " + m); process.exit(1); };
@@ -28,13 +34,36 @@ switch (cmd) {
   case "layers": console.log(LAYER_DOC); break;
   case "list": { const L: Record<string, () => string> = { recipes: recipeDoc, styles: styleDoc, songs: songDoc, sfx: () => SFX.map((s) => `${s.id}｜${s.label}`).join("\n"), fonts: () => FONTS.map((f) => `${f.family}（${f.tag}）`).join("\n"), templates: () => TEMPLATES.map((t) => `${t.id}｜${t.name}：${t.use}`).join("\n") }; console.log(L[rest[0] ?? "recipes"]?.() ?? die("recipes / styles / songs / sfx / fonts / templates のどれかを指定してください")); break; }
   case "template": { const t = TEMPLATES.find((x) => x.id === rest[0]) ?? die("その見本はありません（list templates で見られます）"); writeFileSync(resolve(rest[1] ?? `${t!.id}.json`), JSON.stringify(makeTemplate(t!.id))); console.log("✓", rest[1] ?? `${t!.id}.json`); break; }
-  case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
+  case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); const v = review(r.p), b = blanks(r.p); if (v.length) console.log("\n演出で気になる所（直すか、わざとなら理由を持って残す）\n" + v.map((n) => "◇ " + n).join("\n")); if (b.length) console.log("\n差し替えてもらう所\n" + b.map((n) => "○ " + n).join("\n")); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
   case "html": {
     // 作品を埋め込んだ、開けばそのまま編集・書き出しできる1ファイルを作る
     if (!rest[0] || !rest[1]) die("使い方: html 台本.json 出力.html"); const r = read(rest[0]!), app = [join(HERE, "../assets/HAKUDO.html"), join(HERE, "HAKUDO.html"), join(HERE, "../../dist/HAKUDO.html"), join(HERE, "../dist/HAKUDO.html")].find((f) => existsSync(f)) ?? die("HAKUDO.html がありません");
     const esc = (s: string) => s.replace(/</g, "\\u003c"), as = Object.fromEntries(r.assets.map((a) => [a.id, `data:${a.mime};base64,${readFileSync(a.file!).toString("base64")}`])), h = readFileSync(app!, "utf8"), i = h.lastIndexOf("</body>");
     const tag = `<script type="application/json" id="hk-project">${esc(JSON.stringify(r.p))}</script>` + (r.assets.length ? `<script type="application/json" id="hk-assets">${esc(JSON.stringify(as))}</script>` : ""), page = h.slice(0, i) + tag + h.slice(i), mb = Buffer.byteLength(page) / 1048576;
     writeFileSync(resolve(rest[1]!), page); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); console.log(`✓ ${rest[1]}  ${mb.toFixed(1)}MB${mb > 16 ? "（16MB を超えたので、アーティファクトには載せられません。素材を小さくしてください）" : ""}`); break;
+  }
+  case "scene": {
+    // 型が組んだ中身を、番号つきで見せる（tune で直すため）
+    const r = read(rest[0] ?? die("使い方: scene 台本.json 場面の番号")!), n = Number(rest[1]), s = r.p.scenes[n - 1] ?? die(`場面は1〜${r.p.scenes.length}番です`)!; const { layers, ...o } = s;
+    console.log(`画面 ${r.p.w}×${r.p.h}　長さ ${s.dur.toFixed(2)}秒　1拍 ${(60 / r.p.audio.bpm).toFixed(3)}秒\n場面 ${JSON.stringify({ bg: o.bg, cam: o.cam, fx: o.fx, step: o.step, trans: o.trans })}`);
+    for (const l of layers) console.log(JSON.stringify({ ...l, id: l.id.startsWith(s.id + "_") ? l.id.slice(s.id.length) : l.id }, (_k, v: unknown) => (typeof v === "number" ? +v.toFixed(3) : v))); break;
+  }
+  case "song": {
+    const r = read(rest[0] ?? die("使い方: song 台本.json [出力.txt]")!), u = r.p.audio.music ?? {}, m = ACE_MOODS.find((x) => x.id === (u.mood ?? styleOf(r.p.style).ace)) ?? die(`曲の感じ「${u.mood}」はありません。使えるのは ${ACE_MOODS.map((x) => `${x.id}（${x.label}）`).join("、")}`)!;
+    const t = aceBrief(r.p, u, m); if (rest[1]) { writeFileSync(resolve(rest[1]), "\ufeff" + t + "\n"); console.log("✓", rest[1]); } else console.log(t); if (!u.caption) console.log("\n・台本に music.caption が無いので、曲調は標準の文です。この動画のために書くと、内容に合った曲になります"); break;
+  }
+  case "music": {
+    // できた曲の拍を調べて、場面の切れ目を合わせる
+    if (!rest[0] || !rest[1] || !rest[2]) die("使い方: music 台本.json 曲のファイル 出力.json"); let f = resolve(rest[1]!); if (!existsSync(f)) die(`${rest[1]} がありません`); let e = extname(f).slice(1).toLowerCase(); if (MIME[e]?.[0] !== "audio") die(`${rest[1]} は曲として読めません（mp3・wav・m4a・ogg）`);
+    const r = read(rest[0]!), ff = (a: string[]) => spawnSync("ffmpeg", ["-v", "error", ...a], { maxBuffer: 1 << 30 });
+    // 大きな WAV は、1ファイルに収まるように MP3 にする
+    if (e === "wav" && readFileSync(f).length > 3e6) { const o = resolve(rest[2]!).replace(/\.\w+$/, "") + "_曲.mp3", c = ff(["-y", "-i", f, "-c:a", "libmp3lame", "-b:a", "192k", o]); if (c.status === 0) { f = o; e = "mp3"; } }
+    let ch: Float32Array[], sr = 44100; const b = readFileSync(f);
+    if (e === "wav") { const w = (() => { try { return wavPcm(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer); } catch (x) { return die((x as Error).message); } })()!; ch = w.ch; sr = w.sr; }
+    else { const c = ff(["-i", f, "-f", "f32le", "-ac", "2", "-ar", "44100", "-"]); if (c.error || c.status !== 0) die(c.error ? "この形式を読むには ffmpeg が必要です。WAV で渡すか、HAKUDO の「音」→「できた曲を読み込む」で入れてください" : `曲を読めませんでした：${String(c.stderr).slice(0, 200)}`); const n = Math.floor(c.stdout.length / 8), L = new Float32Array(n), R = new Float32Array(n); for (let i = 0; i < n; i++) { L[i] = c.stdout.readFloatLE(i * 8); R[i] = c.stdout.readFloatLE(i * 8 + 4); } ch = [L, R]; }
+    const len = ch[0]!.length / sr; if (len < 5) die("曲が短すぎます（5秒以上必要です）"); const an = analyze(ch, sr), had = r.p.audio.voice.length > 0, a: FileAsset = { id: "song", name: basename(rest[1]!), kind: "audio", mime: MIME[e]![1], dur: +len.toFixed(3), file: f };
+    let p = withSong(r.p, { src: "song", name: basename(rest[1]!).replace(/\.\w+$/, "") }, an, len); r.assets = [...r.assets.filter((x) => x.id !== "song"), a]; const { file: _f, ...meta } = a; p = { ...p, assets: [...p.assets.filter((x) => x.id !== "song"), meta] };
+    writeFileSync(resolve(rest[2]!), out(p, r.assets)); console.log(`曲：1分に${an.bpm.toFixed(1)}拍・${len.toFixed(1)}秒${an.conf < 0.25 ? "（拍がはっきりしない曲です。合い方を見て確かめてください）" : ""}`); console.log(sum(p)); if (had) console.log("・声が先に入っていました。曲を入れてから voice をやり直すと、長さが正しくそろいます"); console.log("✓", rest[2]); break;
   }
   case "lines": { const r = read(rest[0] ?? die("ファイルを指定してください")!), t = sheet(r.p); if (!t) die("読み上げる文（場面の say）がありません"); if (rest[1]) { writeFileSync(resolve(rest[1]), "\ufeff" + t); console.log("✓", rest[1]); } else console.log(t); break; }
   case "voice": {
@@ -56,7 +85,10 @@ switch (cmd) {
   layers                    型に無い絵を手で組む時の書き方
   list <recipes|styles|songs|sfx|fonts|templates>
   template <id> <出力.json>  見本を作品データとして取り出す
-  check <台本.json> [出力.json]  読めるか検査し、場面の一覧を出す
+  check <台本.json> [出力.json]  読めるか検査し、場面の一覧と、演出で気になる所を出す
+  scene <台本.json> <番号>       型が組んだ中身を番号つきで見る（台本の tune で直す）
+  song <台本.json> [出力.txt]    ACE-Step に貼る、この動画専用の曲の指示書を作る
+  music <台本.json> <曲> <出力.json>   できた曲を入れ、場面の切れ目を拍に合わせる
   lines <台本.json> [出力.txt]   読み上げる文だけを取り出す（AivisSpeech の「テキスト読み込み」に使う）
   voice <台本.json> <出力.json> --wav <フォルダ>   書き出した WAV を場面に入れ、長さを合わせる
                                 --aivis [--speaker 番号]   このパソコンの AivisSpeech に読ませる

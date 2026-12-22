@@ -82,7 +82,11 @@ Claude のアーティファクトの中では、保存できる種類が決ま�
 
 ## Claude のチャットで使う
 
-`npm run build && npm run skill` で `dist/hakudo-skill.zip` ができます。Claude の「カスタマイズ → スキル」で追加すると（コード実行を有効にしておく）、「パン屋の開店告知の動画を作って」と頼むだけで、開いて直せる HTML が返ってきます。その HTML を HAKUDO の最初の画面に放り込めば、手元の HAKUDO でも続きを直せます。
+`npm run build && npm run skill` で `dist/hakudo-skill.zip` ができます。Claude の「カスタマイズ → スキル」で追加すると（コード実行を有効にしておく）、「パン屋の開店告知の動画を作って」と頼むだけで、監督（狙い・構成・見せ場）から文字・カメラ・色・曲の指示まで Claude が決めて仕上げ、開いて再生・書き出しできる HTML と、曲の指示書を返します。編集画面を触る必要はありません。感想を「もっと派手に」のように言葉で返せば直ります。
+
+曲は、指示書を ACE-Step v1.5 XL に貼って作り、できた曲をチャットに送ると、拍に合わせて場面の切れ目を直してくれます。それまでは内蔵の近い曲が入っています。
+
+その HTML を HAKUDO の最初の画面に放り込めば、手元の HAKUDO でも続きを直せます。
 
 ## コマンドラインで使う
 
@@ -97,6 +101,18 @@ node skill/scripts/hakudo.mjs html skill/examples/bakery.json bakery.html
 ```bash
 node cli/render.mjs skill/examples/bakery.json bakery.mp4
 ```
+
+専用の曲を作って入れる時は、指示書を出し、できた曲を渡します。
+
+```bash
+node skill/scripts/hakudo.mjs song skill/examples/walk.json 曲の指示.txt
+```
+
+```bash
+node skill/scripts/hakudo.mjs music skill/examples/walk.json 曲.mp3 with-song.json
+```
+
+動きまで見直す時は `--sheet --per 4`（1段に1場面、時間順に4コマ）を使います。
 
 声を付ける時は、場面に `say` を書いて次のどちらかを使います。
 

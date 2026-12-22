@@ -14,7 +14,13 @@ export const styleDoc = (): string => STYLES.map((s) => `- ${s.id}｜${s.label}�
 export const songDoc = (): string => SONGS.map((s) => `- ${s.id}｜${s.name}：${s.mood}、1分に${Math.round(s.bpm)}拍、${Math.round(s.dur)}秒（長い動画ではくり返す）`).join("\n");
 const example = (): string => { const t = TEMPLATES.find((x) => x.id === "launch")!; return JSON.stringify({ name: "朝の新しい道具", style: t.style, alt: -1, w: 1920, h: 1080, song: "launch", scenes: t.scenes.slice(0, 4).map((s) => ({ recipe: s.recipe, beats: s.beats, ground: s.ground, slots: s.slots, ...(s.trans ? { trans: s.trans } : {}) })) }); };
 
-export const CRAFT = `## 構成のしかた
+export const CRAFT = `## 監督として先に決めること（返事には書かず、台本に反映する）
+- 見る人は誰で、見終わった後に何をしてほしいか。それを1つに絞る。
+- 見せ場を1つ選ぶ。そこに一番大きい絵・一番強い動きと切り替え・曲の盛り上がりを集め、前後の場面は静かにして引き立てる。
+- 全体を通す目印（形・色・言葉のどれか1つ）を決め、最初と最後でもう一度見せる。
+- 各場面の note に、その場面の役目を短く書く（つかみ、困りごと、答え、証拠、見せ場、お願い など）。同じ役目の場面を2つ作らない。
+
+## 構成のしかた
 - 最初の2秒で、見る人に関係のある具体的なことを言う。会社名やロゴから始めない（ロゴは最後）。
 - 1場面で言うことは1つ。短く言い切り、画面の文字は1行12〜14字まで、本文でも40字まで。
 - 具体的な名詞・数・場面を使う。「革新的」「未来を変える」「最高の体験」のような、何にでも言える言葉は使わない。
@@ -24,7 +30,8 @@ export const CRAFT = `## 構成のしかた
 - 図解（group が「図解」の型）は、関係や流れを1枚で分からせたい時に使う。1本に1〜2場面まで。
 - 頼まれていない事実・数字・人の声は作らない。分からない数字は、頼んだ人が差し替えられるよう「○○」と書く。`;
 export const STORY_SHAPE = `## 返す形（JSON だけ。説明や \`\`\` は付けない）
-{"name":"作品名","style":"作風id","alt":-1,"w":1920,"h":1080,"song":"曲id または null","bpm":曲を使わない時だけ,"scenes":[{"recipe":"型id","beats":8,"ground":0,"slots":{…},"trans":"cut" または {"type":"zoom","dur":0.7,"lead":0.5} または省略,"say":"読み上げる文（声が要る時だけ）","note":"場面のねらい（任意）"}]}
+{"name":"作品名","style":"作風id","alt":-1,"w":1920,"h":1080,"song":"曲id または null","bpm":曲を使わない時だけ,"music":{"caption":"英語の曲調","lyrics":"[Instrumental]…","key":"C major"},"scenes":[{"recipe":"型id","beats":8,"ground":0,"slots":{…},"trans":"cut" または {"type":"zoom","dur":0.7,"lead":0.5} または省略,"say":"読み上げる文（声が要る時だけ）","note":"場面のねらい（任意）"}]}
+- music は、この動画専用の曲を後で作るための指示（ACE-Step v1.5 XL 用）。song には、それまでの仮の曲として近い物を選んでおく。caption は英語で、作風・感情・楽器・音の質感・曲の流れ（どこで静かに、どこで盛り上がるか）を40〜60語。テンポ・キー・秒数は caption に書かない。lyrics は歌なしなら "[Instrumental]" の後に [Intro] [Build] [Climax] などの流れだけを書く。
 - ground は地の色の種類で 0〜4。続く場面で変えると画面に変化が出る。
 - trans は、前の場面からその場面への切り替わり方（最初の場面には要らない）。type：${TRANS.join(" ")}。iris と hole は "shape"（circle star heart diamond hex）で開く形を選べる
 - say は、語りやセリフの声が要ると頼まれた時だけ書く。改行ごとに1つの声になり、「母：おはよう」のように書くとその人物の声になる。耳で聞いて分かる話し言葉で、1秒に6〜7文字が目安。画面の文字をそのまま読ませない。場面の長さは声に合わせて延びるので、beats は画面の読みやすさで決めてよい。
