@@ -4,7 +4,7 @@ import { FONTS } from "./fonts";
 import { GEN, TR } from "./glsl";
 import { MORE_CHARTS } from "./charts";
 import { uid } from "./rng";
-import type { BuiltAt, Ease, Fx, Key, Layer, Move, Num, Palette, Project, Scene, TextAnim, Transition } from "./types";
+import type { BuiltAt, Ease, Fx, Key, Layer, Move, Narr, Num, Palette, Project, Scene, TextAnim, Transition } from "./types";
 
 /**
  * 読み込んだ JSON を必ず描ける形に直す。AI が書いた物や手で直した物は、
@@ -216,7 +216,7 @@ export class Fixer {
   scene(x: unknown, W: number, H: number): Scene | null {
     if (!isObj(x)) return null;
     const s: Scene = { id: this.id(x.id, "s"), dur: num(x.dur ?? x.duration, 3, 0.1, 600), layers: [] };
-    if (typeof x.name === "string") s.name = x.name.slice(0, 80); if (typeof x.note === "string") s.note = x.note.slice(0, 1000);
+    if (typeof x.name === "string") s.name = x.name.slice(0, 80); if (typeof x.note === "string") s.note = x.note.slice(0, 1000); if (typeof x.say === "string" && x.say.trim()) s.say = x.say.slice(0, 2000);
     if (x.bg !== undefined) { const o: Obj = { bg: structuredClone(x.bg) }; this.color(o, "bg", true); if (o.bg) s.bg = o.bg as Scene["bg"]; }
     for (const l of (Array.isArray(x.layers) ? x.layers : []).slice(0, 120)) { const q = this.layer(l, W, H); if (q) s.layers.push(q); }
     const ids = new Set(s.layers.map((l) => l.id));
@@ -231,6 +231,7 @@ export class Fixer {
 }
 
 export const DEFAULT_PALETTE: Palette = { bg: "#f2efe8", fg: "#16181c", a: "#e8432d", b: "#1f5fd0", c: "#f0b429", d: "#1d8a63" };
+const narr = (n: Obj): Narr => ({ fit: n.fit === "fit" || n.fit === "keep" ? n.fit : "grow", cap: n.cap === true, cast: (Array.isArray(n.cast) ? n.cast : []).filter(isObj).slice(0, 12).map((c) => ({ name: String(c.name ?? "").slice(0, 20), id: Math.round(num(c.id, 0, 0, 4294967295)), label: String(c.label ?? "").slice(0, 80), speed: num(c.speed, 1.05, 0.5, 2), inton: num(c.inton, 1, 0, 2), tempo: num(c.tempo, 1, 0, 2), pitch: num(c.pitch, 0, -0.15, 0.15) })) });
 export function sanitize(x: unknown): { project: Project; notes: string[] } {
   if (!isObj(x)) throw new Error("プロジェクトの形になっていません（JSON のいちばん外側は { } です）");
   if (!Array.isArray(x.scenes)) throw new Error("シーン（scenes）がありません");
@@ -244,6 +245,7 @@ export function sanitize(x: unknown): { project: Project; notes: string[] } {
   const list = (k: string) => (Array.isArray(au[k]) ? (au[k] as unknown[]) : []).filter(isObj);
   const assets = (Array.isArray(x.assets) ? x.assets : []).filter(isObj).filter((a) => typeof a.id === "string" && ["image", "video", "audio", "font", "svg"].includes(String(a.kind))) as unknown as Project["assets"];
   const bg = isObj(au.bgm) && typeof au.bgm.src === "string" ? au.bgm : null, opt = (o: Obj, k: string, a: number, b: number) => (o[k] === undefined ? {} : { [k]: num(o[k], 0, a, b) });
+  const link = (c: Obj) => (typeof c.sc === "string" && scenes.some((q) => q.id === c.sc) ? { sc: c.sc } : {});
   const project: Project = {
     hakudo: 1, id: typeof x.id === "string" ? x.id : uid("p"), name: String(x.name ?? x.title ?? "無題").slice(0, 120), w: W, h: H, fps: [24, 25, 30, 50, 60].includes(Number(x.fps)) ? Number(x.fps) : 30,
     seed: Math.round(num(x.seed, 7, 0, 1e9)), ...(typeof x.style === "string" ? { style: x.style } : {}), palette: pal,
@@ -253,10 +255,10 @@ export function sanitize(x: unknown): { project: Project; notes: string[] } {
       ...(bg ? { bgm: { src: bg.src as string, ...(typeof bg.name === "string" ? { name: bg.name } : {}), vol: num(bg.vol, 1, 0, 4), offset: num(bg.offset, 0, 0, 3600), fadeIn: num(bg.fadeIn, 0, 0, 30), fadeOut: num(bg.fadeOut, 1.2, 0, 30), ...(bg.fit === true || bg.loop === true ? { fit: true } : {}) } } : {}),
       bpm: num(au.bpm, 120, 30, 300), beat0: num(au.beat0, 0, 0, 600), ...(Array.isArray(au.beats) && au.beats.every((b) => typeof b === "number") ? { beats: au.beats as number[] } : {}),
       sfx: list("sfx").filter((c) => typeof c.sound === "string").slice(0, 400).map((c) => ({ id: f["id"](c.id, "c"), t: num(c.t, 0, 0, Math.max(1, total)), sound: c.sound as string, ...(typeof c.sc === "string" && scenes.some((q) => q.id === c.sc) ? { sc: c.sc } : {}), ...opt(c, "vol", 0, 4), ...opt(c, "pan", -1, 1), ...opt(c, "rate", 0.25, 4) })),
-      voice: list("voice").filter((c) => typeof c.src === "string").map((c) => ({ id: f["id"](c.id, "v"), src: c.src as string, t: num(c.t, 0, 0, 3600), ...opt(c, "vol", 0, 4), ...opt(c, "from", 0, 3600), ...opt(c, "dur", 0, 3600), ...(typeof c.text === "string" ? { text: c.text } : {}) })),
-      ...opt(au, "sfxVol", 0, 4), ...opt(au, "voiceVol", 0, 4), ...opt(au, "duck", 0, 1), ...opt(au, "lufs", -40, -6)
+      voice: list("voice").filter((c) => typeof c.src === "string").map((c) => ({ id: f["id"](c.id, "v"), src: c.src as string, t: num(c.t, 0, 0, 3600), ...opt(c, "vol", 0, 4), ...opt(c, "from", 0, 3600), ...opt(c, "dur", 0, 3600), ...(typeof c.text === "string" ? { text: c.text } : {}), ...link(c), ...(typeof c.key === "string" ? { key: c.key } : {}) })),
+      ...(isObj(au.narr) ? { narr: narr(au.narr) } : {}), ...opt(au, "sfxVol", 0, 4), ...opt(au, "voiceVol", 0, 4), ...opt(au, "duck", 0, 1), ...opt(au, "lufs", -40, -6)
     },
-    captions: (Array.isArray(x.captions) ? x.captions : []).filter(isObj).map((c) => ({ id: f["id"](c.id, "k"), t: num(c.t ?? c.start, 0, 0, 3600), end: num(c.end, 0, 0, 3600), text: String(c.text ?? "") })).filter((c) => c.text && c.end > c.t).sort((a, b) => a.t - b.t),
+    captions: (Array.isArray(x.captions) ? x.captions : []).filter(isObj).map((c) => ({ id: f["id"](c.id, "k"), t: num(c.t ?? c.start, 0, 0, 3600), end: num(c.end, 0, 0, 3600), text: String(c.text ?? ""), ...link(c), ...(typeof c.vo === "string" ? { vo: c.vo } : {}) })).filter((c) => c.text && c.end > c.t).sort((a, b) => a.t - b.t),
     capStyle: isObj(x.capStyle) ? (x.capStyle as Project["capStyle"]) : {}, assets
   };
   const ids = new Set(assets.map((a) => a.id));

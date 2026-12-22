@@ -8,6 +8,7 @@ import { PATHS } from "../engine/path";
 import { sfxInfo } from "../audio/library";
 import { recipeOf } from "../kit/recipes";
 import { styleOf } from "../kit/styles";
+import { SayRow } from "./NarrPanel";
 import { alignSel, curScene, eachSel, fitSceneToVoice, getPath, nudgeOrder, removeSel, setPath, setSceneDur, setSize, setSlots, setText, similarSfx, toggleKey, writeNum, type Align } from "./commands";
 import { EasePick, KeyEase } from "./EaseEditor";
 import { L_ANIM, L_BLEND, L_CHART, L_FRAME, L_GEN, L_LIGHT, L_LOOP, L_MAT, L_MOVE, L_PART, L_SAMPLE, L_SHAPE, L_SOLID, L_TRANS, L_TYPE, L_VIZ, nameOf, SIZES, sizeLabel, songName, L_CURVE, L_OPEN, L_TLOOP } from "./labels";
@@ -167,7 +168,8 @@ function ScenePanel({ sc, i }: { sc: Scene; i: number }) {
     <Sec title="地" open={!r}><FillF label="色" v={sc.bg ?? "$bg"} on={(f) => set("地の色", (s) => { if (f) s.bg = f; }, "bg")} /></Sec>
     <CamSec sc={sc} i={i} />
     <FxList tag="s" title="場面全体の効果" fx={sc.fx ?? []} on={(g, tag) => set("場面の効果", (s) => { const n = g(s.fx ?? []); if (n.length) s.fx = n; else delete s.fx; }, tag)} />
-    <Sec title="メモ" open={false}><Text rows={3} v={sc.note ?? ""} ph="話す内容や、撮る物の覚え書き" label="メモ" on={(v) => set("メモ", (s) => { if (v) s.note = v; else delete s.note; }, "nt")} /></Sec><p className="hint pad">作風は「{st.label}」です。左の「作風」で丸ごと着せ替えられます。</p></>;
+    <Sec title="読み上げる文" id="say" open={!!sc.say}><SayRow s={sc} i={i} title={false} /><Btn kind="wide" i="mic" onClick={() => ui({ panel: "sound", stab: "narr" })}>声の設定・まとめて吹き込む</Btn></Sec>
+    <Sec title="メモ" open={false}><Text rows={3} v={sc.note ?? ""} ph="ねらいや、撮る物の覚え書き" label="メモ" on={(v) => set("メモ", (s) => { if (v) s.note = v; else delete s.note; }, "nt")} /></Sec><p className="hint pad">作風は「{st.label}」です。左の「作風」で丸ごと着せ替えられます。</p></>;
 }
 
 /* ---------- 音・字幕・作品 ---------- */

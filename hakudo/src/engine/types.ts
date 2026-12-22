@@ -296,6 +296,8 @@ export interface Scene {
   cam?: Camera;
   fx?: Fx[];
   note?: string;
+  /** 読み上げる文。1行が1つの声になる。「名前：セリフ」と書くと、その名前の声で読む */
+  say?: string;
   /** 作った型（差し替えに使う） */
   recipe?: { id: string; slots: Record<string, unknown>; at?: BuiltAt };
 }
@@ -305,8 +307,13 @@ export interface FontSet { head: string; body: string; num: string; headWeight?:
 
 /** sc（シーンの id）があれば t はそのシーンの頭からの秒。無ければ動画の頭からの秒。音の「合わせどころ」が t に来る */
 export interface SfxCue { id: string; t: number; sc?: string; sound: string; vol?: number; pan?: number; rate?: number }
-export interface Voice { id: string; src: string; t: number; vol?: number; from?: number; dur?: number; text?: string }
-export interface Caption { id: string; t: number; end: number; text: string }
+/** sc は一緒に動く場面の id（t は動画の頭からの秒のまま）。key は吹き込んだ時の声と文。文が変わったかを調べるのに使う */
+export interface Voice { id: string; src: string; t: number; vol?: number; from?: number; dur?: number; text?: string; sc?: string; key?: string }
+/** vo は元になった声の id */
+export interface Caption { id: string; t: number; end: number; text: string; sc?: string; vo?: string }
+/** 吹き込みの声。id は AivisSpeech の声の番号、name は台本で呼ぶ名前（先頭は語り手） */
+export interface Cast { name: string; id: number; label: string; speed: number; inton: number; tempo: number; pitch: number }
+export interface Narr { cast: Cast[]; fit: "grow" | "fit" | "keep"; cap: boolean }
 
 export interface AudioSpec {
   bgm?: { src: string; name?: string; vol?: number; offset?: number; fadeIn?: number; fadeOut?: number;
@@ -320,6 +327,8 @@ export interface AudioSpec {
   sfx: SfxCue[];
   voice: Voice[];
   sfxVol?: number; voiceVol?: number; duck?: number; lufs?: number;
+  /** 吹き込みの設定 */
+  narr?: Narr;
 }
 
 export interface CaptionStyle { on?: boolean; preset?: string; size?: number; y?: number; font?: string; color?: Color; em?: Color; box?: Color; stroke?: Color }

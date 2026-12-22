@@ -12,7 +12,7 @@ export interface SceneSpec {
   beats?: number; dur?: number;
   /** 地の種類（作風ごとに3〜5種類） */
   ground?: number;
-  trans?: Transition | "auto" | "cut"; name?: string; note?: string;
+  trans?: Transition | "auto" | "cut"; name?: string; note?: string; say?: string;
   /** 型に足す・型を使わずに直接置くレイヤー */
   layers?: Layer[]; bg?: Scene["bg"]; cam?: Scene["cam"]; fx?: Scene["fx"];
 }
@@ -34,7 +34,7 @@ export function buildScene(f: Frame, sp: SceneSpec, i: number, id = uid("s"), st
     id, dur, name: sp.name ?? r?.label ?? "場面", bg: sp.bg ?? g.bg,
     layers: [...g.layers, ...res.layers, ...(sp.layers ?? []), ...(st.trim?.(c, g, i) ?? [])],
     cam: sp.cam ?? { zoom: keys([0, 1, "linear"], [20, 1.16]), ...(st.id === "cinema" ? { hand: 0.35 } : {}), ...(res.scene?.cam ?? {}) },
-    ...(st.step ? { step: st.step } : {}), ...(sp.fx ? { fx: sp.fx } : {}), ...(sp.note ? { note: sp.note } : {}), ...(r ? { recipe: { id: r.id, slots: { ...slots, _ground: gi }, at: { w: f.w, h: f.h, dur, bpm: f.bpm, style: st.id, i } } } : {})
+    ...(st.step ? { step: st.step } : {}), ...(sp.fx ? { fx: sp.fx } : {}), ...(sp.note ? { note: sp.note } : {}), ...(sp.say ? { say: sp.say } : {}), ...(r ? { recipe: { id: r.id, slots: { ...slots, _ground: gi }, at: { w: f.w, h: f.h, dur, bpm: f.bpm, style: st.id, i } } } : {})
   };
   const tr = sp.trans === "auto" || (sp.trans === undefined && i > 0) ? st.trans[(i - 1 + st.trans.length) % st.trans.length] : sp.trans === "cut" ? undefined : sp.trans;
   if (tr && tr.type !== "cut" && i > 0) {
@@ -59,6 +59,6 @@ export function rebuildScene(p: Project, sc: Scene, i: number, over: Over = {}, 
   if (!sc.recipe || !recipeOf(sc.recipe.id)) return null;
   const { _ground, ...slots } = { ...sc.recipe.slots, ...over.slots } as Record<string, unknown>, at = exact ? sc.recipe.at : undefined;
   const style = over.style ?? at?.style ?? p.style ?? "swiss", dur = over.dur ?? at?.dur ?? sc.dur, k = over.i ?? at?.i ?? i;
-  return buildScene({ w: over.w ?? at?.w ?? p.w, h: over.h ?? at?.h ?? p.h, style, bpm: over.bpm ?? at?.bpm ?? p.audio.bpm }, { recipe: sc.recipe.id, slots, dur, ground: Number(_ground) || 0, trans: over.style && over.style !== p.style ? "auto" : sc.trans ?? "cut", name: sc.name, note: sc.note }, k, sc.id);
+  return buildScene({ w: over.w ?? at?.w ?? p.w, h: over.h ?? at?.h ?? p.h, style, bpm: over.bpm ?? at?.bpm ?? p.audio.bpm }, { recipe: sc.recipe.id, slots, dur, ground: Number(_ground) || 0, trans: over.style && over.style !== p.style ? "auto" : sc.trans ?? "cut", name: sc.name, note: sc.note, say: sc.say }, k, sc.id);
 }
 export { RECIPES, recipeOf };

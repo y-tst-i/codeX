@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { produce, setAutoFreeze } from "immer";
 import type { Layer, Project, Scene } from "../engine/types";
 import { duration, sceneAt, sceneStarts } from "../engine/render";
+import { follow } from "../kit/narrate";
 
 setAutoFreeze(false);
 
@@ -14,14 +15,14 @@ export interface UI {
   view: "home" | "edit"; sel: Sel; key: KeySel | null; panel: Panel | null; insp: boolean;
   playing: boolean; autoKey: boolean; snap: boolean; safe: boolean; grid: boolean; loop: [number, number] | null;
   tlZoom: number; tlH: number; open: string[]; quality: "auto" | "full" | "half" | "third";
-  zoom: number; editing: string | null; dialog: null | "export" | "help" | "projects" | "ease" | "ace" | "captions";
+  zoom: number; editing: string | null; stab: "song" | "sfx" | "narr"; dialog: null | "export" | "help" | "projects" | "ease" | "ace" | "captions";
   toast: { id: number; text: string; kind: "ok" | "bad"; undo?: boolean } | null; saved: "saved" | "saving" | "off"; busy: string | null;
 }
 interface State { p: Project; ui: UI }
 interface Hist { p: Project; label: string; tag?: string; at: number }
 
 const EMPTY: Project = { hakudo: 1, id: "none", name: "", w: 1920, h: 1080, fps: 30, seed: 1, palette: { bg: "#111111", fg: "#ffffff", a: "#e8432d", b: "#1f5fd0", c: "#f0b429", d: "#1d8a63" }, fonts: { head: "Zen Kaku Gothic New", body: "Zen Kaku Gothic New", num: "Inter" }, scenes: [], overlays: [], finish: [], audio: { bpm: 120, sfx: [], voice: [] }, captions: [], capStyle: {}, assets: [] };
-let S: State = { p: EMPTY, ui: { view: "home", sel: null, key: null, panel: "scenes", insp: true, playing: false, autoKey: false, snap: true, safe: false, grid: false, loop: null, tlZoom: 70, tlH: Math.round(Math.max(230, Math.min(380, (typeof innerHeight === "number" ? innerHeight : 900) * 0.34))), open: [], quality: "auto", zoom: 0, editing: null, dialog: null, toast: null, saved: "saved", busy: null } };
+let S: State = { p: EMPTY, ui: { view: "home", sel: null, key: null, panel: "scenes", insp: true, playing: false, autoKey: false, snap: true, safe: false, grid: false, loop: null, tlZoom: 70, tlH: Math.round(Math.max(230, Math.min(380, (typeof innerHeight === "number" ? innerHeight : 900) * 0.34))), open: [], quality: "auto", zoom: 0, editing: null, stab: "song", dialog: null, toast: null, saved: "saved", busy: null } };
 let past: Hist[] = [], future: Hist[] = [];
 const subs = new Set<() => void>(), docSubs = new Set<(p: Project) => void>();
 const emit = () => { for (const f of [...subs]) f(); };
@@ -41,8 +42,8 @@ export function toast(text: string, kind: "ok" | "bad" = "ok", undo = false): vo
 
 /** 作品に手を入れる。同じ tag が続く間は、取り消しの1回分にまとめる */
 export function edit(label: string, f: ((p: Project) => void) | Project, tag?: string): void {
-  const next = typeof f === "function" ? produce(S.p, (d) => { f(d as Project); }) : f;
-  if (next === S.p) return;
+  let next = typeof f === "function" ? produce(S.p, (d) => { f(d as Project); }) : f;
+  if (next === S.p) return; next = follow(S.p, next); // 場面と一緒に、その場面の声と字幕も動かす
   const last = past[past.length - 1], now = Date.now();
   if (!(tag && last?.tag === tag && now - last.at < 60_000)) past.push({ p: S.p, label, tag, at: now }); else last.at = now;
   if (past.length > 200) past.shift();

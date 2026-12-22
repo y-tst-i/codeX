@@ -117,7 +117,68 @@ export const TEMPLATES: Template[] = [
     s("mood", 4, 0, { text: "" }, { trans: "cut" }),
     s("lyric", 16, 1, { items: ["急がなくていい", "靴ひもを*結び*直して", "もう一度", "歩きだす"], hero: "none" }, { trans: "cut" }),
     s("logo", 8.8, 2, { name: "夜の角", tag: "作詞・作曲　HAKUDO", hero: "2" }, { trans: "cut" })
-  ], { alt: 0, cover: 1 })
+  ], { alt: 0, cover: 1 }),
+  t("stage", "発表会の映像", "基調講演・サービス開始・会社の節目", "keynote", W, "tech", [
+    s("statement", 6, 0, { kicker: "", text: "音は、\n*まだ*うるさい。", hero: "none", v: "0" }),
+    s("explode", 8, 1, { title: "4つの層で、\n静けさをつくる", items: ["布：息が抜ける", "綿：低い音を吸う", "空気の層：響きを止める", "木の板：全体を支える"] }, { trans: { type: "zoom", dur: 0.7, ease: "inOut", lead: 0.5 } }),
+    s("number", 6, 0, { label: "まわりの音を", value: 38, unit: "dB", note: "下げます" }, { trans: "cut" }),
+    s("radar", 7, 2, { title: "静かなのに、\n*軽い*。", items: ["静けさ, 92, 48", "軽さ, 80, 52", "薄さ, 72, 60", "丈夫さ, 78, 70", "直しやすさ, 86, 40"], la: "新しい型", lb: "前の型" }),
+    s("title3d", 7, 3, { kicker: "2026年 秋", title: "SHIZUKA", mat: "gloss", sub: "置くだけの、静けさ。" }, { trans: { type: "flash", dur: 0.5, lead: 0.2 } }),
+    s("logo", 7.6, 0, { name: "SHIZUKA", tag: "きょう、受付開始", hero: "0" })
+  ], { cover: 1 }),
+  t("kosaku", "こどもの催し", "工作教室・園や学校の行事・絵本", "crayon", T, "riso", [
+    s("wavy", 6, 1, { kicker: "なつやすみ", title: "ぺたぺた\n工作教室", sub: "8月3日・4日　図書館の2階", type: "hop" }),
+    s("cards", 9, 0, { title: "なにを作る？", items: ["おひさま時計：紙皿でつくる", "ダンボールの家：ペンでもようを描く", "にじの旗：布と糸をつかう"] }),
+    s("steps", 7, 2, { title: "あそびかた", items: ["えらぶ", "切る", "はる"] }),
+    s("people", 6, 1, { value: 8, all: 10, title: "10人に*8人*が、\nまた来てくれました" }),
+    s("info", 6, 2, { title: "あつまれ！", items: ["日時：8月3日・4日 10:00から", "場所：図書館の2階", "持ち物：はさみ"], hero: "0" }),
+    s("logo", 4, 1, { name: "ぺたぺた工作教室", tag: "またね！", hero: "1" }, { trans: "cut" })
+  ]),
+  t("award", "式典・表彰", "表彰式・周年の会・招待状", "deco", W, "cinema", [
+    s("title", 7, 0, { kicker: "2026年 年間表彰", title: "一年の、\n*いちばん*。", sub: "300の仕事から、\n3つを選びました。", hero: "0", v: "0" }),
+    s("number", 5, 2, { label: "集まった仕事は", value: 312, unit: "件", note: "過去でいちばん多い年でした" }),
+    s("ranking", 10, 0, { title: "本年の受賞", items: ["海辺の図書館", "町の灯り計画", "百年の椅子"] }, { trans: { type: "dip", dur: 0.6, color: "#000000", lead: 0.6 } }),
+    s("quote", 7, 1, { text: "だれも見ない所を、\nいちばん丁寧に。", name: "大賞　設計担当" }),
+    s("logo", 8.2, 0, { name: "年間表彰式", tag: "12月20日　大広間にて", hero: "0" })
+  ]),
+  t("game", "ゲームの紹介", "ゲーム・アプリ・配信の告知", "pixel", W, "music", [
+    s("countdown", 4, 0, { from: 3, end: "START" }),
+    s("title", 9, 0, { kicker: "インディーゲーム", title: "ネコと\n星あつめ", sub: "夜の町で、\n落ちた星をひろう。", hero: "0", v: "0" }, { trans: "cut" }),
+    s("cards", 10, 1, { title: "できること", items: ["あつめる：星は全部で240こ", "とばす：ロケットで次の町へ", "なかよし：動物が12ひき"] }),
+    s("stats", 8, 0, { title: "はじめの1か月", items: ["240 こ：かくれた星", "12 ひき：出会える動物", "6 つ：めぐる町"] }),
+    s("chat", 10, 1, { title: "", items: ["星、いくつ見つけた？", "> まだ18こ", "屋根の上、見た？", "> *え、のぼれるの*"] }),
+    s("cta", 11.8, 0, { title: "きょうから、\nあそべます。", button: "ためしに遊ぶ", url: "", note: "はじめの町は無料" })
+  ], { cover: 1 }),
+  t("night", "夜の催し・ライブ", "ライブ・夜の店・配信番組", "neon", T, "music", [
+    s("title", 9, 0, { kicker: "今週の金曜", title: "*真夜中*の\n音楽会", sub: "23時から、朝の始発まで。", hero: "0", v: "0" }),
+    s("words", 4, 2, { items: ["鳴らす", "踊る", "食べる", "歌う"] }, { trans: "cut" }),
+    s("ring", 8, 1, { round: "MIDNIGHT・FRIDAY・", title: "音は、\nとまらない", hero: "0" }),
+    s("schedule", 12, 0, { title: "当日の流れ", cols: ["23時", "0時", "1時", "2時", "3時", "4時"], items: ["開場, 0, 1", "一組目, 1, 2.2", "二組目, 2.4, 3.6", "軽食, 1, 5", "最後の曲, 4.4, 6, *"] }),
+    s("price", 8, 2, { name: "前売りの1枚", old: 4500, now: 3200, unit: "円", badge: "前売り" }, { trans: "cut" }),
+    s("info", 11.8, 0, { title: "真夜中の音楽会", items: ["日時：金曜 23:00から", "場所：高架下の倉庫", "年齢：20歳から"], hero: "0" })
+  ]),
+  t("tabi", "旅・祭りの案内", "観光・祭り・日本の品", "ukiyo", W, "mincho", [
+    s("title", 7, 0, { kicker: "海の道をゆく", title: "一泊二日、\n*港町*の旅", sub: "朝の市から、\n夕日の浜まで。", hero: "0", v: "0" }),
+    s("route", 10, 1, { title: "めぐる順番", items: ["朝市：とれたての朝ごはん", "灯台：海を見おろす", "古い町：昼は小さな食堂で", "夕日の浜：旅の終わり"] }),
+    s("wavy", 5, 2, { kicker: "夏の終わりに", title: "大漁まつり", sub: "8月30日　港の広場", type: "wave" }),
+    s("list", 6, 0, { title: "おみやげ三つ", items: ["干物の詰め合わせ", "藍染めの手ぬぐい", "塩のせんべい"] }),
+    s("logo", 5, 1, { name: "港町の旅", tag: "潮のにおいがする方へ。", hero: "0" })
+  ]),
+  t("comic", "漫画風の告知", "告知・応募・勢いのある宣伝", "manga", T, "sale", [
+    s("question", 6, 1, { kicker: "そこのあなた！", text: "その企画、\n*まだ机の中*？" }),
+    s("words", 4, 2, { items: ["出せ！", "見せろ！", "決めろ！", "今だ！"] }, { trans: "cut" }),
+    s("title", 6, 0, { kicker: "短編まんが大募集", title: "8ページで、\n*勝負*。", sub: "経験も年齢も問いません。", hero: "0", v: "0" }, { trans: "cut" }),
+    s("qa", 8, 1, { q: "絵が下手でも\nいいですか？", a: "*話*で選びます。\n線は荒くて大丈夫。" }),
+    s("price", 6, 3, { name: "大賞の賞金", old: 100000, now: 300000, unit: "円", badge: "3倍" }, { trans: "cut" }),
+    s("cta", 9, 3, { title: "しめきりは、\n月末だ！", button: "応募する", url: "example.com" })
+  ], { cover: 2 }),
+  t("shikumi", "しくみの解説", "技術・工事・製品の中身", "blueprint", W, "explain", [
+    s("title", 7, 0, { kicker: "家のしくみ", title: "冬の朝が、\n*寒くない*家。", sub: "ひみつは、壁の中にあります。", hero: "0", v: "0" }),
+    s("explode", 9, 1, { title: "壁の中は、\n4つの層", items: ["外の板：雨をはじく", "空気の道：湿気を逃がす", "断熱材：熱を通さない", "内の板：部屋を包む"] }),
+    s("flow", 9, 2, { title: "あたたかさの通り道", items: ["集める：昼の日ざし", "ためる：床の下の石", "めぐらせる：ゆっくり部屋へ", "守る：壁が逃がさない"], hi: "last" }),
+    s("gauge", 7, 0, { title: "暖房の電気は、\n*4割*だけ", value: 40, unit: "%", label: "ふつうの家を100として" }),
+    s("cta", 13.2, 1, { title: "見に来ませんか。\n冬の朝に。", button: "見学の予約", url: "example.com", note: "数字は見本です" })
+  ], { cover: 1 })
 ];
 export function templateSpec(x: Template): ProjectSpec {
   const song = songInfo("song:" + x.song), st = styleOf(x.style);

@@ -4,7 +4,7 @@ import { applyPatch, pickJson } from "../ai/story";
 import type { Project } from "../engine/types";
 import { curScene } from "./commands";
 import { copy } from "./host";
-import { edit, P, selLayers, toast, useScene, useUI } from "./store";
+import { edit, P, selLayers, toast, ui, useScene, useUI } from "./store";
 import { Btn, Seg, Text, Tog } from "./ui";
 
 export const useWay = (): [Way | null, () => void] => { const [w, set] = useState<Way | null>(null), f = () => void way().then(set); useEffect(f, []); return [w, f]; };
@@ -32,11 +32,14 @@ export function AskBox({ ph, go, prompt, read, label, rows = 5, value, setValue,
     {w === "paste" && step > 0 && <div className="back"><Text rows={4} v={ans} ph="Claude の返事をここに貼る" label="Claude の返事" on={(v) => setAns(v)} /><Btn kind="wide pri" disabled={!ans.trim()} onClick={() => { setErr(""); Promise.resolve().then(() => read(ans)).then(() => { setAns(""); setStep(0); }).catch((e) => setErr((e as Error).message)); }}>この返事で{label}</Btn></div>}
     {err && <p className="err" role="alert">{err}</p>}<WayPick w={w} reload={reload} /></div>;
 }
-const EX = { all: ["全体を20秒に縮めて", "もっと明るい配色と元気な曲に", "最後に問い合わせ先の場面を足して", "文章をもっと短く、言い切る形に"], scene: ["文字をもっと大胆に大きく", "背景をゆっくり動くぼかしに", "数字のまわりに輪を回して", "選んだ物を拍に合わせて跳ねさせて"] };
+const EX = { all: ["全体を20秒に縮めて", "全部の場面に、読み上げる文を付けて", "もっと明るい配色と元気な曲に", "最後に問い合わせ先の場面を足して", "文章をもっと短く、言い切る形に"], scene: ["文字をもっと大胆に大きく", "背景をゆっくり動くぼかしに", "数字のまわりに輪を回して", "選んだ物を拍に合わせて跳ねさせて"] };
 const NEW: [string, string][] = [["開店の告知", "駅前の小さなパン屋の開店告知。4月12日オープン、朝7時から。看板商品は塩バターパン。あたたかく、少し懐かしい感じで。"], ["アプリの紹介", "家計簿アプリの紹介。レシートを撮るだけで記録できる、家族で共有できる、月末に自動でまとめが届く、の3つを見せたい。すっきり信頼できる感じで。"], ["社員の募集", "町工場の採用動画。従業員23人、創業1974年、金属加工。若い人に、手で作る仕事の面白さを伝えたい。力強く。"], ["歌詞の動画", "自作の曲のサビの歌詞動画。「夜が明けるまで／走っていこう／まだ誰も知らない／朝の色」。青くて疾走感のある感じで。"], ["数字の報告", "今年の活動報告。参加者は412人で前年の1.6倍、開催は年24回、満足度は94%。来年は3都市に広げる。落ち着いた感じで。"]];
+let seed = "";
+/** 頼む文を入れた状態で「Claude に頼む」を開く（作品全体への頼みごと） */
+export function askFor(t: string): void { seed = t; ui({ panel: "ai" }); }
 /** 編集画面の「Claude に頼む」 */
 export function AskPanel() {
-  const si = useScene(), sel = useUI("sel"), [m, setM] = useState<"scene" | "all">("scene"), [t, setT] = useState(""), all = m === "all", put = (q: Project, was: Project, label: string) => { if (P() !== was) { edit(label + "（作業中の変更は上書きされました）", q); } else edit(label, q); toast(`「${t.slice(0, 18)}${t.length > 18 ? "…" : ""}」を反映しました`, "ok", true); setT(""); };
+  const si = useScene(), sel = useUI("sel"), [m, setM] = useState<"scene" | "all">(seed ? "all" : "scene"), [t, setT] = useState(() => { const x = seed; seed = ""; return x; }), all = m === "all", put = (q: Project, was: Project, label: string) => { if (P() !== was) { edit(label + "（作業中の変更は上書きされました）", q); } else edit(label, q); toast(`「${t.slice(0, 18)}${t.length > 18 ? "…" : ""}」を反映しました`, "ok", true); setT(""); };
   return <div className="pb"><Seg v={m} label="直す範囲" o={[["scene", `場面 ${si + 1}`], ["all", "作品全体"]]} on={setM} />
     <AskBox key={m} value={t} setValue={setT} label="直してもらう" ph={all ? "例：全体を30秒に縮めて、最後に電話番号の場面を足して" : "例：見出しを画面いっぱいにして、後ろで金の輪をゆっくり回して"}
       prompt={(x) => (all ? `${storyGuide()}\n\n---\n\n${editAsk(P(), x)}` : `${sceneGuide()}\n\n---\n\n${sceneAsk(P(), curScene(), x, selLayers())}`)}

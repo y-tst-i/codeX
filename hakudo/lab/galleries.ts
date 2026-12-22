@@ -1,3 +1,4 @@
+import { CHART_SAMPLES } from "../src/app/samples";
 import { GENS, SHAPES, SOLIDS, TEXT_ANIMS, TRANS, MATS, PARTICLES } from "../src/engine/sanitize";
 import { FX_DEFS } from "../src/engine/fx";
 import { buildProject } from "../src/kit/build";
@@ -48,10 +49,7 @@ export const motions = (t = 0.9) => {
   return { cells: L.map(([label, layers, scene]) => ({ p: one(layers, { scene }), t: Number(t), label })), cols: 6, w: 300 };
 };
 export const charts2 = (t = 3) => {
-  const K: [string, Record<string, unknown>][] = [
-    ["radar", { data: [["速さ", 82, 60], ["安さ", 64, 72], ["安心", 90, 55], ["使いやすさ", 76, 50], ["広さ", 58, 66]].map(([label, value, v2]) => ({ label, value, v2 })), max: 100, series: ["新しい型", "前の型"] }], ["gauge", { data: [{ label: "満足した人", value: 78 }], unit: "%" }], ["stack", { data: [{ label: "2024年", value: 0, parts: [38, 34, 18, 10] }, { label: "2025年", value: 0, parts: [47, 28, 16, 9] }, { label: "2026年", value: 0, parts: [61, 21, 12, 6], hi: true }], series: ["店", "通販", "卸", "その他"] }], ["picto", { data: [{ label: "", value: 7 }], max: 10 }], ["picto", { data: [{ label: "", value: 63 }], max: 100 }],
-    ["scatter", { data: Array.from({ length: 26 }, (_, i) => ({ label: i === 20 ? "新店" : "", value: 0, x: 10 + i * 3 + Math.sin(i * 9) * 8, y: 20 + i * 2.4 + Math.cos(i * 5) * 14, ...(i === 20 ? { hi: true } : {}) })), series: ["駅からの近さ", "売上"] }], ["bubble", { data: [["弁当", 20, 40, 30], ["総菜", 45, 70, 80], ["飲み物", 70, 35, 45], ["菓子", 82, 78, 20]].map(([label, x, y, value]) => ({ label, x, y, value })), series: ["手間", "もうけ"] }], ["combo", { data: ["1月", "2月", "3月", "4月", "5月", "6月"].map((label, i) => ({ label, value: 40 + i * 9 + (i % 2) * 12, v2: 12 + i * i, ...(i === 5 ? { hi: true } : {}) })), series: ["利益率", "売上"] }], ["heat", { data: ["月", "火", "水", "木", "金"].map((label, r) => ({ label, value: 0, parts: Array.from({ length: 12 }, (_, c) => Math.round(50 + 50 * Math.sin(r * 1.3 + c * 0.7))) })), series: Array.from({ length: 12 }, (_, i) => `${9 + i}時`) }], ["funnel", { data: [["知った", 12000], ["見に来た", 5400], ["試した", 1800], ["買った", 640]].map(([label, value]) => ({ label, value })), unit: "人" }], ["gantt", { data: [["企画", 0, 2], ["設計", 1, 4], ["製作", 3, 8], ["試験", 6, 9], ["発売", 9, 10]].map(([label, from, to], i) => ({ label, from, to, value: 0, ...(i === 4 ? { hi: true } : {}) })), series: ["4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月", "1月"] }], ["treemap", { data: [["住宅", 42], ["食費", 24], ["通信", 11], ["交通", 9], ["服", 7], ["趣味", 7]].map(([label, value]) => ({ label, value })), unit: "%" }]
-  ];
+  const K = Object.entries(CHART_SAMPLES);
   return { cells: K.map(([kind, o]) => ({ p: one([{ type: "chart", kind, w: 1000, h: 560, ...o }]), t: Number(t), label: kind })), cols: 4, w: 460 };
 };
 export const newTrans = (list = "cube,flip,page,shatter,liquid,hole,split") => ({ cells: String(list).split(",").flatMap((k) => [0.08, 0.25, 0.45, 0.62, 0.8, 0.94].map((q) => ({ p: { ...base, scenes: [{ dur: 2, layers: sample }, { dur: 2, bg: "$b", trans: { type: k, dur: 1, ease: "linear" }, layers: [{ type: "gen", gen: "dots", colors: ["$b", "$c"] }, { type: "text", text: "次の場面", font: "$head", size: 200, weight: 900, color: "#fff" }] }] }, t: 2 + q, label: `${k} ${q}` }))), cols: 6, w: 300 });

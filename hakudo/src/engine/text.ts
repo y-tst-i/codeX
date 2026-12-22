@@ -374,6 +374,15 @@ export function drawText(ctx: Ctx, l: TextLayer, pal: Palette, set: FontSet, t: 
     return s;
   });
 
+  // 語・行・全体で動かす時は、字ごとではなく、かたまりの真ん中から大きさを変える
+  for (const [A, on] of [[I, true], [O, !!O && t > oStart]] as const) {
+    if (!A || !on || (A.by ?? DEF[A.type]!.by) === "char") continue;
+    const m = new Map<number, [number, number, number, number]>();
+    for (const g of glyphs) { const u = unitOf(A, g), q = m.get(u); if (q) { q[0] = Math.min(q[0], g.ox); q[1] = Math.max(q[1], g.ox); q[2] = Math.min(q[2], g.oy); q[3] = Math.max(q[3], g.oy); } else m.set(u, [g.ox, g.ox, g.oy, g.oy]); }
+    glyphs.forEach((g, i) => { const s = st[i]!, q = m.get(unitOf(A, g))!; if (s.vis && s.pivot === "c") { s.dx += (g.ox - (q[0] + q[1]) / 2) * (s.sx - 1); s.dy += (g.oy - (q[2] + q[3]) / 2) * (s.sy - 1); } });
+    break;
+  }
+
   const W = l.tloop;
   if (W) glyphs.forEach((g, i) => {
     const s = st[i]!, a = W.amt ?? 1, sp = W.speed ?? 1; if (!s.vis) return;

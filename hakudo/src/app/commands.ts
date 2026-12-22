@@ -5,6 +5,7 @@ import { uid } from "../engine/rng";
 import type { AssetMeta, Key, Layer, Num, Project, Scene, SfxCue } from "../engine/types";
 import { buildScene, type SceneSpec } from "../kit/build";
 import { copyLayers, rebuildKeep, resizeProject, restyleProject, retempoProject, retimeScene, stretchScene } from "../kit/edit";
+import { capMax, spread } from "../kit/narrate";
 import { recipeOf } from "../kit/recipes";
 import { nameOf } from "./labels";
 import { media, player } from "./player";
@@ -163,8 +164,7 @@ export function parseSrt(s: string): { t: number; end: number; text: string }[] 
 export const toSrt = (p: Project): string => { const f = (t: number) => { const ms = Math.round(t * 1000), z = (n: number, l = 2) => String(n).padStart(l, "0"); return `${z(Math.floor(ms / 3600000))}:${z(Math.floor(ms / 60000) % 60)}:${z(Math.floor(ms / 1000) % 60)},${z(ms % 1000, 3)}`; }; return p.captions.map((c, i) => `${i + 1}\n${f(c.t)} --> ${f(c.end)}\n${c.text}\n`).join("\n"); };
 /** 台本を文ごとに分け、文字数に比例した長さで並べる。声があればその区間に収める */
 export function scriptToCaptions(text: string, from = 0, to = duration(P())): { t: number; end: number; text: string }[] {
-  const max = P().h > P().w ? 16 : 26, S = text.split(/\n+/).flatMap((l) => l.match(/[^。！？!?]+[。！？!?」』]*/g) ?? []).map((s) => s.trim()).filter(Boolean).flatMap((s) => { if (s.length <= max * 1.3) return [s]; const o: string[] = []; let b = ""; for (const w of s.split(/(?<=[、，,])/)) { if ((b + w).length > max && b) { o.push(b); b = w; } else b += w; } if (b) o.push(b); return o; });
-  const w = S.map((s) => s.length + 2), sum = w.reduce((a, b) => a + b, 0) || 1; let t = from; return S.map((s, i) => { const d = ((to - from) * w[i]!) / sum, r = { t: +t.toFixed(2), end: +(t + d - 0.05).toFixed(2), text: s.replace(/[。、]$/, "") }; t += d; return r; });
+  return spread(text, from, to, capMax(P()));
 }
 export function setCaptions(list: { t: number; end: number; text: string }[]): void { edit("字幕を入れる", (p) => { p.captions = list.map((c) => ({ ...c, id: uid("t") })).sort((a, b) => a.t - b.t); }); toast(`字幕を${list.length}枚入れました`); }
 
