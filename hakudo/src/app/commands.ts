@@ -4,14 +4,13 @@ import { isKeyed, val } from "../engine/ease";
 import { uid } from "../engine/rng";
 import type { AssetMeta, Key, Layer, Num, Project, Scene, SfxCue } from "../engine/types";
 import { buildScene, type SceneSpec } from "../kit/build";
-import { rebuildKeep, resizeProject, restyleProject, retempoProject, retimeScene, stretchScene } from "../kit/edit";
+import { copyLayers, rebuildKeep, resizeProject, restyleProject, retempoProject, retimeScene, stretchScene } from "../kit/edit";
 import { recipeOf } from "../kit/recipes";
 import { nameOf } from "./labels";
 import { media, player } from "./player";
 import { duration, edit, findLayer, get, P, sceneAt, sceneStarts, selLayers, time, toast, U, ui } from "./store";
 
 export const curScene = (): number => sceneAt(P(), time());
-const fresh = <T extends { id: string }>(l: T, id = uid("l")): T => ({ ...(JSON.parse(JSON.stringify(l)) as T), id });
 
 /* ---------- 値を変える ---------- */
 /** a.b.0.c のような道筋で読む・書く */
@@ -43,6 +42,9 @@ export function toggleKey(id: string, path: string, def: number): void {
 }
 export const eachSel = (label: string, f: (l: Layer, p: Project) => void, tag?: string): void => { const ids = selLayers(); if (ids.length) edit(label, (p) => { for (const id of ids) { const x = findLayer(p, id); if (x) f(x.l, p); } }, tag); };
 
+/** 親も一緒に動かす時は、子は親に付いて動くので、自分では動かさない */
+export const rides = (p: Project, l: Layer, moving: { has(id: string): boolean }): boolean => { let q = l.parent, n = 0; while (q && n++ < 8) { if (moving.has(q)) return true; q = findLayer(p, q)?.l.parent; } return false; };
+
 /* ---------- レイヤー ---------- */
 type Loose<T> = T extends { id: string } ? Omit<T, "id"> & { id?: string } : never;
 export type NewLayer = Loose<Layer>;
@@ -66,19 +68,20 @@ export function duplicateSel(): void {
   const s = U().sel; if (!s) return;
   if (s.kind === "scene") { const i = P().scenes.findIndex((x) => x.id === s.id); duplicateScene(i); return; }
   if (s.kind !== "layer") return; const out: string[] = [];
-  edit("複製", (p) => { for (const id of s.ids) { const f = findLayer(p, id); if (!f) continue; const c = fresh(f.l); if (typeof c.x === "number") c.x += 30; if (typeof c.y === "number") c.y += 30; f.list.splice(f.i + 1, 0, c); out.push(c.id); } }); ui({ sel: { kind: "layer", ids: out } });
+  const src = s.ids.flatMap((id) => findLayer(P(), id)?.l ?? []), made = new Map(copyLayers(src, [...P().scenes.flatMap((x) => x.layers), ...P().overlays].map((l) => l.id)).map((c, i) => [src[i]!.id, c])), news = new Set([...made.values()].map((c) => c.id)); // 親と一緒に写した子は、親の分だけずれれば足りる
+  edit("複製", (p) => { for (const id of s.ids) { const f = findLayer(p, id), c = made.get(id); if (!f || !c) continue; if (!news.has(c.parent ?? "")) { if (typeof c.x === "number") c.x += 30; if (typeof c.y === "number") c.y += 30; } f.list.splice(f.i + 1, 0, c); out.push(c.id); } }); ui({ sel: { kind: "layer", ids: out } });
 }
 interface Clip { layers?: Layer[]; scene?: Scene; sfx?: SfxCue[] }
 let clip: Clip | null = null;
 export function copySel(cut = false): void {
   const s = U().sel, p = P(); if (!s) return;
-  if (s.kind === "layer") { clip = { layers: s.ids.map((id) => findLayer(p, id)!.l).map((l) => structuredClone(l)) }; toast(`${s.ids.length}個を${cut ? "切り取り" : "コピー"}ました`.replace("コピーまし", "コピーしまし")); }
+  if (s.kind === "layer") { clip = { layers: s.ids.flatMap((id) => findLayer(p, id) ?? []).sort((a, b) => a.i - b.i).map((f) => structuredClone(f.l)) }; toast(`${s.ids.length}個を${cut ? "切り取り" : "コピー"}ました`.replace("コピーまし", "コピーしまし")); }
   else if (s.kind === "scene") { clip = { scene: structuredClone(p.scenes.find((x) => x.id === s.id)!), sfx: p.audio.sfx.filter((c) => c.sc === s.id) }; toast("場面をコピーしました"); }
   if (cut) removeSel();
 }
 export function paste(): void {
   if (!clip) return; const i = curScene();
-  if (clip.layers) { const c = clip.layers.map((l) => fresh(l)); edit("貼り付け", (p) => { (p.scenes[i]?.layers ?? p.overlays).push(...c); }); ui({ sel: { kind: "layer", ids: c.map((l) => l.id) } }); }
+  if (clip.layers) { const c = copyLayers(clip.layers, (P().scenes[i]?.layers ?? P().overlays).map((l) => l.id)); edit("貼り付け", (p) => { (p.scenes[i]?.layers ?? p.overlays).push(...c); }); ui({ sel: { kind: "layer", ids: c.map((l) => l.id) } }); }
   else if (clip.scene) insertScene(clip.scene, clip.sfx ?? [], i + 1);
 }
 export function reorder(id: string, to: number): void { edit("重なり順", (p) => { const f = findLayer(p, id); if (!f) return; const [l] = f.list.splice(f.i, 1); f.list.splice(Math.max(0, Math.min(f.list.length, to)), 0, l!); }); }

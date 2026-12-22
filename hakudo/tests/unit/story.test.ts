@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyPatch, applyStory, pickJson, readStory, storyProject, toStory } from "../../src/ai/story";
+import { readEdit } from "../../src/ai/ask";
 import { sanitize } from "../../src/engine/sanitize";
-import { rebuildKeep, resizeProject, restyleProject, retempoProject, stretchScene } from "../../src/kit/edit";
+import { rebuildKeep, resizeProject, restyleProject, retempoProject, stretchScene, copyLayers } from "../../src/kit/edit";
 import { RECIPES } from "../../src/kit/recipes";
 import { STYLES } from "../../src/kit/styles";
 import { makeTemplate, TEMPLATES } from "../../src/kit/templates";
@@ -39,6 +40,18 @@ describe("画面の揺れ", () => {
   const { project } = storyProject(readStory({ scenes: [{ recipe: "words", slots: { items: "あ\nい\nう" } }] }).story), sc = project.scenes[0]!; sc.cam = { ...sc.cam, shake: [{ at: 1, amt: 0.5 }] };
   it("場面を伸ばすと、揺れの時刻も同じ割合で動く", () => { expect(stretchScene(sc, sc.dur * 2).cam!.shake![0]!.at).toBe(2); });
   it("分けた後の、もう終わった揺れが頭に戻ってこない", () => { const q = structuredClone(project); q.scenes[0]!.cam!.shake = [{ at: -2, amt: 0.5 }]; expect(sanitize(q).project.scenes[0]!.cam!.shake![0]!.at).toBe(-2); });
+});
+describe("作品全体を Claude に直してもらう", () => {
+  const free = (id: string, layers: Layer[]) => ({ id, dur: 3, bg: "$bg", layers }), star = { id: "a", type: "shape", shape: "star", x: 50, y: 50, w: 80, h: 80, fill: "$a" } as Layer;
+  const edit = (p: Project) => readEdit(p, JSON.stringify({ ...toStory(p), name: "直した" }));
+  it("何も置いていない場面が消えない", () => { const p = makeTemplate(TEMPLATES[0]!.id); p.scenes.splice(1, 0, free("empty", []), free("mine", [star])); const q = edit(p); expect(q.name).toBe("直した"); expect(q.scenes.map((s) => s.id)).toEqual(p.scenes.map((s) => s.id)); expect(q.scenes[1]!.layers).toEqual([]); expect(q.scenes[2]!.layers).toHaveLength(1); });
+  it("空の場面だけの作品でも失敗しない", () => { const p = makeTemplate(TEMPLATES[0]!.id); p.scenes = [free("empty", [])]; expect(edit(p).scenes).toHaveLength(1); });
+  it("元に無い空の場面は、知らせて飛ばす", () => { const p = makeTemplate(TEMPLATES[0]!.id), n = p.scenes.length, s = toStory(p); expect(readEdit(p, JSON.stringify({ ...s, scenes: [...s.scenes, { id: "ghost", layers: [] }] })).scenes).toHaveLength(n); });
+});
+describe("レイヤーを写す", () => {
+  const L = (id: string, o: object = {}) => ({ id, type: "shape", shape: "rect", w: 9, h: 9, ...o }) as Layer;
+  it("一緒に写した親と型抜きの相手は、写した方につなぎ直す", () => { const c = copyLayers([L("a"), L("m"), L("b", { parent: "a", matte: "m" })], ["a", "m", "b"]); expect(new Set(c.map((l) => l.id)).size).toBe(3); expect(c.some((l) => ["a", "m", "b"].includes(l.id))).toBe(false); expect(c[2]!.parent).toBe(c[0]!.id); expect(c[2]!.matte).toBe(c[1]!.id); });
+  it("写していない相手は、行き先にあればそのまま、無ければ外す", () => { const b = [L("b", { parent: "a", matte: "m" })]; expect(copyLayers(b, ["a", "m"])[0]).toMatchObject({ parent: "a", matte: "m" }); const c = copyLayers(b, [])[0]!; expect(c.parent).toBeUndefined(); expect(c.matte).toBeUndefined(); });
 });
 describe("素材", () => { it("台本で呼んだ写真が、仮の絵に替わらない", () => { const { story } = readStory({ scenes: [{ recipe: "photo", slots: { src: "shop", text: "あ" } }] }), { project, notes } = storyProject(story, [{ id: "shop", name: "店.jpg", kind: "image", mime: "image/jpeg" }]); expect(notes).toEqual([]); expect(project.scenes[0]!.layers.some((l) => l.type === "image" && l.src === "shop")).toBe(true); }); });
 describe("手直しを残す", () => {

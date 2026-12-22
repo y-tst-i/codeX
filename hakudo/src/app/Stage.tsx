@@ -3,7 +3,7 @@ import { family, nearWeight, stack } from "../engine/fonts";
 import { isKeyed, val } from "../engine/ease";
 import { layerQuad, layerSpan } from "../engine/render";
 import type { Key, Layer, Num as KNum, Project } from "../engine/types";
-import { addLayer, copySel, duplicateSel, eachSel, nudgeOrder, paste, removeSel, setText, writeNum } from "./commands";
+import { addLayer, copySel, duplicateSel, eachSel, nudgeOrder, paste, removeSel, rides, setText, writeNum } from "./commands";
 import { importAsset } from "./persist";
 import { media, player } from "./player";
 import { duration, edit, findLayer, P, sceneAt, sceneStarts, seal, selLayers, time, toast, U, ui, use, useP, useUI } from "./store";
@@ -58,7 +58,7 @@ export default function Stage() {
       const g: { x?: number; y?: number } = {};
       if (U().snap && !e.altKey && d.box0 && d.cand) { const th = 7 / z, b = d.box0; let bx = th, by = th, ax = 0, ay = 0; for (const c of d.cand.x) for (const q of [b.x0, (b.x0 + b.x1) / 2, b.x1]) { const k = c - (q + dx); if (Math.abs(k) < bx) { bx = Math.abs(k); ax = k; g.x = c; } } for (const c of d.cand.y) for (const q of [b.y0, (b.y0 + b.y1) / 2, b.y1]) { const k = c - (q + dy); if (Math.abs(k) < by) { by = Math.abs(k); ay = k; g.y = c; } } dx += ax; dy += ay; }
       setLines(g);
-      edit("動かす", (D) => { for (const [id, o] of d.orig) { const l = findLayer(D, id)!.l, t = local(o), [ix, iy] = d.inv.get(id)!(dx, dy); Object.assign(l, { x: structuredClone(o.x), y: structuredClone(o.y) }); writeNum(l, "x", Math.round((val(o.x, t, D.w / 2) + ix) * 10) / 10, t); writeNum(l, "y", Math.round((val(o.y, t, D.h / 2) + iy) * 10) / 10, t); } }, d.tag); return;
+      edit("動かす", (D) => { for (const [id, o] of d.orig) { if (rides(D, o, d.orig)) continue; const l = findLayer(D, id)!.l, t = local(o), [ix, iy] = d.inv.get(id)!(dx, dy); Object.assign(l, { x: structuredClone(o.x), y: structuredClone(o.y) }); writeNum(l, "x", Math.round((val(o.x, t, D.w / 2) + ix) * 10) / 10, t); writeNum(l, "y", Math.round((val(o.y, t, D.h / 2) + iy) * 10) / 10, t); } }, d.tag); return;
     }
     const [id, o] = [...d.orig][0] ?? []; if (!id || !o || !d.q0) return; const q = d.q0, c: Pt = [(q[0]![0] + q[2]![0]) / 2, (q[0]![1] + q[2]![1]) / 2], t = local(o);
     if (d.kind === "rot") { let a = val(o.rot, t, 0) + ((Math.atan2(y - c[1], x - c[0]) - Math.atan2(d.y - c[1], d.x - c[0])) * 180) / Math.PI; a = ((a + 540) % 360) - 180; if (e.shiftKey) a = Math.round(a / 15) * 15; else if (U().snap && Math.abs(a / 90 - Math.round(a / 90)) < 0.02) a = Math.round(a / 90) * 90; edit("回す", (D) => { const l = findLayer(D, id)!.l; if (o.rot === undefined) delete l.rot; else l.rot = structuredClone(o.rot); writeNum(l, "rot", Math.round(a * 10) / 10, t); }, d.tag); return; }

@@ -53,7 +53,9 @@ export function readStory(x: unknown, base?: Partial<Story>): { story: Story; no
   const song = o.song === null || o.song === "none" ? null : typeof o.song === "string" ? (SONGS.some((s) => s.id === (o.song as string).replace(/^song:/, "")) ? o.song.replace(/^song:/, "") : base?.song ?? null) : base?.song === undefined ? null : base.song;
   const scenes = (Array.isArray(o.scenes) ? o.scenes : []).slice(0, 60).flatMap((s: unknown, i: number): StoryScene[] => {
     if (!s || typeof s !== "object") return []; const q = s as Record<string, unknown>, r = typeof q.recipe === "string" ? recipeOf(q.recipe) : undefined, layers = Array.isArray(q.layers) ? (q.layers as Layer[]) : undefined;
-    if (!r && !layers?.length) { notes.push(`${i + 1}番目の場面の型「${String(q.recipe ?? "")}」はないので飛ばしました`); return []; }
+    // 何も置いていない場面は、元の作品にある時だけ残す
+    const blank = !!layers && !r && typeof q.id === "string" && !!base?.scenes?.some((x) => x.id === q.id && !x.recipe);
+    if (!r && !layers?.length && !blank) { notes.push(`${i + 1}番目の場面の型「${String(q.recipe ?? "")}」はないので飛ばしました`); return []; }
     const given = (q.slots && typeof q.slots === "object" ? q.slots : {}) as Record<string, unknown>;
     return [{ ...(typeof q.id === "string" ? { id: q.id } : {}), ...(r ? { recipe: r.id, slots: fill(r.id, r.slots, given, typeof q.id === "string", i, notes) } : {}), beats: q.dur !== undefined && q.beats === undefined ? undefined : num(q.beats, r?.beats ?? 8, 1, 128), ...(q.dur !== undefined && q.beats === undefined ? { dur: num(q.dur, 4, 0.3, 120) } : {}), ...(q.ground !== undefined ? { ground: Math.round(num(q.ground, i, 0, 9)) } : {}), trans: trans(q.trans), ...(typeof q.name === "string" ? { name: q.name } : {}), ...(typeof q.note === "string" ? { note: q.note } : {}), ...(layers ? { layers } : {}), ...(q.bg ? { bg: q.bg as Scene["bg"] } : {}), ...(q.cam ? { cam: q.cam as Scene["cam"] } : {}), ...(Array.isArray(q.fx) ? { fx: q.fx as Scene["fx"] } : {}) }];
   });

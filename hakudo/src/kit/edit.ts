@@ -1,3 +1,4 @@
+import { uid } from "../engine/rng";
 import { duration } from "../engine/render";
 import { DEFAULT_PALETTE } from "../engine/sanitize";
 import type { Fill, Key, Layer, Num, Project, Scene, SfxCue } from "../engine/types";
@@ -117,3 +118,8 @@ export function retimeScene(p: Project, i: number, dur: number): { scene: Scene;
   return r ? { scene: r.scene, sfx: r.sfx } : { scene: { ...s, dur }, sfx: null };
 }
 export const fillText = (f: Fill | undefined | null): string => (typeof f === "string" ? f : f ? "グラデーション" : "なし");
+/** レイヤーをまとめて写す。一緒に写した親や型抜きの相手は写した方につなぎ直し、行き先（here）に相手がいないつながりは外す */
+export function copyLayers(ls: Layer[], here: Iterable<string>): Layer[] {
+  const to = new Map(ls.map((l) => [l.id, uid("l")])), ok = new Set(here);
+  return ls.map((l) => { const c = { ...structuredClone(l), id: to.get(l.id)! }; for (const k of ["parent", "matte"] as const) { const v = c[k]; if (!v) continue; const n = to.get(v) ?? (ok.has(v) ? v : undefined); if (n) c[k] = n; else delete c[k]; } return c; });
+}

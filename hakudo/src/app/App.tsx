@@ -6,7 +6,7 @@ import Library, { Rail } from "./Library";
 import Home, { Logo } from "./Home";
 import { AceDialog, CaptionsDialog, EaseDialog, HelpDialog } from "./Dialogs";
 import ExportDialog, { saveStill } from "./ExportDialog";
-import { copySel, curScene, duplicateScene, duplicateSel, eachSel, nudgeOrder, paste, removeSel, selectAll, setSize, splitScene, writeNum } from "./commands";
+import { copySel, curScene, duplicateScene, duplicateSel, eachSel, nudgeOrder, paste, removeSel, rides, selectAll, setSize, splitScene, writeNum } from "./commands";
 import { copy, safeName, save } from "./host";
 import { SIZES, sizeLabel, tc } from "./labels";
 import { packFile, saveNow } from "./persist";
@@ -43,7 +43,7 @@ function keysOn(setSolo: (f: (v: boolean) => boolean) => void) {
     if (m) { if (k === "z") return go(e.shiftKey ? redo : undo); if (k === "y") return go(redo); if (k === "c") { if (!getSelection()?.toString()) return go(() => copySel()); return; } if (k === "x") return go(() => copySel(true)); if (k === "v") return go(paste); if (k === "d") return go(() => { if (s?.kind === "scene") duplicateScene(P().scenes.findIndex((x) => x.id === s.id)); else duplicateSel(); }); if (k === "a") return go(selectAll); if (k === "s") return go(() => void saveFile()); if (k === "e") return go(() => ui({ dialog: "export" })); if (k === "0") return go(() => ui({ zoom: 0 })); return; }
     if (e.key === " " || e.code === "Space") { if (t.tagName === "BUTTON" && t.matches(":focus-visible")) return; return go(() => player.toggle()); }
     if (e.key.startsWith("Arrow")) {
-      if (s?.kind === "layer" && s.ids.length) { const n = e.shiftKey ? 10 : 1, dx = k === "arrowleft" ? -n : k === "arrowright" ? n : 0, dy = k === "arrowup" ? -n : k === "arrowdown" ? n : 0; return go(() => eachSel("少し動かす", (l, p) => { if (l.locked) return; const f = findLayer(p, l.id)!, q = time() - f.at - (l.start ?? 0); if (dx) writeNum(l, "x", val(l.x, q, p.w / 2) + dx, q); if (dy) writeNum(l, "y", val(l.y, q, p.h / 2) + dy, q); }, "nudge")); }
+      if (s?.kind === "layer" && s.ids.length) { const n = e.shiftKey ? 10 : 1, dx = k === "arrowleft" ? -n : k === "arrowright" ? n : 0, dy = k === "arrowup" ? -n : k === "arrowdown" ? n : 0; const free = new Set(s.ids.filter((id) => !findLayer(P(), id)?.l.locked)); return go(() => eachSel("少し動かす", (l, p) => { if (l.locked || rides(p, l, free)) return; const f = findLayer(p, l.id)!, q = time() - f.at - (l.start ?? 0); if (dx) writeNum(l, "x", val(l.x, q, p.w / 2) + dx, q); if (dy) writeNum(l, "y", val(l.y, q, p.h / 2) + dy, q); }, "nudge")); }
       if (k === "arrowleft" || k === "arrowright") return go(() => player.step((k === "arrowleft" ? -1 : 1) * (e.shiftKey ? 10 : 1)));
       return go(() => { const st = sceneStarts(P()), i = Math.max(0, Math.min(st.length - 1, curScene() + (k === "arrowup" ? -1 : 1))); player.seek(st[i]!); });
     }
