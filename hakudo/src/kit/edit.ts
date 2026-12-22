@@ -110,7 +110,7 @@ export function retempoProject(p: Project, bpm: number, durs?: number[]): Projec
   const cue = (c: SfxCue): SfxCue => { const i = c.sc ? p.scenes.findIndex((s) => s.id === c.sc) : -1; return i < 0 ? { ...c, t: c.t * g } : { ...c, t: (c.t * scenes[i]!.dur) / p.scenes[i]!.dur }; };
   return { ...q, scenes, overlays: p.overlays.map((l) => stretchLayer(l, g)), audio: { ...q.audio, sfx: [...p.audio.sfx.filter((c) => !c.sc || !sfx.has(c.sc)).map(cue), ...[...sfx.values()].flat()] } };
 }
-export function stretchScene(s: Scene, dur: number): Scene { const k = dur / s.dur, cam = s.cam && Object.fromEntries(Object.entries(s.cam).map(([n, v]) => [n, times(v, k)])); return { ...s, dur, layers: s.layers.map((l) => stretchLayer(l, k)), ...(cam ? { cam } : {}) }; }
+export function stretchScene(s: Scene, dur: number): Scene { const k = dur / s.dur, cam = s.cam && Object.fromEntries(Object.entries(s.cam).map(([n, v]) => [n, n === "shake" ? (v as { at: number }[]).map((q) => ({ ...q, at: q.at * k })) : times(v, k)])); return { ...s, dur, layers: s.layers.map((l) => stretchLayer(l, k)), ...(cam ? { cam } : {}) }; }
 /** 場面の長さを変える。型の場面は動きも組み直す */
 export function retimeScene(p: Project, i: number, dur: number): { scene: Scene; sfx: SfxCue[] | null } {
   const s = p.scenes[i]!, r = rebuildKeep(p, { ...s, dur }, i, { dur });

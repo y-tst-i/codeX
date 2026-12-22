@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import { ensureFonts } from "../engine/fonts";
 import { fontNeeds } from "../engine/needs";
 import { duration, sceneStarts } from "../engine/render";
@@ -31,7 +31,7 @@ export default function Home() {
   const file = async (f: Blob) => { ui({ busy: "開いています" }); try { const n = await openFile(f); if (n.length) toast(`開きました（読めない所を${n.length}か所直しました）`); } catch (e) { toast((e as Error).message, "bad"); } finally { ui({ busy: null }); } };
   const wide = TEMPLATES.filter((t) => t.w > t.h), rest = TEMPLATES.filter((t) => t.w <= t.h);
   return <main className={"home" + (over ? " over" : "")} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={(e) => { if (e.target === e.currentTarget) setOver(false); }} onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) void file(f); }}>
-    <header className="hh"><Logo /><span /><Btn i="help" onClick={() => ui({ dialog: "help" })}>使い方</Btn></header>
+    <header className="hh"><Logo /><span /><Btn i="help" onClick={() => ui({ dialog: "help" })}>使い方</Btn>{createElement("claude-share")}</header>
     <section className="new"><div className="big"><h1>どんな動画を作りますか</h1><NewAsk done={async (p, notes) => { await start(p); toast(notes.length ? `作りました。${notes[0]}` : "作りました。文字や画像は、押すとそのまま直せます"); }} /></div>
       <div className="side"><h2>空の画面から</h2><div className="szs">{SIZES.slice(0, 4).map((s) => <button type="button" key={s.label} onClick={() => void start(blank(s.w, s.h))}><i style={{ width: s.w >= s.h ? 40 : (40 * s.w) / s.h, height: s.w >= s.h ? (40 * s.h) / s.w : 40 }} /><b>{s.label}</b><small>{s.use}</small></button>)}</div>
         <h2>続きから</h2><FileBtn label="ファイルを開く（.hakudo・JSON）" i="folder" accept=".hakudo,.json,.zip,application/json" multiple={false} on={(f) => void file(f[0]!)} /><Btn kind="wide" i="copy" onClick={() => setPaste(!paste)}>作品データを貼り付ける</Btn>

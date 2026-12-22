@@ -61,11 +61,11 @@ export class Fixer {
     const out: Key[] = [];
     for (const q of keys) {
       const t = Array.isArray(q) ? q[0] : isObj(q) ? q.t ?? q.time : undefined, v = Array.isArray(q) ? q[1] : isObj(q) ? q.v ?? q.value : undefined, e = Array.isArray(q) ? q[2] : isObj(q) ? q.e ?? q.ease : undefined;
-      const tt = num(t, NaN, 0, 3600), vv = num(v, NaN, a, b);
+      const tt = num(t, NaN, -3600, 3600), vv = num(v, NaN, a, b);
       if (!Number.isNaN(tt) && !Number.isNaN(vv)) { const ez = fixEase(e); out.push(ez ? { t: tt, v: vv, e: ez } : { t: tt, v: vv }); }
     }
     out.sort((p, q) => p.t - q.t);
-    if (!out.length) delete o[k]; else o[k] = out.length === 1 ? out[0]!.v : (out as Num);
+    if (!out.length) delete o[k]; else o[k] = out as Num;
   }
   color(o: Obj, k: string, grad = false): void {
     const x = o[k];
@@ -129,7 +129,7 @@ export class Fixer {
     }
     o.id = this.id(o.id, "l");
     if (o.name !== undefined && typeof o.name !== "string") delete o.name;
-    if (o.start !== undefined) o.start = num(o.start, 0, 0, 3600);
+    if (o.start !== undefined) o.start = num(o.start, 0, -3600, 3600);
     if (o.end !== undefined && o.end !== null) { o.end = num(o.end, 1e6, 0, 3600); if ((o.end as number) <= ((o.start as number) ?? 0)) { this.note("終わりが始まりより前のレイヤーを、最後まで表示に直しました"); o.end = null; } }
     const BIG = Math.max(W, H) * 8;
     for (const k of ["x", "y"]) this.num(o, k, -BIG, BIG);
@@ -140,7 +140,7 @@ export class Fixer {
     if (o.depth !== undefined) o.depth = num(o.depth, 1, 0, 5);
     if (o.blend !== undefined) o.blend = this.pick(o.blend, BLENDS, "normal", "重ね方");
     for (const k of ["in", "out"]) if (o[k] !== undefined) { const m = this.move(o[k]); if (m) o[k] = m; else delete o[k]; }
-    if (o.loop !== undefined) { const q = typeof o.loop === "string" ? { type: o.loop } : o.loop; if (isObj(q)) o.loop = { type: this.pick(q.type, LOOPS, "none", "続く動き"), amt: num(q.amt, 1, -20, 20), speed: num(q.speed, 1, -20, 20), phase: num(q.phase, 0) }; else delete o.loop; }
+    if (o.loop !== undefined) { const q = typeof o.loop === "string" ? { type: o.loop } : o.loop; if (isObj(q)) o.loop = { type: this.pick(q.type, LOOPS, "none", "続く動き"), ...(q.amt != null ? { amt: num(q.amt, 1, -20, 20) } : {}), ...(q.speed != null ? { speed: num(q.speed, 1, -20, 20) } : {}), ...(q.phase != null ? { phase: num(q.phase, 0) } : {}) }; else delete o.loop; }
     if (o.fx !== undefined) { const f = this.fx(o.fx); if (f.length) o.fx = f; else delete o.fx; }
     if (o.clip !== undefined) { const c = o.clip; if (isObj(c)) { c.type = c.type === "ellipse" ? "ellipse" : "rect"; for (const k of ["x", "y", "w", "h", "r"]) this.num(c, k, -BIG, BIG); for (const k of ["x", "y"]) c[k] ??= 0; for (const k of ["w", "h"]) c[k] ??= 1e4; } else delete o.clip; }
     const shadow = () => { if (o.shadow !== undefined) { if (isObj(o.shadow)) { this.color(o.shadow, "color"); o.shadow.color ??= "#000000/0.35"; for (const k of ["blur", "x", "y"]) if (o.shadow[k] !== undefined) o.shadow[k] = num(o.shadow[k], 0, -500, 500); } else if (o.shadow === true) o.shadow = { color: "#000000/0.35" }; else delete o.shadow; } };
@@ -209,7 +209,7 @@ export class Fixer {
     const ids = new Set(s.layers.map((l) => l.id));
     for (const l of s.layers) { if (l.matte && !ids.has(l.matte)) { delete l.matte; this.note("型抜きの相手が無いので外しました"); } if (l.parent && (!ids.has(l.parent) || l.parent === l.id)) delete l.parent; }
     const t = this.trans(x.trans ?? x.transition); if (t && t.type !== "cut") s.trans = t;
-    if (isObj(x.cam)) { const c: Obj = structuredClone(x.cam); for (const k of ["x", "y"]) this.num(c, k, -1e5, 1e5); this.num(c, "zoom", 0.05, 30); this.num(c, "rot", -7200, 7200); for (const k of ["hand", "beat"]) if (c[k] !== undefined) c[k] = num(c[k], 0, 0, 10); if (c.shake !== undefined) c.shake = (Array.isArray(c.shake) ? c.shake : []).filter(isObj).map((q) => ({ at: num(q.at, 0, 0, 600), amt: num(q.amt, 1, 0, 10), dur: num(q.dur, 0.45, 0.05, 10) })); s.cam = c as Scene["cam"]; }
+    if (isObj(x.cam)) { const c: Obj = structuredClone(x.cam); for (const k of ["x", "y"]) this.num(c, k, -1e5, 1e5); this.num(c, "zoom", 0.05, 30); this.num(c, "rot", -7200, 7200); for (const k of ["hand", "beat"]) if (c[k] !== undefined) c[k] = num(c[k], 0, 0, 10); if (c.shake !== undefined) c.shake = (Array.isArray(c.shake) ? c.shake : []).filter(isObj).map((q) => ({ at: num(q.at, 0, -3600, 3600), amt: num(q.amt, 1, 0, 10), dur: num(q.dur, 0.45, 0.05, 10) })); s.cam = c as Scene["cam"]; }
     if (x.fx !== undefined) { const f = this.fx(x.fx); if (f.length) s.fx = f; }
     if (isObj(x.recipe) && typeof x.recipe.id === "string") { const a = x.recipe.at; s.recipe = { id: x.recipe.id, slots: isObj(x.recipe.slots) ? structuredClone(x.recipe.slots) : {}, ...(isObj(a) && [a.w, a.h, a.dur, a.bpm, a.i].every((v) => typeof v === "number" && Number.isFinite(v)) && typeof a.style === "string" ? { at: { w: a.w, h: a.h, dur: a.dur, bpm: a.bpm, i: a.i, style: a.style } as BuiltAt } : {}) }; }
     return s;
@@ -225,7 +225,7 @@ export function sanitize(x: unknown): { project: Project; notes: string[] } {
   for (const k of Object.keys(pal) as (keyof Palette)[]) if (typeof px[k] === "string" && HEX.test(px[k] as string)) pal[k] = px[k] as string;
   const fx = isObj(x.fonts) ? x.fonts : {}, font = (k: string, d: string) => { const v = fx[k]; if (typeof v !== "string") return d; if (FONTS.some((q) => q.family === v) || v.startsWith("Hk ")) return v; f.note(`書体「${v}」は無いので「${d}」にしました`); return d; };
   const scenes = x.scenes.slice(0, 200).map((s) => f.scene(s, W, H)).filter((s): s is Scene => !!s);
-  if (!scenes.length) throw new Error("描けるシーンが1つもありません");
+  if (!scenes.length) throw new Error("描ける場面が1つもありません");
   const au = isObj(x.audio) ? x.audio : {}, total = scenes.reduce((s, q) => s + q.dur, 0);
   const list = (k: string) => (Array.isArray(au[k]) ? (au[k] as unknown[]) : []).filter(isObj);
   const assets = (Array.isArray(x.assets) ? x.assets : []).filter(isObj).filter((a) => typeof a.id === "string" && ["image", "video", "audio", "font", "svg"].includes(String(a.kind))) as unknown as Project["assets"];

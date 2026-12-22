@@ -27,8 +27,8 @@ export function writeNum(o: unknown, path: string, v: number, t: number, auto = 
   if (!isKeyed(cur)) { if (auto && cur !== undefined && typeof cur === "number" && cur !== v) { setPath(o, path, t > 0.02 ? [{ t: 0, v: cur, e: "inOut" }, { t: +t.toFixed(4), v }] : v); return; } setPath(o, path, v); return; }
   const k = cur as Key[], i = k.findIndex((q) => Math.abs(q.t - t) < 0.018);
   if (i >= 0) { setPath(o, path, k.map((q, j) => (j === i ? { ...q, v } : q))); return; }
-  if (auto) { setPath(o, path, [...k, { t: +t.toFixed(4), v, e: k.findLast((q) => q.t < t)?.e ?? "inOut" } as Key].sort((a, b) => a.t - b.t)); return; }
-  const d = v - val(cur, t, 0); setPath(o, path, k.map((q) => ({ ...q, v: +(q.v + d).toFixed(4) })));
+  // キーのある項目は、いまの時刻に新しいキーを打つ（多くの制作ソフトと同じ作法）
+  setPath(o, path, [...k, { t: Math.max(0, +t.toFixed(4)), v, e: k.findLast((q) => q.t < t)?.e ?? "inOut" } as Key].sort((a, b) => a.t - b.t));
 }
 export function toggleKey(id: string, path: string, def: number): void {
   const f = findLayer(P(), id); if (!f) return; const t = +(time() - f.at - (f.l.start ?? 0)).toFixed(4), cur = getPath(f.l, path) as Num | undefined;
@@ -39,6 +39,7 @@ export function toggleKey(id: string, path: string, def: number): void {
     if (i >= 0) { const n = k.filter((_, j) => j !== i); setPath(l, path, n.length ? n : k[i]!.v); }
     else setPath(l, path, [...k, { t, v: +val(cur, t, def).toFixed(4), e: "inOut" } as Key].sort((a, b) => a.t - b.t));
   });
+  if (!isKeyed(cur) && !U().open.includes(id)) ui({ open: [...U().open, id] });
 }
 export const eachSel = (label: string, f: (l: Layer, p: Project) => void, tag?: string): void => { const ids = selLayers(); if (ids.length) edit(label, (p) => { for (const id of ids) { const x = findLayer(p, id); if (x) f(x.l, p); } }, tag); };
 
@@ -117,9 +118,10 @@ export const setSlots = (i: number, slots: Record<string, unknown>, tag?: string
 export function splitScene(): void {
   const p = P(), i = curScene(), s = p.scenes[i]!, at = time() - sceneStarts(p)[i]!; if (at < 0.15 || s.dur - at < 0.15) { toast("分ける位置を場面の途中に置いてください", "bad"); return; }
   const id = uid("s"), B: Scene = { ...structuredClone(s), id, dur: s.dur - at, layers: [] }; delete B.trans; delete B.recipe;
-  B.layers = s.layers.filter((l) => l.end == null || l.end > at).map((l) => { const c = structuredClone(l); c.id = uid("l"); c.start = (l.start ?? 0) - at; if (l.end != null) c.end = l.end - at; return c; });
-  if (B.cam) B.cam = Object.fromEntries(Object.entries(B.cam).map(([k, v]) => [k, isKeyed(v) ? (v as Key[]).map((q) => ({ ...q, t: q.t - at })) : v])) as Scene["cam"];
-  edit("場面を分ける", (d) => { const a = d.scenes[i]!; a.dur = at; delete a.recipe; d.scenes.splice(i + 1, 0, B); for (const c of d.audio.sfx) if (c.sc === s.id && c.t >= at) { c.sc = id; c.t -= at; } });
+  const keep = s.layers.filter((l) => l.end == null || l.end > at), ids = new Map(keep.map((l) => [l.id, uid("l")])), ref = (c: Record<string, unknown>, k: string) => { const v = c[k]; if (typeof v === "string") { if (ids.has(v)) c[k] = ids.get(v); else delete c[k]; } };
+  B.layers = keep.map((l) => { const c = structuredClone(l); c.id = ids.get(l.id)!; ref(c as unknown as Record<string, unknown>, "parent"); ref(c as unknown as Record<string, unknown>, "matte"); c.start = (l.start ?? 0) - at; if (l.end != null) c.end = l.end - at; return c; });
+  if (B.cam) B.cam = Object.fromEntries(Object.entries(B.cam).map(([k, v]) => [k, k === "shake" ? (v as { at: number }[]).map((q) => ({ ...q, at: q.at - at })) : isKeyed(v) ? (v as Key[]).map((q) => ({ ...q, t: q.t - at })) : v])) as Scene["cam"];
+  edit("場面を分ける", (d) => { const a = d.scenes[i]!; a.dur = at; delete a.recipe; for (const l of a.layers) if (l.end == null || l.end > at) { delete l.out; delete l.end; } d.scenes.splice(i + 1, 0, B); for (const c of d.audio.sfx) if (c.sc === s.id && c.t >= at) { c.sc = id; c.t -= at; } });
 }
 
 /* ---------- 作品全体 ---------- */

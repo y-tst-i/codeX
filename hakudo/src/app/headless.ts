@@ -24,6 +24,6 @@ export class Headless {
   async wav(from = 0, to = duration(this.p!)): Promise<Blob> { const p = this.p!; await ensureAudio(p, this.media); const c = cueTimes(p).map((x) => ({ t: x.at, sound: x.sound, vol: x.vol, pan: x.pan, rate: x.rate })), S = await mixSource(c.map((x) => x.sound), this.media), m = mixdown(p.audio, duration(p), S, 0, c); return wavBlob(m.ch.map((x) => x.subarray(Math.round(from * SR), Math.round(to * SR)))); }
   /** 時刻 t の絵を描いてキャンバスを返す */
   async frame(t: number, o: { scale?: number; blur?: number; shutter?: number; transparent?: boolean } = {}): Promise<HTMLCanvasElement> { const p = this.p!; this.R ??= new Renderer(this.cv); this.media.setAudio(p.audio); if (p.audio.bgm) await ensureAudio(p, this.media); await this.media.prepare(p, t); this.R.render(p, t, this.media.env, { scale: o.scale ?? 1, blur: o.blur, shutter: o.shutter ?? 180, transparent: o.transparent }); return this.cv; }
-  /** 上から下へ並んだ RGBA */
-  async rgba(t: number, o: Parameters<Headless["frame"]>[1] = {}): Promise<Uint8Array> { await this.frame(t, o); const g = this.R!.g.gl, w = this.cv.width, h = this.cv.height, b = new Uint8Array(w * h * 4), r = new Uint8Array(w * h * 4), q = w * 4; g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, b); for (let y = 0; y < h; y++) r.set(b.subarray(y * q, (y + 1) * q), (h - 1 - y) * q); return r; }
+  /** 下の行から並んだ RGBA（受け取る側で上下を返す） */
+  async rgba(t: number, o: Parameters<Headless["frame"]>[1] = {}): Promise<Uint8Array<ArrayBuffer>> { await this.frame(t, o); const g = this.R!.g.gl, w = this.cv.width, h = this.cv.height, b = new Uint8Array(w * h * 4); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, b); return b; }
 }

@@ -1,3 +1,4 @@
+import { embedded } from "./embed";
 import type { FontSet } from "./types";
 
 export interface FontInfo { label?: string; family: string; weights: number[]; tag: "和ゴシック" | "和明朝" | "和デザイン" | "欧サンセリフ" | "欧デザイン" | "欧セリフ" | "等幅" | "内蔵" | "追加"; jp: boolean }
@@ -101,6 +102,14 @@ function link(fam: string): void {
   });
 }
 
+/** 内蔵書体。小分けにした物から、使う文字の分だけ読み込む（ネットが無い時や、書体に無い漢字の代わりになる） */
+interface Slice { at: number; len: number; r: [number, number][]; on?: Promise<unknown> }
+let pack: Promise<{ u: Uint8Array; at: number; l: Slice[] } | null> | null = null;
+async function builtin(text: string): Promise<void> {
+  const k = await (pack ??= embedded("font.bin").then((u) => { const n = new DataView(u.buffer, u.byteOffset).getUint32(0, true); return { u, at: 4 + n, l: JSON.parse(new TextDecoder().decode(u.subarray(4, 4 + n))) as Slice[] }; }).catch(() => null)); if (!k) return;
+  const cs = [...text].map((c) => c.codePointAt(0)!);
+  await Promise.all(k.l.filter((s) => s.on || cs.some((c) => s.r.some(([a, b]) => a <= c && c <= b))).map((s) => (s.on ??= (async () => { const f = new FontFace("Hakudo Sans", k.u.slice(k.at + s.at, k.at + s.at + s.len), { weight: "100 900", unicodeRange: s.r.map(([a, b]) => `U+${a.toString(16)}${b > a ? "-" + b.toString(16) : ""}`).join(",") }); document.fonts.add(f); await f.load(); })().catch(() => undefined))));
+}
 const done = new Set<string>();
 export interface FontNeed { family: string; weight: number; text: string }
 
@@ -126,6 +135,7 @@ export async function ensureFonts(needs: FontNeed[], timeout = 12000): Promise<v
   const load = Promise.all(jobs.map(async (e) => {
     const text = [...e.chars].join("");
     try {
+      if (e.family === "Hakudo Sans") { await builtin(text); for (const c of e.chars) done.add(`${e.weight}|${e.family}` + c); return; }
       await document.fonts.load(`${e.weight} 48px "${e.family}"`, text);
       for (const c of e.chars) done.add(`${e.weight}|${e.family}` + c);
     } catch { fontState.failed.add(e.family); }
