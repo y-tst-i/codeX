@@ -42,6 +42,8 @@ export const FONTS: FontInfo[] = [
   { family: "Righteous", weights: [400], tag: "欧デザイン", jp: false },
   { family: "Playfair Display", weights: [400, 600, 700, 900], tag: "欧セリフ", jp: false },
   { family: "Cormorant Garamond", weights: [400, 500, 600, 700], tag: "欧セリフ", jp: false },
+  { family: "Bodoni Moda", weights: [400, 500, 600, 700, 800, 900], tag: "欧セリフ", jp: false },
+  { family: "Cinzel", weights: [400, 500, 600, 700, 800, 900], tag: "欧セリフ", jp: false },
   { family: "DM Serif Display", weights: [400], tag: "欧セリフ", jp: false },
   { family: "Instrument Serif", weights: [400], tag: "欧セリフ", jp: false },
   { family: "IBM Plex Mono", weights: [400, 500, 600, 700], tag: "等幅", jp: false },

@@ -1,5 +1,5 @@
 import type { Layer } from "../engine/types";
-import { box, circ, inset, keys, line, steps, to, txt, type C, type Ground, type Style } from "./core";
+import { box, circ, flat, inset, keys, line, on, steps, to, txt, type Box, type C, type Ground, type Style } from "./core";
 
 const label = (c: C, k: Ground, text: string, x: number, y: number, align: "left" | "center" | "right", size: number, delay: number, o = {}) =>
   c.L("text", { text, x, y, ax: align === "left" ? 0 : align === "center" ? 0.5 : 1, ay: 0.5, align, size, font: "$body", weight: 700, color: k.fg, ls: 0.04, width: 0, tin: { type: "maskUp", by: "line", dur: 0.5, delay }, ...o });
@@ -14,9 +14,9 @@ const swiss: Style = {
   ace: "clean", bpm: 124, finish: [], trans: [{ type: "push", dir: "u", dur: 0.55, ease: "inOutExpo", lead: 0.5 }, { type: "cut" }, { type: "wipe", dir: "l", dur: 0.5, ease: "inOutExpo", lead: 0.5 }, { type: "cut" }],
   ground: (c, v) => pick([
     { bg: "$bg", layers: [], fg: "$fg", ac: "$a", sub: "$fg/0.72" },
-    { bg: "$a", layers: [], fg: "#ffffff", ac: "$fg", sub: "#ffffff/0.88", dark: true },
-    { bg: "$fg", layers: [], fg: "#ffffff", ac: "$a", sub: "#ffffff/0.76", dark: true },
-    { bg: "#ffffff", layers: [box(c, [c.w * 0.75, 0, c.w * 0.25, c.h], "$bg", { depth: 0.35 })], fg: "$fg", ac: "$a", sub: "$fg/0.72" }
+    { bg: "$a", layers: [], fg: "#ffffff", ac: "on($a:$fg)", sub: "#ffffff/0.88", dark: true },
+    { bg: "$fg", layers: [], fg: "#ffffff", ac: "on($fg:$a)", sub: "#ffffff/0.76", dark: true },
+    { bg: "#ffffff", layers: [0.25, 0.5, 0.75].map((u, i) => c.L("shape", { shape: "rect", x: c.w * u, y: 0, ay: 0, w: Math.max(1.5, c.U * 0.0015), h: to(0, c.h, i * 0.08, 0.9), fill: "$fg/0.16", depth: 0 })), fg: "$fg", ac: "$a", sub: "$fg/0.72" }
   ], v),
   head: () => ({ ls: -0.035, lh: 1.06, tsume: 0.75, tin: { type: "maskUp", by: "char", dur: 0.65, gap: 0.022, ease: "outExpo" }, tout: { type: "maskUp", by: "line", dur: 0.28, gap: 0.03 } }),
   kick: (c, k, text, x, y, al, size, d) => [
@@ -40,14 +40,16 @@ const swiss: Style = {
     return out;
   },
   card: (c, k, b, d) => [line(c, b[0], b[1], b[2], Math.max(4, c.U * 0.006), k.fg, d)],
-  num: () => ({ weight: 800, ls: -0.05 }),
+  num: () => ({ weight: 800, ls: -0.05 }), dw: [0.626, 0.318], mood: "tunnel",
   s: { title: "hit_title", move: "swish_flick", pop: "tick_wood", data: "tick", trans: ["whoosh_fast", "swoosh_in"], end: "boom_short", hit: "kick_deep" }
 };
 
+/** 両端がなだらかに消える山なみ */
+const RANGE = "M0 100C10 99 14 86 22 74C28 65 31 61 36 68C41 75 44 60 50 42C54 30 57 24 61 32C66 43 69 58 74 62C79 66 82 78 88 90C92 97 96 99 100 100Z", RANGE2 = "M0 100C8 98 13 88 19 70C24 55 28 44 33 50C39 58 43 74 50 72C57 70 60 52 66 46C72 41 76 60 82 76C87 90 93 99 100 100Z";
 /* ================= 活版・明朝 ================= */
 const mincho: Style = {
   id: "mincho", label: "活版・縦組み", desc: "明朝の縦組みと余白。藍と朱だけの静かな画面。宿、和菓子、工芸、式典に。",
-  palette: { bg: "#e2e5e2", fg: "#1b2230", a: "#2c4a74", b: "#8d9f6d", c: "#e3c0c4", d: "#b93a2b" }, fonts: { head: "Shippori Mincho B1", body: "Shippori Mincho B1", num: "Cormorant Garamond", headWeight: 700, bodyWeight: 500 },
+  palette: { bg: "#e2e5e2", fg: "#1b2230", a: "#2c4a74", b: "#8d9f6d", c: "#e3c0c4", d: "#b93a2b" }, fonts: { head: "Shippori Mincho B1", body: "Shippori Mincho B1", num: "Bodoni Moda", headWeight: 700, bodyWeight: 500 },
   alts: [{ name: "松葉", palette: { bg: "#e4e6dd", fg: "#1c241e", a: "#3c5a44", b: "#b59a55", c: "#d9d3b4", d: "#b4442c" } }, { name: "夜", palette: { bg: "#171c28", fg: "#e6e6df", a: "#8fa8cf", b: "#a8a27a", c: "#4a3f52", d: "#d3563f" } }, { name: "桜", palette: { bg: "#efe3e4", fg: "#2c2030", a: "#8a4c66", b: "#9aa77f", c: "#e5b3bd", d: "#b23a3a" } }],
   ace: "elegant", bpm: 80, finish: [{ type: "paper", amt: 0.55 }, { type: "roughen", amt: 0.7, size: 6 }], trans: [{ type: "ink", dur: 1.4, ease: "inOut", lead: 0.4 }, { type: "fade", dur: 1.1, ease: "inOut", lead: 0.5 }, { type: "softWipe", dir: "l", dur: 1.4, ease: "inOut", lead: 0.5 }],
   ground: (c, v) => pick([
@@ -59,7 +61,8 @@ const mincho: Style = {
   body: () => ({ lh: 2, ls: 0.05, tsume: 0, tin: { type: "fade", by: "line", dur: 1.1, gap: 0.25, delay: 0.9 } }),
   kick: (c, _k, text, x, y, al, size, d) => {
     // 朱の落款
-    const t = [...text].slice(0, 4).join(""), n = [...t].length, s = size * 2.3, cx = al === "left" ? x + s / 2 : al === "right" ? x - s / 2 : x;
+    if ([...text].length > 4) { const q = size * 0.8, tw = [...text].length * size * 1.02, x0 = al === "left" ? x : al === "right" ? x - tw - q * 1.6 : x - (tw + q * 1.6) / 2; return [c.L("shape", { shape: "rect", x: x0 + q / 2, y, w: q, h: q, fill: "$d", in: { type: "stamp", dur: 0.35, delay: d + 0.3 } }), label(c, _k, text, x0 + q * 1.6, y, "left", size, d + 0.4, { font: "$head", weight: 600, tin: { type: "fade", by: "char", dur: 0.7, gap: 0.05, delay: d + 0.4 } })]; }
+    const t = text, n = [...t].length, s = size * 2.3, cx = al === "left" ? x + s / 2 : al === "right" ? x - s / 2 : x;
     return [c.L("shape", { shape: "rect", x: cx, y, w: s, h: n > 2 ? s : s * 1.15, r: s * 0.08, fill: "$d", in: { type: "stamp", dur: 0.35, delay: d + 0.5 }, fx: [{ type: "roughen", amt: 3, size: 8 }] }),
       txt(c, n > 2 ? t.slice(0, 2) + "\n" + t.slice(2) : t, [cx - s / 2, y - s / 2, s, s], n > 2 ? s * 0.36 : s * 0.44, { font: "$head", weight: 800, color: "#ffffff", align: "center", vertical: true, lh: 1.08, fit: false, width: 0, in: { type: "stamp", dur: 0.35, delay: d + 0.5 } })];
   },
@@ -67,15 +70,15 @@ const mincho: Style = {
     const [x, y, w, h] = b, s = Math.min(w, h), cx = x + w / 2, cy = y + h / 2, q = v % 4, ink = k.dark ? "#ffffff" : "$a";
     if (q === 0) return [
       circ(c, cx, cy - s * 0.06, s * 0.74, k.dark ? "$c" : "$d", { depth: 0.35, in: { type: "iris", dur: 1.6, ease: "inOut" } }),
-      c.L("shape", { shape: "hill", x: cx - w * 0.06, y: cy + s * 0.27, w: w * 1.12, h: s * 0.42, n: 6, seed: 5, fill: { type: "linear", angle: 90, stops: [[0, k.dark ? "#ffffff/0.6" : "$a/0.85"], [1, k.dark ? "#ffffff/0" : "$a/0"]] }, depth: 0.7, in: { type: "fade", dur: 1.6, delay: 0.5 } }),
-      c.L("shape", { shape: "hill", x: cx + w * 0.08, y: cy + s * 0.36, w: w * 1.1, h: s * 0.36, n: 5, seed: 9, fill: { type: "linear", angle: 90, stops: [[0, k.dark ? "#ffffff/0.8" : "$fg/0.85"], [1, k.dark ? "#ffffff/0" : "$fg/0"]] }, depth: 1, in: { type: "fade", dur: 1.6, delay: 0.8 } })
+      c.L("shape", { shape: "path", d: RANGE2, vb: [100, 100], x: cx + s * 0.06, y: cy + s * 0.27, w: s * 1.24, h: s * 0.36, fill: { type: "linear", angle: 90, stops: [[0, k.dark ? "#ffffff/0.75" : "$a/0.9"], [1, k.dark ? "#ffffff/0.05" : "$a/0.06"]] }, depth: 0.7, in: { type: "rise", dur: 1.8, delay: 0.4 } }),
+      c.L("shape", { shape: "path", d: RANGE, vb: [100, 100], x: cx - s * 0.05, y: cy + s * 0.35, w: s * 1.16, h: s * 0.3, fill: { type: "linear", angle: 90, stops: [[0, k.dark ? "#ffffff/0.95" : "$fg/0.95"], [1, k.dark ? "#ffffff/0.05" : "$fg/0.05"]] }, depth: 1, in: { type: "rise", dur: 1.8, delay: 0.7 } })
     ];
     if (q === 1) return [c.L("shape", { shape: "wave", x: cx, y: cy - s * 0.24, w: w * 1.1, h: s * 0.09, n: 3, wobble: 0.6, fill: null, stroke: { color: ink, w: Math.max(2, s * 0.006) }, repeat: { n: 9, dy: s * 0.06, fade: 0.86, gap: 0.12 }, in: { type: "wipeR", dur: 2, ease: "inOut" } }), circ(c, cx + w * 0.22, cy - s * 0.3, s * 0.22, "$d", { depth: 0.35, in: { type: "fade", dur: 1.4, delay: 0.4 } })];
     if (q === 2) return [c.L("shape", { shape: "ellipse", x: cx, y: cy, w: s * 0.82, h: s * 0.82, fill: null, stroke: { color: ink, w: s * 0.055 }, trim: { from: 0.02, to: to(0.02, 0.93, 0.1, 1.9, "inOut") }, rot: -60, fx: [{ type: "roughen", amt: 9, size: 26 }] }), c.L("particles", { kind: "petals", x: cx, y: cy, w, h, n: 16, size: s * 0.028, colors: ["$c", "$d/0.8"], speed: 0.7 })];
     return [c.L("gen", { gen: "scales", colors: ["$bg", ink], x: cx, y: cy, w: s * 0.8, h: s * 0.8, r: s * 0.4, p1: 0.24, in: { type: "iris", dur: 1.6, ease: "inOut" } })];
   },
   card: (c, k, b, d) => [line(c, b[0], b[1], b[2], Math.max(1.5, c.U * 0.0018), k.fg + (k.fg.includes("/") ? "" : "/0.5"), d)],
-  num: () => ({ weight: 500, ls: 0 }),
+  num: () => ({ weight: 500, ls: -0.01 }), dw: [0.63, 0.24], dim: "$bg", mood: "print",
   s: { title: "sting_soft", move: "swish_soft", pop: "drop", data: "tick_wood", trans: ["whoosh_cloth", "page"], end: "k_bell", hit: "boom_wide" }
 };
 
@@ -122,14 +125,14 @@ const riso: Style = {
     ];
   },
   card: (c, k, b, d) => [box(c, b, k.dark ? "$bg/0.14" : "$c", { r: c.U * 0.02, blend: k.dark ? "normal" : "multiply", in: { type: "pop", dur: 0.45, delay: d } })],
-  num: () => ({ weight: 400, ls: -0.02 }),
+  num: () => ({ weight: 400, ls: -0.02 }), dw: [0.772, 0.379], dim: "$bg", mood: "metaball",
   s: { title: "pop_pluck", move: "swish_soft", pop: "pop_soft", data: "pluck", trans: ["card", "tear"], end: "bell_shop", hit: "clap_hands" }
 };
 
 /* ================= 映画 ================= */
 const cinema: Style = {
   id: "cinema", label: "映画の予告", desc: "闇・煙・細い光と、字間を広く取った明朝。予告、記念映像、会の冒頭に。",
-  palette: { bg: "#0b0c0f", fg: "#ece8df", a: "#d8964a", b: "#1f4650", c: "#6d2f22", d: "#8d9698" }, fonts: { head: "Zen Old Mincho", body: "Zen Old Mincho", num: "Cormorant Garamond", headWeight: 700, bodyWeight: 500 },
+  palette: { bg: "#0b0c0f", fg: "#ece8df", a: "#d8964a", b: "#1f4650", c: "#6d2f22", d: "#8d9698" }, fonts: { head: "Zen Old Mincho", body: "Zen Old Mincho", num: "Bodoni Moda", headWeight: 700, bodyWeight: 500 },
   alts: [{ name: "冷たい", palette: { bg: "#090c12", fg: "#e6ebf0", a: "#9fc3d8", b: "#1a3350", c: "#2a2f45", d: "#7f8c98" } }, { name: "赤", palette: { bg: "#0e0909", fg: "#f0e6e0", a: "#d6402e", b: "#3a1414", c: "#5a2418", d: "#8f8580" } }],
   ace: "cinema", bpm: 90, finish: [{ type: "lens", amt: 0.03, ca: 0.012 }, { type: "vignette", amt: 0.55, size: 0.5 }, { type: "grain", amt: 0.42, size: 1.8 }], trans: [{ type: "dip", color: "#000000", dur: 0.9, ease: "linear", lead: 0.5 }, { type: "leak", dur: 1, ease: "linear", lead: 0.5, colors: ["$a", "$c"] }, { type: "fade", dur: 0.9, lead: 0.5 }],
   ground: (c, v) => pick([
@@ -139,10 +142,17 @@ const cinema: Style = {
   ], v),
   head: (c) => ({ ls: keys([0, 0.1, "out"], [Math.max(2, c.dur), 0.2]), lh: 1.55, tsume: 0, tin: { type: "blur", by: "all", dur: 1.4, ease: "outCubic" }, tout: { type: "blur", by: "all", dur: 0.6 }, fx: [{ type: "glow", amt: 0.5, r: 30, thr: 0.4, tk: 0.5, color: "$a" }] }),
   body: () => ({ ls: 0.12, tsume: 0, lh: 1.9, tin: { type: "fade", by: "all", dur: 1.2, delay: 0.7 } }),
-  kick: (c, k, text, x, y, al, size, d) => [label(c, k, text, x, y, al, size * 0.92, d, { font: "$head", weight: 500, ls: 0.42, color: k.ac, tin: { type: "tracking", by: "all", dur: 1.4, delay: d } })],
+  kick: (c, k, text, x, y, al, size, d) => [label(c, k, text, x, y, al, size * 0.98, d, { font: "$head", weight: 700, ls: 0.34, color: k.ac, tin: { type: "tracking", by: "all", dur: 1.4, delay: d } })],
   hero: (c, _k, b, v) => {
     const [x, y, w, h] = b, s = Math.min(w, h), cx = x + w / 2, cy = y + h / 2, q = v % 3;
-    if (q === 0) return [c.L("solid", { kind: "sphere", mat: "matte", light: "rim", colors: ["#20262c"], x: cx, y: cy, w: s * 1.1, h: s * 1.1, ty: keys([0, 0], [c.dur, 30]), in: { type: "fade", dur: 1.6 }, scale: keys([0, 0.94, "linear"], [c.dur, 1.06]), fx: [{ type: "glow", amt: 0.8, r: 60, thr: 0.62, tk: 0.6, color: "$a" }] })];
+    if (q === 0) { // 日食
+      const D = s * 0.62, z = keys([0, 0.96, "linear"], [c.dur + 2, 1.06]);
+      return [
+        c.L("shape", { shape: "ellipse", x: cx, y: cy, w: D * 2.1, h: D * 2.1, fill: { type: "radial", stops: [[0, "$a/0.95"], [0.44, "$a/0.85"], [0.52, "$a/0.34"], [0.7, "$a/0.09"], [1, "$a/0"]] }, blend: "screen", scale: z, in: { type: "fade", dur: 2.4 } }),
+        c.L("shape", { shape: "ellipse", x: cx, y: cy, w: D * 1.03, h: D * 1.03, fill: "#fff1dc", scale: z, in: { type: "fade", dur: 2 }, fx: [{ type: "glow", amt: 1.3, r: 50, thr: 0.3, tk: 0.4, color: "$a" }] }),
+        circ(c, keys([0, cx - D * 0.05, "linear"], [c.dur + 2, cx - D * 0.008]) as never, keys([0, cy + D * 0.03, "linear"], [c.dur + 2, cy + D * 0.004]) as never, D, "#040506", { scale: z })
+      ];
+    }
     if (q === 1) return [
       circ(c, cx, cy, s * 0.72, null, { stroke: { color: "$a", w: Math.max(2, s * 0.006) }, trim: { from: keys([0, 0.5, "inOut"], [2, 0]), to: keys([0, 0.5, "inOut"], [2, 1]) }, fx: [{ type: "glow", amt: 1.6, r: 40, thr: 0.1, tk: 0.3, color: "$a" }] }),
       c.L("shape", { shape: "ellipse", x: cx, y: cy, w: s * 0.72, h: s * 0.72, fill: { type: "radial", stops: [[0, "$a/0"], [0.8, "$a/0.03"], [1, "$a/0.22"]] }, in: { type: "fade", dur: 2, delay: 0.8 } })
@@ -151,7 +161,7 @@ const cinema: Style = {
   },
   card: (c, _k, b, d) => [line(c, b[0], b[1], b[2], Math.max(1.5, c.U * 0.002), "$a/0.7", d)],
   trim: (c) => (c.P ? [] : [box(c, [0, 0, c.w, c.h * 0.106], "#000000", { depth: 0 }), box(c, [0, c.h * 0.894, c.w, c.h * 0.106], "#000000", { depth: 0 })]),
-  num: () => ({ weight: 500, ls: 0 }),
+  num: () => ({ weight: 500, ls: -0.01 }), dw: [0.63, 0.24], dim: "#0a0b0d", mood: "smoke", pad: (c) => (c.P ? [0, 0] : [c.h * 0.075, c.h * 0.075]),
   s: { title: "impact_deep", move: "whoosh_deep", pop: "k_metal", data: "tick_glass", trans: ["riser_snatch", "whoosh_deep"], end: "braam_hit", hit: "impact_classic" }
 };
 
@@ -163,7 +173,7 @@ const pop: Style = {
   ace: "sale", bpm: 150, finish: [], trans: [{ type: "diagonal", dur: 0.6, lead: 0.6, colors: ["$a", "$c"] }, { type: "cut" }, { type: "bands", dir: "l", dur: 0.6, lead: 0.6, colors: ["$a", "$b", "$c"] }, { type: "cut" }],
   ground: (c, v) => pick([
     { bg: "$bg", layers: [gen(c, "rays", ["$bg", "#ffffff", "$bg"], { opacity: 0.55, p1: 14, speed: 1.2, p3: 0 })], fg: "$fg", ac: "$a", sub: "$fg" },
-    { bg: "$a", layers: [gen(c, "rays", ["$a", "#b80022", "$a"], { p1: 18, speed: -1, opacity: 0.8 })], fg: "#ffffff", ac: "$bg", sub: "#ffffff", dark: true },
+    { bg: "$a", layers: [gen(c, "rays", ["$a", "#000000", "$a"], { p1: 18, speed: -1, opacity: 0.2 })], fg: "#ffffff", ac: "$bg", sub: "#ffffff", dark: true },
     { bg: "$b", layers: [gen(c, "dots", ["$b", "#ffffff"], { opacity: 0.16, p1: 0.05, p3: 1 })], fg: "#ffffff", ac: "$bg", sub: "#ffffff", dark: true },
     { bg: "#ffffff", layers: [gen(c, "stripes", ["#ffffff", "$bg"], { angle: 45, p1: 0.12, speed: 0.8 })], fg: "$fg", ac: "$a", sub: "$fg" }
   ], v),
@@ -191,7 +201,7 @@ const pop: Style = {
     ];
   },
   card: (c, _k, b, d) => [box(c, [b[0] + c.U * 0.012, b[1] + c.U * 0.014, b[2], b[3]], "$fg", { r: c.U * 0.02, in: { type: "pop", dur: 0.3, delay: d } }), box(c, b, "#ffffff", { r: c.U * 0.02, stroke: { color: "$fg", w: c.U * 0.006 }, in: { type: "pop", dur: 0.3, delay: d } })],
-  num: () => ({ weight: 400 }),
+  num: () => ({ weight: 400 }), dw: [0.772, 0.379], dim: "#ffffff", mood: "waves", cardInk: () => ({ fg: "$fg", ac: "$a" }),
   s: { title: "hit_punch", move: "whoosh_fast", pop: "pop_cork", data: "coin", trans: ["whoosh_fast", "swish_zing"], end: "crash_bright", hit: "hit_crit" }
 };
 
@@ -232,7 +242,7 @@ const tech: Style = {
     return [...([[m, m], [c.w - m, m], [m, c.h - m], [c.w - m, c.h - m]] as const).map(([x, y]) => c.L("shape", { shape: "plus", x, y, w: s, h: s, inner: w / s, fill: k.fg, depth: 0, in: { type: "spin", dur: 0.5 } })),
       ...(c.P ? [] : [c.L("text", { text: `HKD-${String(c.i + 1).padStart(3, "0")}`, font: "$num", weight: 500, size: c.U * 0.018, color: k.sub, x: c.w - m - s, y: m, ax: 1, align: "right", depth: 0, tin: { type: "scramble", by: "char", dur: 0.4 } })])];
   },
-  num: () => ({ weight: 600, ls: -0.05 }),
+  num: () => ({ weight: 600, ls: -0.05 }), dw: [0.6, 0.6], dim: "$c", mood: "topo",
   s: { title: "glitch_data", move: "swish_flick", pop: "tap_tone", data: "tick", trans: ["scroll", "swish_flick"], end: "confirm", hit: "boom_deep" }
 };
 
@@ -246,9 +256,9 @@ const kami: Style = {
     const sh = { color: "#0c2a33/0.28", blur: c.U * 0.02, x: 0, y: c.U * 0.006 }, u = c.U;
     const hill = (y: number, col: string, seed: number, dl: number, dep: number) => c.L("shape", { shape: "hill", x: c.w / 2, y: c.h - y, ay: 0, w: c.w * 1.3, h: y + c.h * 0.2, n: 6, seed, fill: col, shadow: sh, depth: dep, in: { type: "rise", dur: 0.9, delay: dl, amt: 3 } });
     return pick([
-      { bg: "$bg", layers: [circ(c, c.w * 0.84, c.h * 0.16, u * 0.26, "$c", { shadow: sh, depth: 0.12, in: { type: "pop", dur: 0.6, delay: 0.1 } }), hill(u * 0.3, "$b", 4, 0.05, 0.3), hill(u * 0.19, "$c", 8, 0.13, 0.55)], fg: "$fg", ac: "$a", sub: "$fg" },
-      { bg: "$c", layers: [c.L("shape", { shape: "blob", x: c.w * 0.98, y: c.h * 0.96, w: u * 0.9, h: u * 0.9, fill: "$a", shadow: sh, seed: 3, depth: 0.35, in: { type: "pop", dur: 0.7 } }), c.L("shape", { shape: "blob", x: 0, y: 0, w: u * 0.6, h: u * 0.6, fill: "$d", shadow: sh, seed: 6, depth: 0.35, in: { type: "pop", dur: 0.7, delay: 0.1 } })], fg: "$fg", ac: "$a", sub: "$fg" },
-      { bg: "$b", layers: [c.L("shape", { shape: "cloud", x: c.w * 0.12, y: c.h * 0.12, w: u * 0.42, h: u * 0.26, fill: "$d", shadow: sh, depth: 0.35, in: { type: "left", dur: 0.8, amt: -2 }, loop: { type: "float" } }), hill(u * 0.16, "$bg", 12, 0.1, 0.55)], fg: "#ffffff", ac: "$c", sub: "#ffffff", dark: true }
+      { bg: "$bg", layers: [circ(c, c.w - u * 0.1, u * 0.08, u * 0.24, "$c", { shadow: sh, depth: 0.12, in: { type: "pop", dur: 0.6, delay: 0.1 } }), hill(u * 0.17, "$b", 4, 0.05, 0.3), hill(u * 0.09, "$c", 8, 0.13, 0.55)], fg: "$fg", ac: "$a", sub: "$fg" },
+      { bg: "$c", layers: [c.L("shape", { shape: "blob", x: c.w * 1.02, y: c.h * 1.02, w: u * 0.62, h: u * 0.62, fill: "$a", shadow: sh, seed: 3, depth: 0.35, in: { type: "pop", dur: 0.7 } }), c.L("shape", { shape: "blob", x: -u * 0.03, y: -u * 0.04, w: u * 0.36, h: u * 0.36, fill: "$d", shadow: sh, seed: 6, depth: 0.35, in: { type: "pop", dur: 0.7, delay: 0.1 } })], fg: "$fg", ac: "$a", sub: "$fg" },
+      { bg: "$b", layers: [c.L("shape", { shape: "cloud", x: c.w - u * 0.12, y: u * 0.11, w: u * 0.36, h: u * 0.22, fill: "$d", shadow: sh, depth: 0.35, in: { type: "left", dur: 0.8, amt: 2 }, loop: { type: "float" } }), hill(u * 0.1, "$bg", 12, 0.1, 0.55)], fg: "#ffffff", ac: "$c", sub: "#ffffff", dark: true }
     ], v);
   },
   head: () => ({ ls: 0, lh: 1.26, tsume: 0.45, tin: { type: "elastic", by: "char", dur: 0.9, gap: 0.035 }, tout: { type: "drop", by: "char", dur: 0.25, gap: 0.012 } }),
@@ -279,7 +289,7 @@ const kami: Style = {
       c.L("shape", { shape: "bubble", x: cx + s * 0.2, y: cy + s * 0.2, w: s * 0.28, h: s * 0.22, r: s * 0.07, fill: "$c", sx: -1, shadow: sh, in: { type: "pop", dur: 0.5, delay: 0.5 }, loop: { type: "float", amt: 0.8, phase: 0.5 } })];
   },
   card: (c, _k, b, d) => [box(c, b, "$d", { r: c.U * 0.034, shadow: { color: "#0c2a33/0.24", blur: c.U * 0.026, y: c.U * 0.008 }, in: { type: "pop", dur: 0.5, delay: d } })],
-  num: () => ({ weight: 900, ls: -0.03 }),
+  num: () => ({ weight: 900, ls: -0.03 }), dw: [0.655, 0.286], mood: "waves", pad: (c) => [0, c.U * 0.045], cardInk: () => ({ fg: "$fg", ac: "$a" }),
   s: { title: "pop_pluck", move: "swish_soft", pop: "pop_bubble", data: "drop", trans: ["page", "card"], end: "twinkle", hit: "thump_soft" }
 };
 
@@ -296,7 +306,7 @@ const studio: Style = {
     { bg: "$b", layers: [gen(c, "radial", ["#ffffff", "$b", "$b"], { p3: 1.9, p2: -0.95, opacity: 0.5 })], fg: "$fg", ac: "#ffffff", sub: "$fg/0.85" }
   ], v),
   head: () => ({ ls: -0.03, lh: 1.16, tsume: 0.7, tin: { type: "rise", by: "char", dur: 0.8, gap: 0.028, ease: "outExpo" }, tout: { type: "blur", by: "all", dur: 0.25 } }),
-  kick: (c, k, text, x, y, al, size, d) => [label(c, k, text, x, y, al, size, d, { color: k.dark ? "#ffffff" : "$a", weight: 700 })],
+  kick: (c, k, text, x, y, al, size, d) => [label(c, k, text, x, y, al, size, d, { color: on(flat(k), "$a"), weight: 700 })],
   hero: (c, k, b, v) => {
     const [x, y, w, h] = b, s = Math.min(w, h) * 1.12, cx = x + w / 2, cy = y + h / 2;
     const o = pick([
@@ -310,7 +320,7 @@ const studio: Style = {
     ];
   },
   card: (c, k, b, d) => [box(c, b, k.dark ? "#ffffff/0.1" : "$c/0.85", { r: c.U * 0.03, shadow: { color: "#0a1024/0.14", blur: c.U * 0.04, y: c.U * 0.014 }, in: { type: "rise", dur: 0.7, delay: d } })],
-  num: () => ({ weight: 800, ls: -0.05 }),
+  num: () => ({ weight: 800, ls: -0.05 }), dw: [0.671, 0.304], mood: "silk", cardInk: (k) => (k.dark ? { fg: k.fg, ac: k.ac } : { fg: "$fg", ac: "$a" }),
   s: { title: "boom_deep", move: "whoosh_airy", pop: "tap_tone", data: "tick_glass", trans: ["whoosh_soft", "whoosh_fast"], end: "logo_bloom", hit: "impact_punch" }
 };
 
@@ -322,28 +332,33 @@ const onban: Style = {
   ace: "breaks", bpm: 140, finish: [{ type: "grain", amt: 0.22, size: 1.5 }], trans: [{ type: "cut" }, { type: "iris", dur: 0.45, color: "$b", lead: 0.5 }, { type: "cut" }, { type: "whip", dir: "l", dur: 0.5, ease: "inOut", lead: 0.5 }],
   ground: (c, v) => pick([
     { bg: "$bg", layers: [], fg: "$fg", ac: "$a", sub: "$fg/0.85", dark: true },
-    { bg: "$a", layers: [gen(c, "rings", ["$a", "#f02f14", "$a", "#f02f14"], { p1: 0.14, p2: 0.5, p3: 0.35, speed: 0.6 })], fg: "$fg", ac: "$bg", sub: "$fg", dark: true },
-    { bg: "$b", layers: [gen(c, "stripes", ["$b", "#f5b400"], { angle: 30, p1: 0.16, speed: 0.8 })], fg: "$bg", ac: "$a", sub: "$bg" },
-    { bg: "$c", layers: [gen(c, "checker", ["$c", "#009670"], { p1: 0.26, angle: 45 })], fg: "$fg", ac: "$b", sub: "$fg", dark: true },
+    { bg: "$a", layers: [gen(c, "rings", ["$a", "#000000", "$a", "#000000"], { p1: 0.14, p2: 0.5, p3: 0.35, speed: 0.6, opacity: 0.07 })], fg: "$fg", ac: "$bg", sub: "$fg", dark: true },
+    { bg: "$b", layers: [gen(c, "stripes", ["$b", "#000000"], { angle: 30, p1: 0.16, speed: 0.8, opacity: 0.06 })], fg: "$bg", ac: "$a", sub: "$bg" },
+    { bg: "$c", layers: [gen(c, "checker", ["$c", "#000000"], { p1: 0.26, angle: 45, opacity: 0.09 })], fg: "$fg", ac: "$b", sub: "$fg", dark: true },
     { bg: "$d", layers: [gen(c, "dots", ["$d", "#ffffff"], { opacity: 0.18, p1: 0.045 })], fg: "$fg", ac: "$b", sub: "$fg", dark: true }
   ], v),
   head: () => ({ ls: -0.045, lh: 1.04, tsume: 0.8, tin: { type: "stretch", by: "char", dur: 0.45, gap: 0.022, ease: "outExpo" }, tout: { type: "stretch", by: "all", dur: 0.16 }, loop: { type: "beat", amt: 0.5 } }),
   body: () => ({ weight: 700 }),
   kick: (c, k, text, x, y, al, size, d) => [label(c, k, text, x, y, al, size, d, { weight: 800, color: k.fg, tin: { type: "maskUp", by: "char", dur: 0.35, gap: 0.015, delay: d } })],
   hero: (c, k, b, v) => {
-    const [x, y, w, h] = b, s = Math.min(w, h), cx = x + w / 2, cy = y + h / 2, q = v % 3, ink = k.dark ? "$fg" : "$bg", A = k.ac;
-    if (q === 0) return [ // 円盤
-      circ(c, cx, cy, s * 0.96, "#0a0a0b", { in: { type: "scale", dur: 0.5 }, loop: { type: "beat", amt: 0.6 } }),
+    const [x, y, w, h] = b, cy = y + h / 2, q = v % 3, ink = k.dark ? "$fg" : "$bg", A = k.ac; let s = Math.min(w, h), cx = x + w / 2;
+    if (q === 0) { const S0 = s * 0.72, wide = true, sx = cx - s * 0.13, sleeve = flat(k) === "$a" ? "$b" : "$a", bx = sx - S0 / 2, by = cy - S0 / 2, sb: Box = [bx, by, S0, S0]; cx += s * 0.15; const s0 = s; s = s0 * 0.7; return [ // 盤とジャケット
+      circ(c, cx, cy, s * 0.96, "#0a0a0b", { stroke: { color: "#ffffff/0.2", w: Math.max(1.5, s * 0.004) }, in: { type: "scale", dur: 0.5 }, loop: { type: "beat", amt: 0.6 } }),
       c.L("shape", { shape: "ellipse", x: cx, y: cy, w: s * 0.9, h: s * 0.9, fill: null, stroke: { color: "#ffffff/0.11", w: Math.max(1, s * 0.0022) }, repeat: { n: 26, scale: 0.968 }, loop: { type: "beat", amt: 0.6 } }),
       c.L("shape", { shape: "arc", x: cx, y: cy, w: s * 0.7, h: s * 0.7, fill: null, stroke: { color: "#ffffff/0.16", w: s * 0.23, cap: "butt" }, arc: { from: 20, to: 48 }, loop: { type: "spin", amt: 0.06 } }),
       circ(c, cx, cy, s * 0.34, "$a", { in: { type: "scale", dur: 0.5, delay: 0.1 }, loop: { type: "beat", amt: 0.6 } }),
       c.L("shape", { shape: "arc", x: cx, y: cy, w: s * 0.24, h: s * 0.24, fill: null, stroke: { color: "$b", w: s * 0.03, cap: "butt" }, arc: { from: 0, to: 210 }, loop: { type: "spin", amt: 4.4 } }),
-      circ(c, cx, cy, s * 0.03, "$fg", {})];
+      circ(c, cx, cy, s * 0.03, "$fg", {}),
+      ...(wide ? [box(c, sb, sleeve, { in: { type: "right", dur: 0.6, amt: 1.5 }, shadow: { color: "#000000/0.4", blur: s0 * 0.04, x: s0 * 0.012, y: s0 * 0.012 } }),
+        c.L("shape", { shape: "quarter", x: bx + S0 * 0.26, y: by + S0 * 0.26, w: S0 * 0.44, h: S0 * 0.44, fill: "$fg", rot: steps([0, 90, 180, 270, 360, 450, 540, 630], c.b, 0.25), in: { type: "right", dur: 0.6, amt: 1.5 } }),
+        circ(c, bx + S0 * 0.74, by + S0 * 0.26, S0 * 0.44, "$d", { in: { type: "right", dur: 0.6, amt: 1.5 } }),
+        circ(c, bx + S0 * 0.26, by + S0 * 0.74, S0 * 0.44, "$bg", { in: { type: "right", dur: 0.6, amt: 1.5 } }),
+        c.L("shape", { shape: "quarter", x: bx + S0 * 0.74, y: by + S0 * 0.74, w: S0 * 0.44, h: S0 * 0.44, fill: "$c", rot: steps([180, 270, 360, 450, 540, 630, 720, 810], c.b, 0.25), in: { type: "right", dur: 0.6, amt: 1.5 } })] : [])]; }
     if (q === 1) return [c.L("viz", { kind: "circle", x: cx, y: cy, w: s * 1.15, h: s * 1.15, n: 84, color: A, thick: 0.55, gain: 1.1 }), circ(c, cx, cy, s * 0.56, ink, { loop: { type: "beat", amt: 2 } }), c.L("shape", { shape: "triangle", x: cx + s * 0.02, y: cy, w: s * 0.16, h: s * 0.18, rot: 90, fill: A, loop: { type: "beat", amt: 2 } })];
     return [0, 1, 2, 3].flatMap((i) => { const z = s * 0.46, X = cx + (i % 2 ? 1 : -1) * z * 0.52, Y = cy + (i > 1 ? 1 : -1) * z * 0.52, col = ["$a", "$b", "$fg", "$d"][(i + v) % 4]!; return [c.L("shape", { shape: i % 3 === 0 ? "ellipse" : i % 3 === 1 ? "quarter" : "burst", n: 16, x: X, y: Y, w: z, h: z, fill: col, rot: steps([0, 90, 180, 270, 360, 450, 540, 630], c.b, 0.25), in: { type: "pop", dur: 0.3, delay: i * c.b * 0.25 }, loop: { type: "beat", amt: 1.4 } })]; });
   },
   card: (c, k, b, d) => [box(c, b, k.dark ? "$fg/0.1" : "$bg/0.1", { r: 0, in: { type: "wipeR", dur: 0.3, delay: d } })],
-  num: () => ({ weight: 900, ls: -0.06 }),
+  num: () => ({ weight: 900, ls: -0.06 }), dw: [0.946, 0.33], dim: "$bg", mood: "rings",
   s: { title: "kick_deep", move: "swish_zing", pop: "snap", data: "tick", trans: ["whoosh_fast", "fall_tape"], end: "crash_bright", hit: "impact_punch" }
 };
 
@@ -354,11 +369,11 @@ const rosen: Style = {
   alts: [{ name: "夜行", palette: { bg: "#14181f", fg: "#f1f3f5", a: "#ff4d5e", b: "#38a5ff", c: "#ffbf3a", d: "#2ecb83" } }, { name: "渋め", palette: { bg: "#eeebe3", fg: "#2a2723", a: "#a33327", b: "#2f5f74", c: "#c98a24", d: "#55773f" } }],
   ace: "clean", bpm: 108, finish: [], trans: [{ type: "push", dir: "l", dur: 0.7, ease: "inOutQuint", lead: 0.5 }, { type: "push", dir: "u", dur: 0.7, ease: "inOutQuint", lead: 0.5 }],
   ground: (c, v) => {
-    const t = c.U * 0.03, y = c.h * 0.93, band = (col: string, dy: number, d: number) => c.L("shape", { shape: "rect", x: 0, y: y + dy, ax: 0, w: to(0, c.w, d, 0.9, "inOutQuint"), h: t, fill: col, depth: 0 });
+    const t = c.U * 0.02, y = c.h - t * 1.35, band = (col: string, dy: number, d: number) => c.L("shape", { shape: "rect", x: 0, y: y + dy, ax: 0, w: to(0, c.w, d, 0.9, "inOutQuint"), h: t, fill: col, depth: 0 });
     return pick([
       { bg: "$bg", layers: [band("$a", 0, 0)], fg: "$fg", ac: "$a", sub: "$fg/0.8" },
       { bg: "$b", layers: [], fg: "#ffffff", ac: "$c", sub: "#ffffff/0.9", dark: true },
-      { bg: "$bg", layers: [band("$d", 0, 0), band("$c", -t * 1.6, 0.1)], fg: "$fg", ac: "$d", sub: "$fg/0.8" },
+      { bg: "$bg", layers: [band("$d", 0, 0), band("$c", -t * 1.5, 0.1)], fg: "$fg", ac: "$d", sub: "$fg/0.8" },
       { bg: "$a", layers: [], fg: "#ffffff", ac: "$fg", sub: "#ffffff/0.92", dark: true }
     ], v);
   },
@@ -383,7 +398,7 @@ const rosen: Style = {
       ...st.map(([a, d], i) => circ(c, X(a), Y(d), lw * 2, "#ffffff", { stroke: { color: "$fg", w: lw * 0.34 }, in: { type: "pop", dur: 0.4, delay: 0.5 + i * 0.16 }, ...(i === 2 ? { loop: { type: "beat", amt: 2 } as const } : {}) }))];
   },
   card: (c, k, b, d) => [box(c, b, k.dark ? "#ffffff/0.14" : "#ffffff", { r: c.U * 0.02, stroke: k.dark ? null : { color: "$fg/0.14", w: Math.max(2, c.U * 0.0022) }, in: { type: "rise", dur: 0.5, delay: d } })],
-  num: () => ({ weight: 800, ls: -0.04 }),
+  num: () => ({ weight: 800, ls: -0.04 }), dw: [0.652, 0.27], dim: "#d9dee2", mood: "ribbons", cardInk: (k) => (k.dark ? { fg: k.fg, ac: k.ac } : { fg: "$fg", ac: "$a" }),
   s: { title: "bong", move: "swish_soft", pop: "select", data: "tap_tone", trans: ["whoosh_soft", "swoosh_out"], end: "confirm2", hit: "boom_short" }
 };
 

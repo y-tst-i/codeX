@@ -64,6 +64,7 @@ export function phrases(s: string): string[] {
     if (joinable && (NO_START.test(w) || NO_END.test(p) || /^\s+$/.test(w)
       || (PARTICLE.test(w) && /[\p{L}\p{N}」』）)]$/u.test(p) && !/[はがをにでともへ、。]$/.test(p.length > 1 ? p : "x"))
       || (/[ァ-ヴー]$/.test(p) && /^[ァ-ヴー]/.test(w)) || (/[0-9０-９.,]$/.test(p) && /^[0-9０-９.,%％]|^[年月日時分秒円万億個本回倍人件社枚分]/.test(w))
+      || (/[0-9]$/.test(p) && /^[:：〜~]/.test(w)) || (/[0-9][:：〜~]$/.test(p) && /^[0-9]/.test(w))
       || (/[A-Za-z0-9.'’&@/-]$/.test(p) && /^[A-Za-z0-9.'’&@/-]/.test(w)))) out[out.length - 1] = p + w;
     else out.push(w);
   }
@@ -116,17 +117,16 @@ export function layoutText(l: TextLayer, set: FontSet, t: number): Layout {
   if (hit) return hit;
   let out: Layout;
   if (l.fit && (l.width || l.height)) {
-    // 幅と高さに収まる一番大きい文字を探す
-    let lo = 6, hi = size;
-    out = compose(raw, l, set, hi, ls);
-    if (!fits(out, l)) {
-      for (let i = 0; i < 14; i++) {
-        const mid = (lo + hi) / 2;
-        const o = compose(raw, l, set, mid, ls);
-        if (fits(o, l)) { lo = mid; out = o; } else hi = mid;
-      }
-      if (!fits(out, l)) out = compose(raw, l, set, lo, ls);
-    }
+    // 幅と高さに収まる一番大きい文字を探す。改行は書いたとおりに保つのを優先し、小さくなりすぎる時だけ折り返す
+    const hard = raw.split("\n").length, search = (one: boolean): Layout => {
+      const ok = (o: Layout) => fits(o, l) && (!one || o.lines.length <= hard);
+      let lo = 6, hi = size, r = compose(raw, l, set, hi, ls);
+      if (ok(r)) return r;
+      for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2, o = compose(raw, l, set, mid, ls); if (ok(o)) { lo = mid; r = o; } else hi = mid; }
+      return ok(r) ? r : compose(raw, l, set, lo, ls);
+    };
+    const kept = search(true);
+    out = kept.size >= size * 0.62 || kept.lines.length === hard && raw.length <= 6 ? kept : search(false);
   } else out = compose(raw, l, set, size, ls);
   if (lcache.size > 600) lcache.clear();
   lcache.set(key, out);
@@ -138,7 +138,15 @@ function fits(o: Layout, l: TextLayer): boolean {
   return (!l.width || natural(o) <= l.width + 0.5) && (!l.height || o.h <= l.height + 0.5);
 }
 
+/** 折り返した時に最後の行だけ短くならないよう、行数を変えずに幅を詰める */
 function compose(raw: string, l: TextLayer, set: FontSet, size: number, ls: number): Layout {
+  const a = compose0(raw, l, set, size, ls), lim = l.vertical ? l.height : l.width, hard = raw.split("\n").length;
+  if (!lim || a.lines.length === hard || a.lines.length > 5 || hard > 1) return a;
+  let lo = lim * 0.45, hi = lim, best = 0;
+  for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2, b = compose0(raw, l, set, size, ls, m); if (b.lines.length === a.lines.length) { hi = m; best = m; } else lo = m; }
+  return best ? compose0(raw, l, set, size, ls, best + 1) : a;
+}
+function compose0(raw: string, l: TextLayer, set: FontSet, size: number, ls: number, tight = 0): Layout {
   const fam = family(l.font, set);
   const baseW = l.weight ?? (l.font === "$head" ? set.headWeight ?? 900 : set.bodyWeight ?? 500);
   const emFam = l.em?.font ? family(l.em.font, set) : fam;
@@ -148,7 +156,7 @@ function compose(raw: string, l: TextLayer, set: FontSet, size: number, ls: numb
   const ts = l.tsume ?? 0.55;
   const lh = l.lh ?? (l.vertical ? 1.5 : 1.25);
   const V = !!l.vertical;
-  const limit = V ? l.height ?? 0 : l.width ?? 0;
+  const limit = tight || (V ? l.height ?? 0 : l.width ?? 0);
   const digit = l.count ? Math.max(..."0123456789".split("").map((d) => metric(f0, d).adv)) : 0;
 
   interface G { ch: string; em: boolean; adv: number; dx: number; word: number; font: string; s: number }

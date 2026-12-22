@@ -1,5 +1,8 @@
 import { GENS, SHAPES, SOLIDS, TEXT_ANIMS, TRANS, MATS, PARTICLES } from "../src/engine/sanitize";
 import { FX_DEFS } from "../src/engine/fx";
+import { buildProject } from "../src/kit/build";
+import { RECIPES } from "../src/kit/recipes";
+import { STYLES } from "../src/kit/styles";
 
 const base = { w: 1280, h: 720, palette: { bg: "#f1eee6", fg: "#17191d", a: "#e2412b", b: "#1c57c9", c: "#f2b632", d: "#178a68" }, fonts: { head: "Zen Kaku Gothic New", body: "Zen Kaku Gothic New", num: "Archivo" } };
 const one = (layers: unknown[], extra: Record<string, unknown> = {}) => ({ ...base, scenes: [{ dur: 4, layers, ...(extra.scene as object) }], ...extra });
@@ -16,3 +19,16 @@ export const charts = () => {
   const im = ["photo", "dash", "chat", "shop", "map", "feed", "site"], fr = ["polaroid", "browser", "phone", "phone", "tablet", "card", "browser"];
   return { cells: [...["bar", "hbar", "line", "area", "ring", "progress", "dots"].map((k) => ({ p: one([{ type: "chart", kind: k, data: d, w: 900, h: 520, unit: "%" }]), t: 3, label: k })), ...im.map((s, i) => ({ p: one([{ type: "image", sample: s, frame: fr[i], w: fr[i] === "phone" ? 320 : 900, h: fr[i] === "phone" ? 660 : 560, shadow: { color: "#000000/0.35" } }]), t: 3, label: s })), ...["bars", "mirror", "wave", "circle", "blocks", "dots"].map((k) => ({ p: one([{ type: "viz", kind: k, w: 1000, h: 500 }]), t: 1.05, label: k }))], cols: 5, w: 340 };
 };
+
+/** 1つの作風で全部の型 */
+export const style = (id = "swiss", portrait = 0, from = 0, n = 40, frac = 0.62) => ({ cells: RECIPES.slice(from, from + n).map((r, i) => { const p = buildProject({ name: "t", style: id, w: portrait ? 1080 : 1920, h: portrait ? 1920 : 1080, scenes: [{ recipe: r.id, ground: i, slots: { hero: String(i % 4), v: String(i % 3) } }] }); return { p, t: p.scenes[0]!.dur * frac, label: r.id }; }), cols: portrait ? 10 : 6, w: portrait ? 180 : 300 });
+/** 1つの型で全部の作風 */
+export const recipe = (id = "title", portrait = 0, frac = 0.62) => ({ cells: STYLES.flatMap((s) => [0, 1, 2].map((v) => { const p = buildProject({ name: "t", style: s.id, w: portrait ? 1080 : 1920, h: portrait ? 1920 : 1080, scenes: [{ recipe: id, ground: v, slots: { hero: String(v), v: String(v) } }] }); return { p, t: p.scenes[0]!.dur * frac, label: s.id + " " + v }; })), cols: portrait ? 10 : 6, w: portrait ? 180 : 300 });
+/** 気になる組み合わせだけを大きめに */
+export const pickOf = (list = "studio:title", portrait = 0, frac = 0.62, cols = 4, w = 450) => ({ cells: String(list).split(",").map((q) => { const [st, rc, g = "0", h = "0", v = "0"] = q.split(":"); const p = buildProject({ name: "t", style: st!, w: portrait ? 1080 : 1920, h: portrait ? 1920 : 1080, scenes: [{ recipe: rc, ground: Number(g), slots: { hero: h, v } }] }); return { p, t: p.scenes[0]!.dur * frac, label: q }; }), cols, w });
+import { makeTemplate, TEMPLATES } from "../src/kit/templates";
+/** 見本を通しで。1場面につき n 枚 */
+export const template = (id = "launch", n = 4, cols = 8) => { const p = makeTemplate(id); let t0 = 0; const cells = p.scenes.flatMap((s) => { const a = t0; t0 += s.dur; return Array.from({ length: n }, (_, i) => ({ p, t: a + (s.dur * (i + 0.5)) / n, label: `${s.recipe?.id} ${(a + (s.dur * (i + 0.5)) / n).toFixed(2)}` })); }); return { cells, cols, w: p.h > p.w ? 180 : p.w === p.h ? 200 : 228 }; };
+export const covers = () => ({ cells: TEMPLATES.map((x) => { const p = makeTemplate(x.id), i = x.cover ?? 0; return { p, t: p.scenes.slice(0, i).reduce((a, s) => a + s.dur, 0) + p.scenes[i]!.dur * 0.7, label: x.id }; }), cols: 5, w: 340 });
+/** 見本の決まった時刻だけを大きく。"launch@7.5,sale@4.8" */
+export const frames = (list = "launch@7.5", cols = 3, w = 600) => ({ cells: String(list).split(",").map((q) => { const [id, t] = q.split("@"); return { p: makeTemplate(id!), t: Number(t), label: q }; }), cols, w });

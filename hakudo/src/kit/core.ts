@@ -31,6 +31,15 @@ export interface Style {
   /** 場面の隅に置く小さな飾り */
   trim?: (c: C, k: Ground, v: number) => Layer[];
   num?: (c: C, k: Ground) => Partial<TextLayer>;
+  /** 数字の幅（1文字、小数点）を文字の大きさに対する比で */
+  dw?: [number, number];
+  /** くらべる時の「前」の側の色 */
+  dim?: Color;
+  /** 上下に余分に空ける量（px） */
+  pad?: (c: C) => [number, number];
+  /** 札の上の文字色。書かなければ地と同じ */
+  cardInk?: (k: Ground) => { fg: Color; ac: Color };
+  mood?: string;
   s: { title: string; move: string; pop: string; data: string; trans: string[]; end: string; hit: string };
 }
 export interface Recipe {
@@ -51,7 +60,14 @@ export const T_UP: TextAnim = { type: "maskUp", by: "char", dur: 0.7, gap: 0.028
 
 /* ---------- 置く部品 ---------- */
 export const inset = (b: Box, x: number, y = x): Box => [b[0] + x, b[1] + y, b[2] - 2 * x, b[3] - 2 * y];
-export const area = (c: C): Box => (c.P && c.h / c.w > 1.5 ? [c.M, c.h * 0.11, c.w - 2 * c.M, c.h * 0.7] : [c.M, c.M, c.w - 2 * c.M, c.h - 2 * c.M]);
+/** 文字を置いてよい範囲。縦長は投稿サイトの表示に隠れない所まで */
+export const area = (c: C): Box => { const [t, b] = c.S.pad?.(c) ?? [0, 0]; return c.P && c.h / c.w > 1.5 ? [c.M, c.h * 0.1 + t * 0.4, c.w - 2 * c.M, c.h * 0.73 - (t + b) * 0.4] : [c.M, c.M + t, c.w - 2 * c.M, c.h - 2 * c.M - t - b]; };
+/** 数字の並びの幅 */
+export const numW = (c: C, s: string, z: number): number => { const [d, p] = c.S.dw ?? [0.65, 0.3]; return [...s].reduce((w, ch) => w + (/[.,]/.test(ch) ? p : d) + Number((c.S.num?.(c, { bg: "", layers: [], fg: "", ac: "", sub: "" })?.ls as number) || 0), 0) * z; };
+export const fmt = (n: number, dec = 0): string => n.toFixed(dec).replace(/\B(?=(\d{3})+(?!\d))/g, (m, _g, off: number, all: string) => (all.lastIndexOf(".") >= 0 && off > all.lastIndexOf(".") ? m : ","));
+/** 地の上で読める色。候補があれば先に試す */
+export const on = (bg: Fill | Color, ...cand: Color[]): Color => { const b = typeof bg === "string" ? bg : "$bg"; return cand.length ? `on(${b}:${cand.join(",")})` : `on(${b})`; };
+export const flat = (k: Ground): Color => (typeof k.bg === "string" ? k.bg : "$bg");
 /** 横長なら左右、縦長なら上下に分ける。r は1つ目の割合 */
 export function split(b: Box, P: boolean, r = 0.5, gap = 0.05): [Box, Box] {
   const [x, y, w, h] = b;
@@ -67,7 +83,9 @@ export function txt(c: C, text: string, b: Box, size: number, o: Partial<TextLay
   const { v = "mid", ...r } = o, al = r.align ?? "left", ax = al === "left" ? 0 : al === "center" ? 0.5 : 1, ay = v === "top" ? 0 : v === "mid" ? 0.5 : 1;
   return c.L("text", { text, size, align: al, ax, ay, x: b[0] + b[2] * ax, y: b[1] + b[3] * ay, width: b[2], height: b[3], fit: true, ...r });
 }
-export const head = (c: C, k: Ground, text: string, b: Box, size: number, o: Partial<TextLayer> & { v?: "top" | "mid" | "bot" } = {}): TextLayer => txt(c, text, b, size, { font: "$head", color: k.fg, em: { color: k.ac }, lh: 1.16, tsume: 0.5, ...c.S.head(c, k), ...o });
+export const head = (c: C, k: Ground, text: string, b: Box, size: number, o: Partial<TextLayer> & { v?: "top" | "mid" | "bot" } = {}): TextLayer => txt(c, text, b, size, { font: "$head", color: k.fg, em: { color: k.ac }, lh: 1.16, tsume: 0.5, ...c.S.head(c, k), ...edge(c, k, typeof o.color === "string" ? o.color : undefined), ...o });
+/** 縁取りのある作風で文字色だけを変えた時、縁と影が文字に溶けないようにする */
+const edge = (c: C, k: Ground, color?: Color): Partial<TextLayer> => { const h = c.S.head(c, k); if (!color || !h.stroke || color === k.fg) return {}; const e = color.startsWith("on(") ? color.slice(3, color.lastIndexOf(")")).split(":")[0]! : `on(${color})`; return { stroke: { ...h.stroke, color: e }, ...(h.extrude ? { extrude: { ...h.extrude, color: e } } : {}) }; };
 export const body = (c: C, k: Ground, text: string, b: Box, size: number, o: Partial<TextLayer> & { v?: "top" | "mid" | "bot" } = {}): TextLayer => txt(c, text, b, size, { font: "$body", color: k.sub, em: { color: k.ac }, lh: 1.55, tsume: 0.25, tin: { type: "rise", by: "line", dur: 0.6, gap: 0.08, delay: c.b * 0.75 }, ...(c.S.body?.(c, k) ?? {}), ...o });
 export const box = (c: C, b: Box, fill: Fill | null, o: Partial<ShapeLayer> = {}): ShapeLayer => c.L("shape", { shape: "rect", x: b[0] + b[2] / 2, y: b[1] + b[3] / 2, w: b[2], h: b[3], fill, ...o } as never);
 export const circ = (c: C, x: number, y: number, d: number, fill: Fill | null, o: Partial<ShapeLayer> = {}): ShapeLayer => c.L("shape", { shape: "ellipse", x, y, w: d, h: d, fill, ...o } as never);

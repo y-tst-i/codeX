@@ -1,5 +1,5 @@
 import { clamp, ease, prog, val } from "./ease";
-import { css, mix, paint, parseColor, resolve } from "./color";
+import { css, mix, paint, parseColor, resolve, lum } from "./color";
 import { family, nearWeight, stack } from "./fonts";
 import { hash, rng } from "./rng";
 import { pathLength, rrect, shapeD, smooth } from "./shapes";
@@ -232,8 +232,16 @@ export function drawChart(ctx: Ctx, l: ChartLayer, pal: Palette, set: FontSet, t
     pts.forEach(([x, y], i) => { const q = ease("outBack", clamp((p - (n === 1 ? 0 : i / (n - 1)) + 0.04) * 6)); if (q <= 0) return; const big = D[i]!.hi || i === n - 1; ctx.fillStyle = hi; ctx.beginPath(); ctx.arc(x, y, Math.max(0, th * (big ? 1.7 : 1) * q), 0, 7); ctx.fill(); ctx.save(); ctx.globalAlpha *= clamp(q); ctx.fillStyle = ink; ctx.textAlign = i === 0 ? "left" : i === n - 1 ? "right" : "center"; if (l.values !== false && (big || !anyHi)) { font(800, fs * (big ? 1.25 : 0.9)); ctx.fillText(fmt(D[i]!.value), x, y - th * 2.2 - fs * 0.2); } if (lab) { font(500, fs * 0.86); ctx.globalAlpha *= 0.8; ctx.fillText(D[i]!.label, x, H - fs * 0.15); } ctx.restore(); });
   } else if (l.kind === "ring") {
     const R = Math.min(W, H) / 2, th = l.thick ?? R * 0.26, sum = l.max ?? D.reduce((s, d) => s + d.value, 0), cx = W / 2, cy = H / 2, p = ease(l.ease ?? "inOut", prog(t, 0, Math.max(dur, 1.2)));
-    const cols = [hi, css(resolve("$b", pal)), css(resolve("$c", pal)), css(resolve("$d", pal)), col]; ctx.lineWidth = th; ctx.lineCap = "butt"; ctx.strokeStyle = faint; ctx.beginPath(); ctx.arc(cx, cy, R - th / 2, 0, 7); ctx.stroke();
-    let a = 0; D.forEach((d, i) => { const s = d.value / sum, e = Math.min(s, Math.max(0, p - a)); if (e > 0) { ctx.strokeStyle = n === 1 ? hi : cols[i % 5]!; ctx.beginPath(); ctx.arc(cx, cy, R - th / 2, a * Math.PI * 2 - Math.PI / 2 + (n > 1 ? 0.012 : 0), (a + e) * Math.PI * 2 - Math.PI / 2); ctx.stroke(); } a += s; });
+    const main = Math.max(0, D.findIndex((d) => d.hi)), I = resolve(l.ink ?? "$fg", pal), shade = [0.86, 0.52, 0.3, 0.18, 0.1]; ctx.lineWidth = th; ctx.lineCap = "butt"; ctx.strokeStyle = faint; if (n === 1) { ctx.beginPath(); ctx.arc(cx, cy, R - th / 2, 0, 7); ctx.stroke(); }
+    let a = 0, k = 0; D.forEach((d, i) => {
+      const s = d.value / sum, e = Math.min(s, Math.max(0, p - a)), al = i === main ? 1 : shade[Math.min(4, k++)]!, g0 = n > 1 ? 0.012 : 0;
+      if (e > 0) {
+        ctx.strokeStyle = n === 1 || i === main ? hi : css([I[0], I[1], I[2], I[3] * al]); ctx.beginPath(); ctx.arc(cx, cy, R - th / 2, a * Math.PI * 2 - Math.PI / 2 + g0, Math.max(a * Math.PI * 2 - Math.PI / 2 + g0, (a + e) * Math.PI * 2 - Math.PI / 2)); ctx.stroke();
+        // 帯の上に名前と値を書く（細い所は省く）
+        if (n > 1 && l.labels !== false && i !== main && s > 0.07 && e >= s * 0.98) { const m = (a + s / 2) * Math.PI * 2 - Math.PI / 2, z = Math.min(th * 0.26, R * 0.085), q = clamp((p - a - s) * 8 + (p >= 0.999 ? 1 : 0)); ctx.save(); ctx.globalAlpha *= q; ctx.fillStyle = al > 0.4 ? (lum(I) > 0.4 ? "#101216" : "#ffffff") : ink; ctx.textAlign = "center"; font(700, z); const X = cx + Math.cos(m) * (R - th / 2), Y = cy + Math.sin(m) * (R - th / 2); ctx.fillText(d.label, X, Y - z * 0.12); ctx.fillText(fmt(d.value), X, Y + z * 0.98); ctx.restore(); }
+      }
+      a += s;
+    });
     if (l.values !== false) { const m = D.find((d) => d.hi) ?? D[0]!; ctx.fillStyle = ink; ctx.textAlign = "center"; font(800, R * 0.46); ctx.fillText(fmt(m.value * p), cx, cy + R * 0.13); font(500, R * 0.14); ctx.globalAlpha *= 0.8; ctx.fillText(m.label, cx, cy + R * 0.36); }
   } else {
     // 100個の点で割合を見せる

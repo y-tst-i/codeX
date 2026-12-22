@@ -112,7 +112,8 @@ const cached = (key: string, f: () => THREE.BufferGeometry[]): THREE.BufferGeome
   if (!g) { g = f(); if (geos.size > 60) { const k = geos.keys().next().value!; geos.get(k)!.forEach((x) => x.dispose()); geos.delete(k); } geos.set(key, g); }
   return g;
 };
-const extrude = (s: THREE.Shape[], depth: number, bevel: number, seg = 5) => new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelOffset: -bevel * 0.35, bevelSegments: seg, curveSegments: 24 });
+// 面取りは外へだけ広げる。内へ削ると、短い辺の多い漢字で輪郭が交差して面が壊れる
+const extrude = (s: THREE.Shape[], depth: number, bevel: number, seg = 5) => new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * 0.5, bevelOffset: 0, bevelSegments: seg, curveSegments: 24 });
 /** 大きさを 2 に揃えて中央へ */
 function normalize(g: THREE.BufferGeometry, max = 2): THREE.BufferGeometry {
   g.computeBoundingBox();
@@ -207,7 +208,7 @@ function material(l: SolidLayer, col: THREE.Color): THREE.Material {
     case "clay": return P({ roughness: 1, metalness: 0, sheen: 0.6, sheenRoughness: 0.6, sheenColor: col.clone().lerp(new THREE.Color("#fff"), 0.5), envMapIntensity: 0.95 });
     case "gloss": return P({ roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.05 });
     case "chrome": return P({ color: col.clone().lerp(new THREE.Color("#fff"), 0.82), roughness: 0.05, metalness: 1, envMapIntensity: 1.5 });
-    case "gold": return P({ color: new THREE.Color("#ffbf4d"), roughness: 0.16, metalness: 1, envMapIntensity: 1.4 });
+    case "gold": return P({ color: new THREE.Color("#ffc45a"), roughness: 0.27, metalness: 1, envMapIntensity: 1.7, emissive: new THREE.Color("#b06a10"), emissiveIntensity: 0.34 });
     case "glass": return P({ color: col.clone().lerp(new THREE.Color("#fff"), 0.4), roughness: 0.05, metalness: 0, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.2, iridescence: 0.5, iridescenceIOR: 1.35, side: THREE.DoubleSide, depthWrite: l.kind !== "text" });
     case "holo": return P({ color: new THREE.Color("#e9ecf5"), roughness: 0.14, metalness: 0.92, iridescence: 1, iridescenceIOR: 1.9, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 520, envMapIntensity: 1.35 });
     case "toon": { const m = new THREE.MeshToonMaterial({ color: col, gradientMap: ramp(), side: l.kind === "ribbon" ? THREE.DoubleSide : THREE.FrontSide }); return m; }

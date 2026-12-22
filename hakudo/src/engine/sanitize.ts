@@ -29,7 +29,8 @@ export const LAYER_TYPES = ["text", "shape", "image", "gen", "particles", "chart
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => !!x && typeof x === "object" && !Array.isArray(x);
 const HEX = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})(\/(0|1|0?\.\d+))?$/i, TOK = /^\$(bg|fg|a|b|c|d)(\/(0|1|0?\.\d+))?$/, RGB = /^rgba?\([\d.,%\s/]+\)$/i;
-export const isColor = (s: unknown): s is string => typeof s === "string" && (HEX.test(s) || TOK.test(s) || RGB.test(s));
+const ON = /^on\([$#\w:,()/.]+\)(?:\/[\d.]+)?$/i;
+export const isColor = (s: unknown): s is string => typeof s === "string" && (HEX.test(s) || TOK.test(s) || RGB.test(s) || ON.test(s));
 const num = (x: unknown, d: number, a = -1e6, b = 1e6): number => { const v = typeof x === "string" ? parseFloat(x) : x; return typeof v === "number" && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
 const EZ = new Set<string>(EASE_NAMES);
 const EZ_ALIAS: Record<string, Ease> = { "ease-in": "in", "ease-out": "out", "ease-in-out": "inOut", ease: "inOut", easeIn: "in", easeOut: "out", easeInOut: "inOut", bounce: "outBounce", elastic: "outElastic", back: "outBack", expo: "outExpo", easeOutExpo: "outExpo", easeOutBack: "outBack", easeInOutCubic: "inOutCubic", easeOutCubic: "outCubic", none: "linear", step: "hold" };

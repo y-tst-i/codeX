@@ -29,12 +29,27 @@ export function parseColor(s: string): RGBA {
 /** "$a/0.5" のような配色の名前を実際の色にする */
 export function resolve(c: Color | undefined, p: Palette, d = "#000000"): RGBA {
   if (!c) return parseColor(d);
+  if (c[0] === "o" && c.startsWith("on(")) return onColor(c, p);
   if (c[0] === "$") {
     const [name, al] = c.slice(1).split("/");
     const base = parseColor((p as unknown as Record<string, string>)[name!] ?? d);
     return al ? [base[0], base[1], base[2], base[3] * Number(al)] : base;
   }
   return parseColor(c);
+}
+/**
+ * 地の色に対して読める色を選ぶ。
+ * "on($a)" は白・文字色・地色のうち最も差が出るもの、"on($a:$c,$b)" は候補を順に試し、差が足りなければ前者に戻る。
+ */
+function onColor(c: string, p: Palette): RGBA {
+  // 入れ子の on() もあるので、かっこの対応を数えて分ける
+  let d = 0, colon = -1, end = c.length; const cut: number[] = [];
+  for (let i = 3; i < c.length; i++) { const q = c[i]; if (q === "(") d++; else if (q === ")") { if (d === 0) { end = i; break; } d--; } else if (d === 0 && q === ":" && colon < 0) colon = i; else if (d === 0 && q === "," && colon >= 0) cut.push(i); }
+  const bg = resolve(c.slice(3, colon < 0 ? end : colon), p), al = c[end + 1] === "/" ? Number(c.slice(end + 2)) || 0 : 1, done = (x: RGBA): RGBA => [x[0], x[1], x[2], al];
+  if (colon >= 0) { const e = [...cut, end]; let i = colon; for (const j of e) { const x = resolve(c.slice(i + 1, j), p); i = j; if (contrast(x, bg) >= 3.4) return done(x); } }
+  let best: RGBA = [255, 255, 255, 1], bs = contrast(best, bg) * 1.35; // 迷ったら白
+  for (const q of ["$fg", "$bg"]) { const x = resolve(q, p), k = contrast(x, bg); if (k > bs) { bs = k; best = x; } }
+  return done(best);
 }
 export const css = (c: RGBA): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${+c[3].toFixed(4)})`;
 export const gl3 = (c: RGBA): [number, number, number] => [c[0] / 255, c[1] / 255, c[2] / 255];
