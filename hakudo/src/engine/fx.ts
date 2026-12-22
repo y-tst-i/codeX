@@ -32,9 +32,10 @@ export const FX_DEFS: Record<FxType, FxDef> = {
   wave: { label: "波", group: "ゆがみ", params: [N("amt", "高さ", 14, 0, 200, 1), N("len", "波長", 260, 20, 1600, 5), N("speed", "速さ", 3, 0, 20, 0.1), N("angle", "角度", 90, -180, 180, 1)] },
   lens: { label: "レンズ", group: "ゆがみ", params: [N("amt", "ふくらみ", 0.12, -0.8, 1.2), N("ca", "色収差", 0.02, 0, 0.2, 0.002)] },
   pixelate: { label: "モザイク", group: "ゆがみ", params: [N("size", "大きさ", 18, 1, 200, 1)] },
-  mirror: { label: "鏡・万華鏡", group: "ゆがみ", params: [N("n", "枚数（1=左右）", 1, 1, 16, 1)] },
+  mirror: { label: "鏡・万華鏡", group: "ゆがみ", params: [N("n", "枚数（1=左右）", 1, 1, 16, 1), N("angle", "向き", 0, -180, 180, 1), N("speed", "回る速さ", 0, -4, 4, 0.05), N("zoom", "寄り", 1, 0.2, 4, 0.05)] },
+  goo: { label: "くっつく（液体）", group: "形", layerOnly: true, params: [N("r", "くっつく広さ", 18, 2, 90, 1), N("cut", "太り方", 0.5, 0.1, 0.9)] },
   outline: { label: "ふち", group: "形", layerOnly: true, params: [C("color", "色", "#ffffff"), N("w", "太さ", 10, 0, 60, 0.5)] },
-  echo: { label: "残像", group: "形", layerOnly: true, params: [N("n", "枚数", 5, 1, 12, 1), N("gap", "間隔(秒)", 0.045, 0.01, 0.4, 0.005), N("fade", "薄まり方", 0.6, 0.1, 0.95)] }
+  echo: { label: "残像", group: "形", layerOnly: true, params: [N("n", "枚数", 5, 1, 12, 1), N("gap", "間隔(秒)", 0.045, 0.01, 0.4, 0.005), N("fade", "薄まり方", 0.6, 0.1, 1), N("shrink", "小さくなり方", 1, 0.5, 1)] }
 };
 export function fxParam(f: Fx, k: string, t: number): number {
   const d = FX_DEFS[f.type]?.params.find((p) => p.k === k)?.def;
@@ -101,7 +102,8 @@ export function applyFx(g: GL, src: Target, f: Fx, pal: Palette, t: number, s: n
     case "wave": return run("wave", { amt: P("amt") * s, len: P("len") * s, sp: P("speed"), an: P("angle") * D });
     case "lens": return run("lens", { amt: P("amt"), ca: P("ca") });
     case "pixelate": return run("pixelate", { sz: P("size") * s });
-    case "mirror": return run("mirror", { n: Math.round(P("n")) });
+    case "mirror": return run("mirror", { n: Math.round(P("n")), an: P("angle") * D + t * P("speed"), zm: Math.max(0.05, P("zoom")) });
+    case "goo": { const r = P("r") * s; if (r < 0.5) return src; const b = gaussian(g, src.tex, src.w, src.h, r), o = g.target(src.w, src.h); g.draw("fx:goo", o, { A: b.tex, cut: 1 - P("cut"), sm: 0.06 }); g.free(b, src); return o; }
     default: return src;
   }
 }

@@ -34,7 +34,7 @@ export function buildScene(f: Frame, sp: SceneSpec, i: number, id = uid("s"), st
     id, dur, name: sp.name ?? r?.label ?? "場面", bg: sp.bg ?? g.bg,
     layers: [...g.layers, ...res.layers, ...(sp.layers ?? []), ...(st.trim?.(c, g, i) ?? [])],
     cam: sp.cam ?? { zoom: keys([0, 1, "linear"], [20, 1.16]), ...(st.id === "cinema" ? { hand: 0.35 } : {}), ...(res.scene?.cam ?? {}) },
-    ...(sp.fx ? { fx: sp.fx } : {}), ...(sp.note ? { note: sp.note } : {}), ...(r ? { recipe: { id: r.id, slots: { ...slots, _ground: gi }, at: { w: f.w, h: f.h, dur, bpm: f.bpm, style: st.id, i } } } : {})
+    ...(st.step ? { step: st.step } : {}), ...(sp.fx ? { fx: sp.fx } : {}), ...(sp.note ? { note: sp.note } : {}), ...(r ? { recipe: { id: r.id, slots: { ...slots, _ground: gi }, at: { w: f.w, h: f.h, dur, bpm: f.bpm, style: st.id, i } } } : {})
   };
   const tr = sp.trans === "auto" || (sp.trans === undefined && i > 0) ? st.trans[(i - 1 + st.trans.length) % st.trans.length] : sp.trans === "cut" ? undefined : sp.trans;
   if (tr && tr.type !== "cut" && i > 0) {

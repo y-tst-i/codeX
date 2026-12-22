@@ -2,7 +2,8 @@ import { clamp, ease, prog, val } from "./ease";
 import { paint, resolve, css } from "./color";
 import { family, fontState, nearWeight, stack } from "./fonts";
 import { hash, rng } from "./rng";
-import type { Fill, FontSet, Palette, TextAnim, TextLayer } from "./types";
+import { pointAt, polyOf } from "./path";
+import type { Fill, FontSet, Palette, TextAnim, TextCurve, TextLayer } from "./types";
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -108,11 +109,14 @@ export function textOf(l: TextLayer, t: number): string {
   return l.text.replace("{n}", s);
 }
 
-export function layoutText(l: TextLayer, set: FontSet, t: number): Layout {
-  measurer();
+/** キーで変わる太さを、その時刻の太さに直す */
+const fixed = (l: TextLayer, t: number): TextLayer & { vw?: boolean } => (Array.isArray(l.weight) ? { ...l, weight: Math.round(val(l.weight, t, 700) / 5) * 5, vw: true } : l);
+
+export function layoutText(l: TextLayer & { vw?: boolean }, set: FontSet, t: number): Layout {
+  measurer(); l = fixed(l, t);
   const raw = textOf(l, t);
   const size = val(l.size, t, 80), ls = val(l.ls, t, 0);
-  const key = JSON.stringify([raw, l.font, l.weight, size, ls, l.width, l.height, l.fit, l.lh, l.align, l.tsume, l.vertical, l.em?.scale, l.em?.weight, l.em?.font, set, !!l.count]);
+  const key = JSON.stringify([raw, l.font, l.weight, l.vw, size, ls, l.width, l.height, l.fit, l.lh, l.align, l.tsume, l.vertical, l.em?.scale, l.em?.weight, l.em?.font, set, !!l.count]);
   const hit = lcache.get(key);
   if (hit) return hit;
   let out: Layout;
@@ -148,10 +152,10 @@ function compose(raw: string, l: TextLayer, set: FontSet, size: number, ls: numb
 }
 function compose0(raw: string, l: TextLayer, set: FontSet, size: number, ls: number, tight = 0): Layout {
   const fam = family(l.font, set);
-  const baseW = l.weight ?? (l.font === "$head" ? set.headWeight ?? 900 : set.bodyWeight ?? 500);
+  const baseW = (l.weight as number | undefined) ?? (l.font === "$head" ? set.headWeight ?? 900 : set.bodyWeight ?? 500), vw = (l as { vw?: boolean }).vw;
   const emFam = l.em?.font ? family(l.em.font, set) : fam;
-  const f0 = `${nearWeight(fam, baseW)} ${EM}px ${stack(fam)}`;
-  const f1 = `${nearWeight(emFam, l.em?.weight ?? baseW)} ${EM}px ${stack(emFam)}`;
+  const f0 = `${nearWeight(fam, baseW, vw)} ${EM}px ${stack(fam)}`;
+  const f1 = `${nearWeight(emFam, l.em?.weight ?? baseW, vw && !l.em?.weight)} ${EM}px ${stack(emFam)}`;
   const emS = l.em?.scale ?? 1;
   const ts = l.tsume ?? 0.55;
   const lh = l.lh ?? (l.vertical ? 1.5 : 1.25);
@@ -323,10 +327,24 @@ function apply(s: S, a: TextAnim, p: number, dir: 1 | -1, size: number, step: nu
   }
 }
 
+/** 文字を沿わせる線。s は行の真ん中からの距離（px）。返すのは箱の真ん中を原点にした位置 */
+function curveOf(c: TextCurve, L: Layout, t: number): { at: (s: number) => { x: number; y: number; a: number }; len: number } {
+  const off = val(c.off, t, 0), flow = (c.speed ?? 0) * t * L.size;
+  if (c.type === "circle") { const r = c.r ?? (L.w + L.size * 0.4) / (Math.PI * 2), len = Math.PI * 2 * r; return { len, at: (s) => { const a = (s + flow) / r + off * Math.PI * 2; return { x: Math.sin(a) * r, y: -Math.cos(a) * r, a }; } }; }
+  if (c.type === "wave") { const A = val(c.amt, t, 0.5) * L.size, k = ((c.n ?? 1.5) * Math.PI * 2) / Math.max(1, L.w), ph = off * Math.PI * 2 + (c.speed ?? 0) * t * 2; return { len: L.w * 1.6, at: (s) => ({ x: s, y: Math.sin(s * k + ph) * A, a: Math.atan(Math.cos(s * k + ph) * A * k) }) }; }
+  if (c.type === "path") { const P = polyOf(c.d || "M-400 0L400 0"); return { len: P.L, at: (s) => pointAt(P, (c.fill ? ((((s + flow) / P.L + off) % 1) + 1) % 1 : s / P.L + 0.5 + off + flow / P.L)) }; }
+  const b = val(c.amt, t, 0.5) * Math.PI; if (Math.abs(b) < 1e-3) return { len: L.w, at: (s) => ({ x: s, y: 0, a: 0 }) };
+  // 弓なり。両端と真ん中の高さの平均が元の行に来るように置く
+  const r = L.w / b, sag = r * (1 - Math.cos(b / 2)); return { len: L.w, at: (s) => { const a = (s + flow) / r + off * Math.PI * 2; return { x: Math.sin(a) * r, y: r * (1 - Math.cos(a)) - sag * 0.5, a }; } };
+}
+
 /** 文字を描く。ctx は「箱の左上が原点」になっている前提 */
-export function drawText(ctx: Ctx, l: TextLayer, pal: Palette, set: FontSet, t: number, life: number, seed: number): void {
+export function drawText(ctx: Ctx, l: TextLayer, pal: Palette, set: FontSet, t: number, life: number, seed: number, shift = 0): void {
+  l = fixed(l, t);
   const L = layoutText(l, set, t);
   if (!L.glyphs.length) return;
+  const cv = l.curve ? curveOf(l.curve, L, t) : null;
+  if (cv && l.curve!.fill && !shift && l.curve!.type !== "arc") { const w = L.w + L.size * 0.35, n = Math.min(24, Math.max(1, Math.floor((cv.len + w * 0.12) / w))), gap = l.curve!.type === "wave" ? w : cv.len / n; for (let i = 1; i < n; i++) drawText(ctx, l, pal, set, t, life, seed, i * gap); }
   const { size, glyphs } = L;
   const step = (l.lh ?? (l.vertical ? 1.5 : 1.25)) * size;
   const unitOf = (a: TextAnim | undefined, g: Glyph): number => {
@@ -356,10 +374,24 @@ export function drawText(ctx: Ctx, l: TextLayer, pal: Palette, set: FontSet, t: 
     return s;
   });
 
+  const W = l.tloop;
+  if (W) glyphs.forEach((g, i) => {
+    const s = st[i]!, a = W.amt ?? 1, sp = W.speed ?? 1; if (!s.vis) return;
+    if (W.type === "wave") { const q = Math.sin(t * sp * 4 - g.i * (W.gap ?? 0.62)); s.dy -= q * size * 0.3 * a; s.sy *= 1 + 0.05 * Math.max(0, q) * a; }
+    else if (W.type === "boil") { const f = Math.floor(t * 8 * sp); s.dx += (hash(f * 7 + g.i, 11) - 0.5) * size * 0.05 * a; s.dy += (hash(f * 7 + g.i, 12) - 0.5) * size * 0.05 * a; s.rot += (hash(f * 7 + g.i, 13) - 0.5) * 0.1 * a; }
+    else { const T = Math.max(1.2, glyphs.length * (W.gap ?? 0.09) + 0.9), q = (((t * sp - g.i * (W.gap ?? 0.09)) % T) + T) % T / 0.45; if (q < 1) { s.dy -= Math.sin(q * Math.PI) * size * 0.34 * a; const k = q < 0.12 || q > 0.88 ? 0.86 : 1.07; s.sy *= k; s.sx /= k; s.pivot = "b"; } }
+  });
+  if (cv) glyphs.forEach((g, i) => {
+    // 登場の動きは、線の向きに合わせて回してから足す
+    const s = st[i]!, q = cv.at(g.ox - L.w / 2 + shift), n = g.oy - L.h / 2 + s.dy, c = Math.cos(q.a), z = Math.sin(q.a);
+    if (s.clip) { s.a *= clamp(1 - Math.abs(L.vertical ? s.dx : s.dy) / step); s.clip = false; }
+    const X = L.w / 2 + q.x + c * s.dx - z * n, Y = L.h / 2 + q.y + z * s.dx + c * n; s.dx = X - g.ox; s.dy = Y - g.oy; s.rot += q.a;
+  });
+
   const box = { x: 0, y: 0, w: L.w, h: L.h };
   const col: Fill = l.color ?? "$fg";
   // 帯・マーカーは文字の下
-  drawBoxes(ctx, l, L, pal, t, I, rI);
+  if (!cv) drawBoxes(ctx, l, L, pal, t, I, rI);
 
   const place = (g: Glyph, s: S, half: 0 | 1 | -1, f: (ox: number, oy: number) => void) => {
     ctx.save();
@@ -462,7 +494,9 @@ export function drawText(ctx: Ctx, l: TextLayer, pal: Palette, set: FontSet, t: 
   if (I?.type === "type") {
     const last = st.reduce((m, s, i) => (s.vis ? i : m), -1);
     const g = glyphs[Math.max(0, last)]!;
-    if (last < glyphs.length - 1 || Math.floor(t * 2.2) % 2 === 0) {
+    const done = (I.delay ?? 0) + glyphs.length * (I.gap ?? DEF.type?.gap ?? 0.05);
+    // 打ち終えたら、少し点滅してから消える
+    if (last < glyphs.length - 1 || (t < done + 1.3 && Math.floor(t * 2.2) % 2 === 0)) {
       ctx.fillStyle = main;
       const x = last < 0 ? g.ox - g.w / 2 : g.ox + g.w / 2 + size * 0.06;
       ctx.fillRect(x, L.lines[g.line]!.y + size * 0.02, Math.max(2, size * 0.055), size * 0.96);

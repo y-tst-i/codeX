@@ -67,7 +67,7 @@ kbd{font:inherit;font-size:11px;color:var(--tx3)}
 .grad,.cols{display:flex;gap:5px;flex-wrap:wrap}.cols .cbtn{flex:0 0 auto;padding-right:5px}.cols .cbtn span{display:none}.gst{padding-left:10px;border-left:1px solid var(--ln2);margin-left:2px}
 .fxi{background:var(--b0);border-radius:8px;padding:4px 10px 8px;margin-bottom:8px}.fxi>header{display:flex;align-items:center;height:32px}.fxi>header .tog{flex:1}
 .alr{display:flex;padding:4px 10px 8px;gap:1px}.alr span{flex:1}
-.data>div,.items>div{display:flex;gap:4px;align-items:center;margin-bottom:4px}.items{width:100%}.star{width:22px;height:24px;color:var(--tx3);display:grid;place-items:center;flex:none}.star.on{color:var(--ac2)}
+.data>div.x{flex-wrap:wrap}.data>div.x .num{flex:1}.mor{display:flex;flex-wrap:wrap;gap:4px}.mor>span{display:flex;gap:2px;align-items:center}.data>div,.items>div{display:flex;gap:4px;align-items:center;margin-bottom:4px}.items{width:100%}.star{width:22px;height:24px;color:var(--tx3);display:grid;place-items:center;flex:none}.star.on{color:var(--ac2)}
 .grs{display:flex;gap:4px}.grs button{width:28px;height:26px;border-radius:5px;background:var(--b2);color:var(--tx2)}.grs .on{background:var(--tx);color:#141413}
 .spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--b4);border-top-color:var(--tx);animation:sp .8s linear infinite;flex:none}@keyframes sp{to{transform:rotate(1turn)}}
 

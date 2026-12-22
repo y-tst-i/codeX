@@ -40,10 +40,12 @@ export interface Style {
   /** 札の上の文字色。書かなければ地と同じ */
   cardInk?: (k: Ground) => { fg: Color; ac: Color };
   mood?: string;
+  /** 場面ぜんぶのコマ打ち（1秒のコマ数） */
+  step?: number;
   s: { title: string; move: string; pop: string; data: string; trans: string[]; end: string; hit: string };
 }
 export interface Recipe {
-  id: string; label: string; group: "はじめ" | "言葉" | "数字" | "写真・商品" | "雰囲気" | "おわり"; desc: string;
+  id: string; label: string; group: "はじめ" | "言葉" | "数字" | "図解" | "写真・商品" | "雰囲気" | "おわり"; desc: string;
   slots: Slot[]; beats: number;
   build: (c: C, k: Ground, s: Record<string, never>) => Layer[] | { layers: Layer[]; scene?: Partial<Scene> };
   /** 地の種類を指定したい時 */

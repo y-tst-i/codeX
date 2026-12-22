@@ -1,33 +1,11 @@
-import type { Ease, Layer, TextLayer } from "../engine/types";
-import { area, body, box, circ, flat, fmt, grid, head, inset, keys, line, list, numW, on, pairs, split, steps, str, to, txt, type Box, type C, type Ground, type Recipe, type Slot } from "./core";
+import type { Ease, Layer } from "../engine/types";
+import { area, body, box, circ, flat, fmt, grid, head, inset, keys, line, list, numW, on, pairs, split, steps, str, to, txt, type Box, type Recipe } from "./core";
 
-const t = (k: string, label: string, def: string, hint?: string): Slot => ({ k, label, kind: "text", def, hint });
-const long = (k: string, label: string, def: string, hint?: string): Slot => ({ k, label, kind: "long", def, hint });
-const items = (k: string, label: string, def: string[], hint = "1行に1つ", max = 6): Slot => ({ k, label, kind: "items", def, hint, max });
-const pr = (k: string, label: string, def: { label: string; value: number; hi?: boolean }[], hint = "名前, 数値（強調する行は最後に , * ）"): Slot => ({ k, label, kind: "pairs", def, hint, max: 8 });
-const num = (k: string, label: string, def: number): Slot => ({ k, label, kind: "num", def });
-const img = (k: string, label: string): Slot => ({ k, label, kind: "image", def: "" });
-const ch = (k: string, label: string, def: string, options: [string, string][]): Slot => ({ k, label, kind: "choice", def, options });
-const VAR = (n: number): Slot => ch("v", "並べ方", "0", Array.from({ length: n }, (_, i) => [String(i), ["A", "B", "C", "D"][i]!]));
-const HERO: Slot = ch("hero", "飾りの絵", "0", [["0", "1つ目"], ["1", "2つ目"], ["2", "3つ目"], ["3", "4つ目"], ["none", "なし"]]);
+import { t, long, items, pr, num, img, ch, VAR, HERO, isV, heroOf, quick, big, kick, full, inkOf, badge, cardGround, vhead, image, cutScene } from "./parts";
+import { DIAGRAMS } from "./diagrams";
+import { MOTIONS } from "./motions";
 
-const isV = (c: C) => c.S.id === "mincho";
-const heroOf = (c: C, k: Ground, b: Box, v: unknown): Layer[] => (v === "none" ? [] : c.S.hero(c, k, b, Number(v) || 0));
-/** 短い間に出し切る動きに縮める */
-const quick = (a: TextLayer["tin"], d: number): TextLayer["tin"] => (a ? { ...a, dur: Math.min(a.dur ?? 0.6, d * 0.4), gap: Math.min(a.gap ?? 0.03, d * 0.04) } : a);
-/** 字数で見出しの大きさを決める */
-const big = (c: C, text: string, max = 0.19, min = 0.075): number => { const n = Math.max(...text.replace(/\*/g, "").split("\n").map((s) => [...s].length)), k = c.P ? 1.02 : 1.35; return Math.max(min, Math.min(max, (k / Math.max(3, n)) * 0.98)) * c.U; };
-const kick = (c: C, k: Ground, text: string, x: number, y: number, al: "left" | "center" | "right" = "left", d = 0.05): Layer[] => (text ? c.S.kick(c, k, text, x, y, al, c.U * 0.035, d) : []);
-const full = (c: C): Box => [-c.w * 0.01, -c.h * 0.01, c.w * 1.02, c.h * 1.02];
-const inkOf = (c: C, k: Ground) => c.S.cardInk?.(k) ?? { fg: k.fg, ac: k.ac };
-/** 目を引く丸い札の色。地と主役の色を避ける */
-const badge = (k: Ground): string => ["$a", "$b", "$c", "$fg"].find((q) => q !== flat(k) && q !== k.ac && q !== k.fg) ?? "$b";
-/** 縦組みの見出し。右端から左へ流す */
-const vhead = (c: C, k: Ground, text: string, b: Box, size: number, o: Partial<TextLayer> = {}): TextLayer => txt(c, text, b, size, { font: "$head", color: k.fg, em: { color: k.ac }, align: "left", vertical: true, ...c.S.head(c, k), ax: 1, x: b[0] + b[2], v: "top", ...o });
-const image = (c: C, src: unknown, b: Box, o: object = {}): Layer => c.L("image", { ...(src ? { src: str(src) } : {}), x: b[0] + b[2] / 2, y: b[1] + b[3] / 2, w: b[2], h: b[3], fit: "cover", kb: [1.02, 1.14], kbx: [0, 0.015], ...o } as never);
-const cutScene = (z0 = 1, z1 = 1.045): { cam: { zoom: ReturnType<typeof keys> } } => ({ cam: { zoom: keys([0, z0, "linear"], [20, z0 + (z1 - z0) * 5]) } });
-
-export const RECIPES: Recipe[] = [
+const BASE: Recipe[] = [
   /* ===== はじめ ===== */
   {
     id: "title", label: "題字", group: "はじめ", desc: "作品の題と短い説明。飾りの絵つき", beats: 8,
@@ -103,7 +81,7 @@ export const RECIPES: Recipe[] = [
     id: "question", label: "問いかけ", group: "言葉", desc: "大きな「？」と問い", beats: 8, slots: [t("kicker", "小見出し", "こんなこと、ありませんか"), long("text", "問い", "作りたいのに、\n時間が*足りない*")],
     build: (c, k, s) => {
       const a = area(c), x = str(s.text), q = c.U * (c.P ? 1.0 : 1.15); c.sfx(0.05, "question", 0.8); c.sfx(0.05, c.S.s.move, 0.5);
-      return [c.L("text", { text: "？", font: "$head", weight: 900, size: q, color: k.ac + (k.ac.includes("/") ? "" : c.S.id === "cinema" || isV(c) ? "/0.2" : "/1"), x: c.P ? c.w * 0.7 : c.w * 0.82, y: c.P ? a[1] + a[3] * 0.26 : c.h * 0.5, align: "center", depth: 0.5, in: { type: "spin", dur: 0.7, amt: 0.25 }, loop: { type: "sway", amt: 1.4 }, tsume: 0 }),
+      return [c.L("text", { text: c.S.id === "pixel" ? "?" : "？", font: c.S.id === "pixel" ? "$num" : "$head", weight: 900, size: c.S.id === "pixel" ? q * 0.62 : q, color: k.ac + (k.ac.includes("/") ? "" : c.S.id === "cinema" || isV(c) ? "/0.2" : "/1"), x: c.P ? c.w * 0.7 : c.w * 0.82, y: c.P ? a[1] + a[3] * 0.26 : c.h * 0.5, align: "center", depth: 0.5, in: { type: "spin", dur: 0.7, amt: 0.25 }, loop: { type: "sway", amt: 1.4 }, tsume: 0 }),
         ...kick(c, k, str(s.kicker), a[0], a[1] + (c.P ? a[3] * 0.56 : a[3] * 0.2)), isV(c) && !c.P ? vhead(c, k, x, [a[0] + a[2] * 0.2, a[1] + a[3] * 0.08, a[2] * 0.44, a[3] * 0.84], big(c, x, 0.1, 0.05)) : head(c, k, x, c.P ? [a[0], a[1] + a[3] * 0.6, a[2], a[3] * 0.34] : [a[0], a[1] + a[3] * 0.28, a[2] * 0.66, a[3] * 0.54], big(c, x, c.P ? 0.14 : 0.13, 0.07), { v: c.P ? "top" : "mid" })];
     }
   },
@@ -165,7 +143,7 @@ export const RECIPES: Recipe[] = [
       const a = area(c), L = list(s.items).slice(0, 4), n = Math.max(1, L.length), g: Box = [a[0], a[1] + a[3] * (c.P ? 0.2 : 0.28), a[2], a[3] * (c.P ? 0.8 : 0.72)], B = grid(g, n, c.P ? 1 : n, c.U * 0.03), dark = inkOf(c, k).fg; c.sfx(0.05, c.S.s.title, 0.7);
       return [head(c, k, str(s.title), [a[0], a[1], a[2], a[3] * (c.P ? 0.16 : 0.2)], big(c, str(s.title), 0.11, 0.06), { align: c.P ? "left" : "center" }), ...L.flatMap((x, i) => { const [h, d = ""] = x.split(/[：:]/), b = B[i]!, dl = c.b * (1 + i * 1.5), p = Math.min(b[2], b[3]) * 0.1, ic = Math.min(b[3] * (c.P ? 0.62 : 0.36), b[2] * 0.6); c.sfx(dl, c.S.s.pop, 0.8, { rate: 1 + i * 0.07 });
         const ib: Box = c.P ? [b[0] + p, b[1] + (b[3] - ic) / 2, ic, ic] : [b[0] + (b[2] - ic) / 2, b[1] + p, ic, ic], tb: Box = c.P ? [ib[0] + ic + p, b[1] + b[3] * 0.16, b[2] - ic - 3 * p, b[3] * 0.3] : [b[0] + p, b[1] + p + ic + p * 0.6, b[2] - 2 * p, b[3] * 0.16], db: Box = c.P ? [tb[0], b[1] + b[3] * 0.5, tb[2], b[3] * 0.38] : [b[0] + p, tb[1] + tb[3] + p * 0.3, b[2] - 2 * p, b[1] + b[3] - tb[1] - tb[3] - p * 1.1];
-        return [...c.S.card(c, k, b, dl), ...c.S.hero({ ...c, b: c.b * 2 }, { ...k, ...(c.S.id === "pop" || c.S.id === "kami" ? { dark: false } : {}) }, ib, i).map((q) => ({ ...q, start: dl })), txt(c, h!.trim(), tb, c.U * 0.062, { font: "$head", weight: 900, color: dark, align: c.P ? "left" : "center", tin: { type: "rise", by: "line", dur: 0.5, delay: dl + 0.15 } }), ...(d ? [txt(c, d.trim(), db, c.U * 0.042, { font: "$body", weight: 500, color: dark, opacity: 0.88, align: c.P ? "left" : "center", v: "top", lh: 1.5, tin: { type: "fade", by: "all", dur: 0.6, delay: dl + 0.3 } })] : [])]; })];
+        return [...c.S.card(c, k, b, dl), ...c.S.hero({ ...c, b: c.b * 2 }, cardGround(c, k), ib, i).map((q) => ({ ...q, start: dl })), txt(c, h!.trim(), tb, c.U * 0.062, { font: "$head", weight: 900, color: dark, align: c.P ? "left" : "center", tin: { type: "rise", by: "line", dur: 0.5, delay: dl + 0.15 } }), ...(d ? [txt(c, d.trim(), db, c.U * 0.042, { font: "$body", weight: 500, color: dark, opacity: 0.88, align: c.P ? "left" : "center", v: "top", lh: 1.5, tin: { type: "fade", by: "all", dur: 0.6, delay: dl + 0.3 } })] : [])]; })];
     }
   },
   /* ===== 数字 ===== */
@@ -175,7 +153,7 @@ export const RECIPES: Recipe[] = [
       const a = area(c), v = Number(s.value) || 0, dec = Number(s.dec) || 0, digits = fmt(v, dec), unit = str(s.unit), uz = 0.36, W = a[2], cw = numW(c, digits, 1) + (unit ? [...unit].length * uz + 0.1 : 0), z = Math.min(c.U * (c.P ? 0.5 : 0.54), W / cw), nw = numW(c, digits, z), uw = unit ? ([...unit].length * uz + 0.07) * z : 0, x0 = c.w / 2 - (nw + uw) / 2, y = a[1] + a[3] * 0.5, d = Math.min(1.6, c.dur * 0.4);
       for (let i = 0; i < 6; i++) c.sfx(0.1 + (d * i) / 7, c.S.s.data, 0.45, { rate: 1 + i * 0.05 }); c.sfx(d, c.S.s.hit, 0.9);
       return { layers: [txt(c, str(s.label), [a[0], y - z * 0.5 - c.U * 0.12, a[2], c.U * 0.1], c.U * 0.056, { font: "$body", weight: 700, color: k.fg, align: "center", v: "bot", tin: { type: "rise", by: "line", dur: 0.5 } }),
-        c.L("text", { text: "{n}", count: { from: 0, to: v, dur: d, dec, sep: true, ease: "outExpo" }, font: "$num", weight: 800, size: z, lh: 1, color: k.ac, x: x0 + nw / 2, y, align: "center", tsume: 0, ...(c.S.num?.(c, k) ?? {}), in: { type: "rise", dur: 0.6 }, loop: { type: "beat", amt: 0.35 }, ...(c.S.id === "pop" ? { stroke: { color: "$fg", w: c.U * 0.02 }, extrude: { color: "$fg", depth: c.U * 0.02, angle: 50 } } : {}) }),
+        c.L("text", { text: "{n}", count: { from: 0, to: v, dur: d, dec, sep: true, ease: "outExpo" }, font: "$num", weight: 800, size: z, lh: 1, color: k.ac, x: x0 + nw / 2, y: y + (c.S.id === "pixel" ? z * 0.13 : 0), align: "center", tsume: 0, ...(c.S.num?.(c, k) ?? {}), in: { type: "rise", dur: 0.6 }, loop: { type: "beat", amt: 0.35 }, ...(c.S.id === "pop" ? { stroke: { color: "$fg", w: c.U * 0.02 }, extrude: { color: "$fg", depth: c.U * 0.02, angle: 50 } } : {}) }),
         ...(unit ? [c.L("text", { text: unit, font: "$head", weight: 900, size: z * uz, color: k.fg, x: x0 + nw + z * 0.07, y: y + z * 0.36 - z * uz * 0.5, ax: 0, in: { type: "pop", dur: 0.4, delay: d * 0.6 } })] : []),
         ...(s.note ? [txt(c, str(s.note), [a[0], y + z * 0.5 + c.U * 0.03, a[2], c.U * 0.13], c.U * 0.056, { font: "$body", weight: 700, color: k.fg, align: "center", v: "top", tin: { type: "rise", by: "line", dur: 0.5, delay: d * 0.8 } })] : [])], scene: { cam: { zoom: keys([0, 1, "linear"], [d, 1.03, "outExpo"], [d + 0.3, 1.07], [c.dur + 1, 1.09]), shake: [{ at: d, amt: 0.35 }] } } };
     }
@@ -261,9 +239,9 @@ export const RECIPES: Recipe[] = [
   {
     id: "mood", label: "間（ま）", group: "雰囲気", desc: "動く背景に短い言葉だけ。場面の息つぎに", beats: 8, slots: [t("text", "言葉", "息をととのえる。"), ch("bg", "背景", "auto", [["auto", "作風に合わせる"], ["silk", "絹"], ["mesh", "色の溶け合い"], ["ribbons", "帯"], ["waves", "重なる波"], ["metaball", "しずく"], ["smoke", "煙"], ["caustic", "水面"], ["topo", "等高線"], ["scales", "青海波"], ["bokeh", "玉ぼけ"], ["print", "刷りのぼかし"], ["sky", "空"], ["rings", "輪"], ["tunnel", "奥へ"], ["terrazzo", "石片"]])],
     build: (c, k, s) => { const g = !s.bg || s.bg === "auto" ? c.S.mood ?? "silk" : str(s.bg), dk = ["silk", "mesh", "ribbons", "smoke", "caustic", "print", "waves"].includes(g); c.sfx(0, "whoosh_long", 0.5);
-      const col: Record<string, string[]> = { silk: ["$b", "$a", "$c"], mesh: ["$a", "$b", "$c", "$d"], ribbons: ["$bg", "$a", "$b", "$c"], waves: ["$bg", "$c", "$a", "$b"], metaball: ["$bg", "$a", "$c"], smoke: ["$bg", "$b", "$bg", "$a"], caustic: ["$a", "$b", "$bg"], topo: ["$bg", "$fg", "$c"], scales: ["$bg", "$a"], bokeh: ["$fg", "$a", "$b", "$c"], print: ["$bg", "$a", "$b"], sky: ["$b", "$a", "$c", "$c"], rings: ["$a", "$b", "$c", "$d"], tunnel: ["$a", "$fg", "$a"], terrazzo: ["$bg", "$a", "$b", "$c"] };
+      const col: Record<string, string[]> = { silk: ["$b", "$a", "$c"], mesh: ["$a", "$b", "$c", "$d"], ribbons: ["$bg", "$a", "$b", "$c"], waves: ["$bg", "$c", "$a", "$b"], metaball: ["$bg", "$a", "$c"], smoke: ["$bg", "$b", "$bg", "$a"], caustic: ["$a", "$b", "$bg"], topo: ["$bg", "$fg", "$c"], scales: ["$bg", "$a"], bokeh: [c.S.id === "neon" ? "$bg" : "$fg", "$a", "$b", "$c"], print: ["$bg", "$a", "$b"], sky: ["$b", "$a", "$c", "$c"], rings: ["$a", "$b", "$c", "$d"], tunnel: ["$a", "$fg", "$a"], terrazzo: ["$bg", "$a", "$b", "$c"] };
       const extra: Record<string, object> = { topo: { p2: 1 }, sky: { p2: 0.25, p3: -0.08 } };
-      return [c.L("gen", { gen: g as never, colors: col[g] ?? ["$bg", "$a", "$b", "$c"], depth: 0, speed: 0.9, ...(extra[g] ?? {}) }), ...(s.text ? [isV(c) ? vhead(c, k, str(s.text), [c.w * 0.3, c.h * 0.16, c.w * 0.4 + c.U * 0.05, c.h * 0.7], c.U * 0.075, { color: dk ? "#ffffff" : "$fg", x: c.w / 2 + c.U * 0.04 }) : head(c, k, str(s.text), inset(area(c), 0, c.h * 0.2), big(c, str(s.text), 0.1, 0.05), { align: "center", color: dk || g === "bokeh" || g === "rings" ? "#ffffff" : g === "tunnel" ? on("$a") : on(col[g]?.[0] ?? "$bg"), stroke: undefined, extrude: undefined, fx: undefined, ...(["rings", "ribbons", "waves", "terrazzo", "scales", "metaball"].includes(g) ? { color: "$fg", box: { color: "$bg", px: 0.55, py: 0.3, r: c.S.id === "kami" ? 0.6 : 0 } } : {}), ...(dk && g !== "waves" && g !== "ribbons" ? { shadow: { color: "#000000/0.28", blur: c.U * 0.03, y: 0 } } : {}) })] : [])]; }
+      return [c.L("gen", { gen: g as never, colors: col[g] ?? ["$bg", "$a", "$b", "$c"], depth: 0, speed: 0.9, ...(extra[g] ?? {}) }), ...(s.text ? [isV(c) ? vhead(c, k, str(s.text), [c.w * 0.3, c.h * 0.16, c.w * 0.4 + c.U * 0.05, c.h * 0.7], c.U * 0.075, { color: dk ? "#ffffff" : "$fg", x: c.w / 2 + c.U * 0.04 }) : head(c, k, str(s.text), inset(area(c), 0, c.h * 0.2), big(c, str(s.text), 0.1, 0.05), { align: "center", color: dk || g === "bokeh" || g === "rings" ? "#ffffff" : g === "tunnel" ? on("$a") : on(col[g]?.[0] ?? "$bg"), stroke: undefined, extrude: undefined, fx: undefined, ...(["rings", "ribbons", "waves", "terrazzo", "scales", "metaball", "topo", "tunnel"].includes(g) ? { color: "$fg", box: { color: "$bg", px: 0.55, py: 0.3, r: c.S.id === "kami" ? 0.6 : 0 } } : {}), ...(dk && g !== "waves" && g !== "ribbons" ? { shadow: { color: "#000000/0.28", blur: c.U * 0.03, y: 0 } } : {}) })] : [])]; }
   },
   {
     id: "lyric", label: "歌詞", group: "雰囲気", desc: "行が順に入れ替わる。歌や詩に", beats: 16, slots: [items("items", "行", ["夜が明ける前に", "窓をあけて", "街の音を*拾う*", "ここから始まる"], "1行に1つ", 8), HERO],
@@ -300,5 +278,8 @@ export const RECIPES: Recipe[] = [
       const yy = (o: number) => y.map((q) => ({ ...q, v: q.v + o })); return [txt(c, str(s.title), [c.M, 0, c.w - 2 * c.M, z * 2], z * 1.5, { font: "$head", weight: 900, color: k.ac === "$fg" ? k.fg : k.ac, align: "center", y: yy(0) }), ...L.flatMap((x, i) => { const [a = "", b = ""] = x.split(/[：:]/), o = rh * (i + 2); return b ? [c.L("text", { text: a.trim(), font: "$body", weight: 500, size: z * 0.8, color: k.sub, x: c.w / 2 - c.U * 0.03, y: yy(o), ax: 1, align: "right" }), c.L("text", { text: b.trim(), font: "$body", weight: 700, size: z, color: k.fg, x: c.w / 2 + c.U * 0.03, y: yy(o), ax: 0, width: c.w / 2 - c.U * 0.03 - c.M, height: rh, fit: true })] : [c.L("text", { text: a.trim(), font: "$body", weight: 700, size: z, color: k.fg, x: c.w / 2, y: yy(o), align: "center" })]; })]; }
   }
 ];
+/** 並べる順。先に「はじめ」から「おわり」まで、間に図解と動きの型を入れる */
+const ORDER = ["はじめ", "言葉", "数字", "図解", "写真・商品", "雰囲気", "おわり"];
+export const RECIPES: Recipe[] = [...BASE, ...DIAGRAMS, ...MOTIONS].sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
 export const recipeOf = (id: string): Recipe | undefined => RECIPES.find((r) => r.id === id);
 export { steps };

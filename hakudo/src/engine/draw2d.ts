@@ -2,6 +2,8 @@ import { clamp, ease, prog, val } from "./ease";
 import { css, mix, paint, parseColor, resolve, lum } from "./color";
 import { family, nearWeight, stack } from "./fonts";
 import { hash, rng } from "./rng";
+import { MORE_CHARTS, drawMore } from "./charts";
+import { morphD } from "./path";
 import { pathLength, rrect, shapeD, smooth } from "./shapes";
 import type { ChartLayer, Env, FontSet, ImageLayer, Palette, ParticleLayer, ShapeLayer, VizLayer } from "./types";
 
@@ -36,14 +38,15 @@ export function drawShape(ctx: Ctx, l: ShapeLayer, pal: Palette, t: number): voi
       if (fade !== 1) ctx.globalAlpha *= fade ** i;
     }
     const from = val(l.arc?.from, lt, 0), to = val(l.arc?.to, lt, 270);
-    const d = shapeD(l, w, h, r, from, to, lt);
+    const mo = l.morph?.to.length ? morphD(l, w, h, r, lt) : null, d = mo ? mo.d : shapeD(l, w, h, r, from, to, lt);
+    if (mo && mo.k !== 1) { ctx.translate(w / 2, h / 2); ctx.scale(mo.k, mo.k); ctx.translate(-w / 2, -h / 2); }
     const box = { x: 0, y: 0, w, h };
-    const p = new Path2D(d);
-    if (l.fill) withShadow(ctx, l.shadow, pal, () => { ctx.fillStyle = paint(ctx, l.fill, pal, box); ctx.fill(p, "evenodd"); });
+    const p = new Path2D(d), mc = mo && l.morph!.colors?.length ? css(mix(resolve(l.morph!.colors[mo.i % l.morph!.colors.length]!, pal), resolve(l.morph!.colors[mo.j % l.morph!.colors.length]!, pal), clamp(mo.f))) : null;
+    if (l.fill) withShadow(ctx, l.shadow, pal, () => { ctx.fillStyle = mc ?? paint(ctx, l.fill, pal, box); ctx.fill(p, "evenodd"); });
     if (l.stroke) {
       const sw = val(l.stroke.w, lt, 4);
       if (sw > 0) {
-        ctx.strokeStyle = paint(ctx, l.stroke.color, pal, box); ctx.lineWidth = sw; ctx.lineCap = l.stroke.cap ?? "round"; ctx.lineJoin = l.stroke.cap === "butt" ? "miter" : "round";
+        ctx.strokeStyle = !l.fill && mc ? mc : paint(ctx, l.stroke.color, pal, box); ctx.lineWidth = sw; ctx.lineCap = l.stroke.cap ?? "round"; ctx.lineJoin = l.stroke.cap === "butt" ? "miter" : "round";
         const a = clamp(val(l.trim?.from, lt, 0)), b = clamp(val(l.trim?.to, lt, 1)), off = val(l.trim?.off, lt, 0);
         let show = true;
         if (l.trim && (a > 0 || b < 1 || off)) {
@@ -194,6 +197,7 @@ const lumi = (c: [number, number, number, number]) => (c[0] * 0.3 + c[1] * 0.59 
 
 /* ---------- グラフ ---------- */
 export function drawChart(ctx: Ctx, l: ChartLayer, pal: Palette, set: FontSet, t: number): void {
+  if (l.data.length && (MORE_CHARTS as readonly string[]).includes(l.kind)) return drawMore(ctx, l, pal, set, t);
   const W = l.w ?? 900, H = l.h ?? 500, D = l.data, n = D.length;
   if (!n) return;
   const max = l.max ?? Math.max(...D.map((d) => d.value), 0.0001);

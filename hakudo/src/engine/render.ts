@@ -4,7 +4,8 @@ import { GL, type Target } from "./gl";
 import { applyFx, fxParam, gaussian } from "./fx";
 import { drawChart, drawImageLayer, drawParticles, drawShape, drawViz } from "./draw2d";
 import { drawText, layoutText } from "./text";
-import { noise1, strSeed } from "./rng";
+import { hash, noise1, strSeed } from "./rng";
+import { pointAt, polyOf } from "./path";
 import { renderSolid } from "./solid";
 import { captionLayer } from "./captions";
 import type { Blend, Env, Fx, Layer, Move, Project, Scene, SfxCue, TextLayer } from "./types";
@@ -36,7 +37,7 @@ export const layerSpan = (l: Layer, sceneDur: number): [number, number] => [l.st
 export function boxOf(p: Project, l: Layer, t: number): { w: number; h: number } {
   switch (l.type) {
     case "text": { const o = layoutText(l, p.fonts, t); return { w: o.w, h: o.h }; }
-    case "shape": return { w: val(l.w, t, 200), h: val(l.h, t, 200) };
+    case "shape": t = keyTime(l, t); return { w: val(l.w, t, 200), h: val(l.h, t, 200) };
     case "image": return { w: val(l.w, t, 800), h: val(l.h, t, 500) };
     case "gen": return { w: val(l.w, t, p.w), h: val(l.h, t, p.h) };
     case "particles": return { w: l.w ?? p.w, h: l.h ?? p.h };
@@ -47,8 +48,16 @@ export function boxOf(p: Project, l: Layer, t: number): { w: number; h: number }
   }
 }
 
-interface Mod { dx: number; dy: number; s: number; sx: number; sy: number; rot: number; a: number; blur: number; rx: number; ry: number; wipe: null | { t: string; p: number }; trim: number; flash: number }
-const mod0 = (): Mod => ({ dx: 0, dy: 0, s: 1, sx: 1, sy: 1, rot: 0, a: 1, blur: 0, rx: 0, ry: 0, wipe: null, trim: 1, flash: 0 });
+/** キーで付けた動きの時刻。くり返し・往復を反映する */
+export function keyTime(l: Layer, t: number): number {
+  const c = l.cycle; if (!c || !(c.dur > 0) || t <= 0) return t;
+  const u = t / c.dur, k = Math.floor(u + 1e-9), f = u - k; return (c.type === "pingpong" && k % 2 ? 1 - f : f) * c.dur;
+}
+/** コマ打ちの時刻 */
+const held = (t: number, fps: number | undefined): number => (fps && fps > 0 ? Math.floor(t * fps + 1e-4) / fps : t);
+
+interface Mod { dx: number; dy: number; s: number; sx: number; sy: number; rot: number; a: number; blur: number; rx: number; ry: number; wipe: null | { t: string; p: number }; trim: number; flash: number; foot: boolean }
+const mod0 = (): Mod => ({ dx: 0, dy: 0, s: 1, sx: 1, sy: 1, rot: 0, a: 1, blur: 0, rx: 0, ry: 0, wipe: null, trim: 1, flash: 0, foot: false });
 
 function applyMove(m: Mod, mv: Move, p: number, dir: 1 | -1, U: number): void {
   const k = mv.amt ?? 1;
@@ -73,15 +82,29 @@ function applyMove(m: Mod, mv: Move, p: number, dir: 1 | -1, U: number): void {
     case "stamp": m.s *= 1 + q * 0.9 * k; m.a *= clamp(p * 3); break;
     case "swing": m.rot += dir * q * 38 * k; m.a *= al; break;
     case "stretch": m.sx *= Math.max(0.001, e); break;
+    case "bounce": {
+      // 落ちてきて弾む。床に着くたびにつぶれる
+      const y = ease("outBounce", p); let s = 0; for (const [at, amp] of [[1 / 2.75, 0.3], [2 / 2.75, 0.15], [2.5 / 2.75, 0.07]] as const) s = Math.max(s, amp * Math.max(0, 1 - Math.abs(p - at) / 0.055));
+      m.dy -= (1 - y) * U * 0.62 * Math.abs(k); m.sy *= (1 - s) * (1 + 0.16 * clamp((1 / 2.75 - p) * 6) * clamp(p * 5)); m.sx /= m.sy; m.foot = true; m.a *= clamp(p * 8); break;
+    }
+    case "leap": {
+      // 逆へ引いて溜めてから飛び出し、行き過ぎて収まる
+      const g = Math.sign(k) || 1, K = Math.abs(k); let x: number, sx = 1, sy = 1, r = 0;
+      if (p < 0.42) { const q0 = p / 0.42, z = q0 < 0.5 ? 2 * q0 * q0 : 1 - (-2 * q0 + 2) ** 2 / 2; x = -0.3 - 0.075 * z; sx = 1 + 0.22 * z; sy = 1 - 0.24 * z; r = -10 * z; }
+      else if (p < 0.66) { const q0 = (p - 0.42) / 0.24, z = 1 + 2.1 * (q0 - 1) ** 3 + 1.1 * (q0 - 1) ** 2, v = Math.sin(Math.PI * Math.min(1, q0 / 0.6)), c0 = 1 - clamp(q0 * 4); x = -0.375 * (1 - z); sx = 1 + 0.22 * c0 + 0.5 * v; sy = 1 - 0.24 * c0 - 0.26 * v; r = -10 * c0 + 5 * v; }
+      else { const u = ((p - 0.66) / 0.34) * 0.75, w = 0.13 * Math.exp(-7 * u) * Math.sin(17 * u); x = 0; sx = 1 - w; sy = 1 + w; }
+      m.dx += dir * g * x * U * K; m.sx *= sx; m.sy *= sy; m.rot += g * r; m.foot = true; m.a *= clamp(p * 9); break;
+    }
+    case "jelly": { const s = p <= 0 ? 0 : 1 - Math.exp(-5.2 * p) * Math.cos(15 * p) * (1 - p ** 3); m.sy *= Math.max(0.001, 1 + (s - 1) * k); m.sx *= Math.max(0.001, clamp(p * 6) * (1 + (1 - s) * 0.45 * k)); m.foot = true; break; }
   }
 }
-const MOVE_DUR = 0.6;
+const MOVE_DUR = 0.6, durOf = (m: Move, d = MOVE_DUR): number => m.dur ?? (m.type === "bounce" || m.type === "leap" ? 1.1 : m.type === "jelly" ? 0.9 : d);
 
 function modOf(p: Project, l: Layer, t: number, life: number, tAbs: number, env: Env): Mod {
   const m = mod0(), U = Math.min(p.w, p.h);
-  if (l.in && l.in.type !== "none") applyMove(m, l.in, prog(t, l.in.delay ?? 0, l.in.dur ?? MOVE_DUR), 1, U);
+  if (l.in && l.in.type !== "none") applyMove(m, l.in, prog(t, l.in.delay ?? 0, durOf(l.in)), 1, U);
   if (l.out && l.out.type !== "none") {
-    const d = l.out.dur ?? 0.4, q = prog(t, life - d - (l.out.delay ?? 0), d);
+    const d = durOf(l.out, 0.4), q = prog(t, life - d - (l.out.delay ?? 0), d);
     if (q > 0) applyMove(m, l.out, 1 - q, -1, U);
   }
   const L = l.loop;
@@ -93,11 +116,19 @@ function modOf(p: Project, l: Layer, t: number, life: number, tAbs: number, env:
       case "spin": m.rot += t * s * 45 * a; break;
       case "pulse": m.s *= 1 + Math.sin(w * 0.8) * 0.03 * a; break;
       case "wiggle": m.dx += noise1(t * s * 6 + ph, 3) * U * 0.008 * a; m.dy += noise1(t * s * 6 + ph, 8) * U * 0.008 * a; m.rot += noise1(t * s * 5 + ph, 5) * 1.6 * a; break;
+      case "hop": {
+        // その場で弾み続ける。着地でつぶれ、飛ぶ時に伸びる
+        const q = (((t * s * 0.85 + ph) % 1) + 1) % 1, c = 0.1; let sy: number;
+        if (q < c || q > 1 - c) { const d = (q < c ? q : 1 - q) / c; sy = 0.62 + 0.62 * d * d; } else { const z = Math.abs((2 * (q - c)) / (1 - 2 * c) - 1); m.dy -= U * 0.1 * a * (1 - z * z); sy = 1 + 0.24 * z ** 3; }
+        sy = 1 + (sy - 1) * Math.min(1.4, Math.abs(a)); m.sy *= sy; m.sx /= sy; m.foot = true; break;
+      }
+      case "heart": { const q = (((t * s * 0.9 + ph) % 1) + 1) % 1, b = (x: number) => (x < 0 || x > 0.2 ? 0 : Math.sin((x / 0.2) * Math.PI)); m.s *= 1 + a * (0.13 * b(q) + 0.09 * b(q - 0.22)); break; }
       case "beat": m.s *= 1 + 0.085 * a * Math.exp(-env.beat(tAbs).since * 7); break;
       case "beatShake": { const b = env.beat(tAbs), k = Math.exp(-b.since * 9) * U * 0.012 * a; m.dx += Math.sin(b.index * 2.4) * k; m.dy += Math.cos(b.index * 1.7) * k; break; }
       case "beatFlash": m.a *= clamp(1 - 0.75 * a * (1 - Math.exp(-env.beat(tAbs).since * 5))); break;
     }
   }
+  if (l.stop?.jit) { const f = Math.round(t * l.stop.fps), k = l.stop.jit, h = strSeed(l.id) % 997; m.dx += (hash(f, h) - 0.5) * U * 0.009 * k; m.dy += (hash(f, h + 1) - 0.5) * U * 0.008 * k; m.rot += (hash(f, h + 2) - 0.5) * 5 * k; m.s *= 1 + (hash(f, h + 3) - 0.5) * 0.05 * k; }
   return m;
 }
 
@@ -114,38 +145,52 @@ function camMatrix(p: Project, s: Scene, depth: number, t: number, life: number,
     if (q > 0 && q < 1) { const a = (1 - q) ** 2 * U * 0.022 * k.amt; x += noise1((t - k.at) * 26, 51) * a; y += noise1((t - k.at) * 26, 67) * a; r += noise1((t - k.at) * 22, 71) * a * 0.03; }
   }
   void life;
-  const zz = 1 + (z - 1) * depth, dr = r * Math.min(1, depth);
+  const zz = (1 + (z - 1) * depth) * Math.max(0.1, 1 + val(c.dolly, t, 0) * (1 - depth)), dr = r * Math.min(1, depth);
   M.translateSelf(cx, cy); if (dr) M.rotateSelf(dr); M.scaleSelf(zz); M.translateSelf(-cx - x * depth, -cy - y * depth);
   return M;
 }
 
 function localMatrix(p: Project, l: Layer, t: number, m: Mod, box: { w: number; h: number }, group = false): DOMMatrix {
   const M = new DOMMatrix();
-  M.translateSelf(val(l.x, t, p.w / 2) + m.dx, val(l.y, t, p.h / 2) + m.dy);
-  const r = val(l.rot, t, 0) + m.rot;
+  t = keyTime(l, t);
+  const s = val(l.scale, t, 1) * m.s;
+  let X = val(l.x, t, p.w / 2) + m.dx, Y = val(l.y, t, p.h / 2) + m.dy, r = val(l.rot, t, 0) + m.rot;
+  if (l.along?.d) { const q = pointAt(polyOf(l.along.d), val(l.along.p, t, 0)); X += q.x; Y += q.y; if (l.along.turn !== false) r += q.a / D; }
+  if (m.foot) Y += (1 - m.sy) * box.h * (1 - (l.ay ?? 0.5)) * s; // 足元を軸につぶす
+  M.translateSelf(X, Y);
   if (r) M.rotateSelf(r);
   const sk = val(l.skew, t, 0);
   if (sk) M.skewXSelf(sk);
-  const s = val(l.scale, t, 1) * m.s;
   M.scaleSelf(s * val(l.sx, t, 1) * m.sx, s * val(l.sy, t, 1) * m.sy);
   if (!group) M.translateSelf(-(l.ax ?? 0.5) * box.w, -(l.ay ?? 0.5) * box.h);
   return M;
 }
-interface Ctx1 { p: Project; layers: Layer[]; scene: Scene | null; dur: number; tAbs: number; tl: number; env: Env }
+interface Ctx1 { p: Project; layers: Layer[]; scene: Scene | null; dur: number; tAbs: number; tl: number; env: Env;
+  /** コマ打ちのレイヤーでも、カメラは滑らかに動かすための時刻 */ tc?: number; free?: boolean }
+/** 横の動きの加速度に、減衰する振り子が遅れて応える角度（度） */
+function inertia(c: Ctx1, l: Layer, t: number, life: number): number {
+  const w = (l.drag!.hz ?? 1.75) * Math.PI * 2, z = w * 0.25, wd = w * 0.968, T = 4 / z, n = 40, dt = T / n, cc: Ctx1 = { ...c, scene: null, free: true }, off = c.tl - t;
+  const X = (u: number) => worldMatrix({ ...cc, tl: off + u }, l, u, life, modOf(c.p, l, u, life, c.tAbs, c.env), { w: 0, h: 0 }).e;
+  let a = 0, x0 = X(t + dt), x1 = X(t);
+  for (let i = 0; i < n; i++) { const x2 = X(t - (i + 1) * dt), s = i * dt; a += ((x0 - 2 * x1 + x2) / (dt * dt)) * Math.exp(-z * s) * (Math.sin(wd * s) / wd) * dt; x0 = x1; x1 = x2; }
+  return Math.max(-80, Math.min(80, (-a * (l.drag!.amt ?? 1) * 5.3) / Math.min(c.p.w, c.p.h) / D));
+}
 function worldMatrix(c: Ctx1, l: Layer, t: number, life: number, m: Mod, box: { w: number; h: number }): DOMMatrix {
+  if (l.drag && !c.free) m = { ...m, rot: m.rot + inertia(c, l, t, life) };
   let M = localMatrix(c.p, l, t, m, box);
-  let par = l.parent, guard = 0;
+  let par = l.parent, guard = 0, T = c.tl - (l.lag ?? 0);
   while (par && guard++ < 8) {
     const P = c.layers.find((x) => x.id === par);
     if (!P) break;
-    const [ps, pe] = layerSpan(P, c.dur), pt = c.tl - ps;
-    const pm = modOf(c.p, P, pt, pe - ps, c.tAbs, c.env);
+    const [ps, pe] = layerSpan(P, c.dur), pt = held(T - ps, P.stop?.fps);
+    let pm = modOf(c.p, P, pt, pe - ps, c.tAbs, c.env);
+    if (P.drag && !c.free) pm = { ...pm, rot: pm.rot + inertia({ ...c, tl: T }, P, pt, pe - ps) };
     // 親の基準点を原点にして重ねる
     const pb = localMatrix(c.p, P, pt, pm, { w: 0, h: 0 }, true);
     M = pb.multiply(new DOMMatrix().translateSelf(-val(P.x, 0, c.p.w / 2), -val(P.y, 0, c.p.h / 2))).multiply(M);
-    par = P.parent;
+    par = P.parent; T -= P.lag ?? 0;
   }
-  return c.scene ? camMatrix(c.p, c.scene, l.depth ?? 1, c.tl, life, c.tAbs, c.env).multiply(M) : M;
+  return c.scene ? camMatrix(c.p, c.scene, l.depth ?? 1, c.tc ?? c.tl, life, c.tAbs, c.env).multiply(M) : M;
 }
 
 /** 編集画面の選択枠に使う四隅（プロジェクトの px）。tl はシーン内の時刻 */
@@ -219,12 +264,12 @@ export class Renderer {
       if (T >= a && T < a + d) {
         const k = ease(tr.ease ?? "inOut", (T - a) / d);
         const A = this.scene(p, i - 1, T - st[i - 1]!, T, env, o), B = this.scene(p, i, Math.max(0, T - st[i]!), T, env, o);
-        const v = { l: [-1, 0], r: [1, 0], u: [0, 1], d: [0, -1] }[tr.dir ?? "l"];
+        const v = { l: [-1, 0], r: [1, 0], u: [0, 1], d: [0, -1] }[tr.dir ?? (tr.type === "liquid" ? "d" : "l")];
         const cs = tr.colors ?? ["$a", "$b", "$c"];
         const c = (x: string | undefined, dd: string) => gl3(resolve(x ?? dd, p.palette));
         out = this.g.target(this.W, this.H);
         this.g.time = t;
-        this.g.draw("tr:" + tr.type, out, { A: A.tex, B: B.tex, p: k, d: v, asp: this.W / this.H, c0: c(tr.color, tr.type === "flash" ? "#ffffff" : "$fg"), c1: c(cs[0], "$a"), c2: c(cs[1], "$b"), c3: c(cs[2], "$c") });
+        this.g.draw("tr:" + tr.type, out, { A: A.tex, B: B.tex, p: k, d: v, asp: this.W / this.H, sh: Math.max(0, ["circle", "star", "heart", "diamond", "hex"].indexOf(tr.shape ?? "circle")), c0: c(tr.color, tr.type === "flash" ? "#ffffff" : tr.type === "cube" || tr.type === "flip" ? "#08090b" : "$fg"), c1: c(cs[0], "$a"), c2: c(cs[1], "$b"), c3: c(cs[2], "$c") });
         this.g.free(A, B);
       }
     }
@@ -243,6 +288,7 @@ export class Renderer {
     const sc = p.scenes[i];
     let out = this.g.target(this.W, this.H);
     if (!sc) return out;
+    tl = held(tl, sc.step);
     if (!o.transparent) {
       this.bx.setTransform(1, 0, 0, 1, 0, 0);
       this.bx.fillStyle = paint(this.bx, sc.bg ?? "$bg", p.palette, { x: 0, y: 0, w: this.W, h: this.H });
@@ -270,16 +316,19 @@ export class Renderer {
       const [a, b] = layerSpan(l, c.dur);
       const open = l.end == null || l.end >= c.dur - 1e-6;
       if (c.tl < a || (!open && c.tl >= b)) continue;
-      out = this.one(c, l, c.tl - a, b - a, out);
+      const t = held(c.tl - a, l.stop?.fps);
+      out = this.one(l.stop ? { ...c, tl: t + a, tc: c.tl } : c, l, t, b - a, out);
     }
     this.flush(out);
     return out;
   }
 
   private one(c: Ctx1, l: Layer, t: number, life: number, out: Target): Target {
-    const { p, env, tAbs } = c, g = this.g;
+    const { p, env, tAbs } = c, g = this.g, tk = keyTime(l, t);
     const m = modOf(p, l, t, life, tAbs, env);
-    const alpha = clamp(val(l.opacity, t, 1) * m.a);
+    const alpha = clamp(val(l.opacity, tk, 1) * m.a);
+    const cam = c.scene?.cam, dep = l.depth ?? 1;
+    if (cam?.dof !== undefined && dep !== 0) m.blur += Math.abs(dep - val(cam.focus, c.tc ?? c.tl, 1)) * Math.max(0, val(cam.dof, c.tc ?? c.tl, 0)) * Math.min(p.w, p.h) * 0.02;
     if (alpha <= 0.001) return out;
     const fx = (l.fx ?? []).filter((f) => f.on !== false);
     if (l.type === "adjust") {
@@ -294,7 +343,7 @@ export class Renderer {
       g.free(out, q);
       return r;
     }
-    const rx = val(l.rx, t, 0) + m.rx, ry = val(l.ry, t, 0) + m.ry;
+    const rx = val(l.rx, tk, 0) + m.rx, ry = val(l.ry, tk, 0) + m.ry;
     const blend = l.blend ?? "normal";
     const needGPU = fx.length > 0 || l.type === "gen" || Math.abs(rx) > 0.05 || Math.abs(ry) > 0.05 || !!l.matte || blend !== "normal" || m.blur > 0.4;
     if (!needGPU) {
@@ -345,6 +394,7 @@ export class Renderer {
       if (te < 0) continue;
       const al = i ? fxParam(echo!, "fade", t) ** i : 1;
       const mm = i ? modOf(c.p, l, te, life, c.tAbs, c.env) : m;
+      if (i) mm.s *= fxParam(echo!, "shrink", t) ** i;
       const cc = i ? { ...c, tl: c.tl - (t - te) } : c;
       if (l.type === "gen") this.gen(cc, l, te, life, mm, q, al);
       else {
@@ -420,16 +470,17 @@ export class Renderer {
     x.setTransform(this.s, 0, 0, this.s, 0, 0);
     x.transform(M.a, M.b, M.c, M.d, M.e, M.f);
     this.clipTo(x, l, t, m, b);
+    const tk = keyTime(l, t);
     switch (l.type) {
       case "text": drawText(x, l, p.palette, p.fonts, t, life, strSeed(l.id) % 9973); break;
-      case "shape": drawShape(x, m.trim < 1 ? { ...l, trim: { ...l.trim, to: m.trim * val(l.trim?.to, t, 1) } } : l, p.palette, t); break;
+      case "shape": drawShape(x, m.trim < 1 ? { ...l, trim: { ...l.trim, to: m.trim * val(l.trim?.to, tk, 1) } } : l, p.palette, tk); break;
       case "image": drawImageLayer(x, l, p.palette, p.fonts, env, t, life); break;
       case "particles": drawParticles(x, l, p.palette, t, p.w, p.h); break;
       case "chart": drawChart(x, l, p.palette, p.fonts, t); break;
       case "viz": drawViz(x, l, p.palette, env, tAbs); break;
       case "solid": {
         const k = Math.hypot(M.a, M.b) * this.s;
-        const img = renderSolid(l, p, t, b.w, b.h, Math.min(2, k));
+        const img = renderSolid(l, p, tk, b.w, b.h, Math.min(2, k));
         if (img) { x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, b.w, b.h); }
         break;
       }

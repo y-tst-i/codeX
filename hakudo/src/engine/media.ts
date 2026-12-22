@@ -2,14 +2,20 @@ import { arrange, songAt, type Part } from "../audio/arrange";
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
 import { spectrumAt } from "../audio/analyze";
 import { addCustomFont } from "./fonts";
+import { isKeyed, val } from "./ease";
 import { layerSpan, sceneStarts } from "./render";
-import type { AssetMeta, AudioSpec, Env, ImageLayer, Layer, Project } from "./types";
+import type { AssetMeta, AudioSpec, Env, ImageLayer, Layer, Num, Project } from "./types";
 
 interface VideoState { sink: CanvasSink; it: AsyncGenerator<{ canvas: HTMLCanvasElement | OffscreenCanvas; timestamp: number; duration: number }> | null; cur: { canvas: CanvasImageSource; t: number; d: number } | null; next: { canvas: CanvasImageSource; t: number; d: number } | null; done: boolean }
 export interface Asset { meta: AssetMeta; blob: Blob; img?: CanvasImageSource; pcm?: { ch: Float32Array[]; sr: number }; input?: Input; url?: string }
 
 const vidCanvas = (v: { canvas: HTMLCanvasElement | OffscreenCanvas; timestamp: number; duration: number }) => ({ canvas: v.canvas as CanvasImageSource, t: v.timestamp, d: v.duration });
 
+/** 速さがキーで変わる動画の、素材の中の時刻。速さ 0 で止め絵になる */
+export function played(speed: Num | undefined, t: number): number {
+  if (!isKeyed(speed)) return t * val(speed, 0, 1);
+  const n = Math.max(1, Math.ceil(t * 60)), h = t / n; let s = 0; for (let i = 0; i < n; i++) s += Math.max(0, val(speed, (i + 0.5) * h, 1)) * h; return s;
+}
 /** 素材（画像・動画・音・書体）を読み込んで持っておく所。描画と書き出しの両方から使う */
 export class Media {
   readonly assets = new Map<string, Asset>();
@@ -139,7 +145,7 @@ export class Media {
     const a = this.assets.get(l.src!); if (!a?.input) return;
     const key = l.src! + "|" + l.id; let v = this.vids.get(key);
     if (!v) { const tr = await a.input.getPrimaryVideoTrack(); if (!tr) return; const k = Math.min(1, this.vmax / Math.max(tr.displayWidth, tr.displayHeight)); v = { sink: new CanvasSink(tr, { width: Math.round(tr.displayWidth * k), height: Math.round(tr.displayHeight * k), fit: "fill", poolSize: 4 }), it: null, cur: null, next: null, done: false }; this.vids.set(key, v); }
-    const D = a.meta.dur ?? 1; let T = (l.from ?? 0) + tl * (l.speed ?? 1); T = Math.min((l.loopVideo !== false ? T % D : T) + 0.002, D - 0.001); // WebM などはコマの時刻をミリ秒に丸めているので、その分だけ先を見る
+    const D = a.meta.dur ?? 1; let T = (l.from ?? 0) + played(l.speed, tl); T = Math.min((l.loopVideo !== false ? T % D : T) + 0.002, D - 0.001); // WebM などはコマの時刻をミリ秒に丸めているので、その分だけ先を見る
     if (v.cur && T >= v.cur.t - 1e-4 && T < v.cur.t + v.cur.d + 1e-4) return;
     if (!v.it || !v.cur || T < v.cur.t || T > v.cur.t + 1.2) { await v.it?.return(undefined); v.it = v.sink.canvases(T) as VideoState["it"]; v.next = null; v.done = false; const f = await v.it!.next(); if (f.done || !f.value) { v.done = true; return; } v.cur = vidCanvas(f.value); }
     while (!v.done && T >= v.cur.t + v.cur.d - 1e-4) { const f = await v.it!.next(); if (f.done || !f.value) { v.done = true; v.it = null; break; } v.cur = vidCanvas(f.value); }

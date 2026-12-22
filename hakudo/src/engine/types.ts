@@ -4,6 +4,8 @@
  * 位置・大きさは画面のピクセル（左上が原点）、時間は秒。
  */
 
+import type { MorphTo } from "./path";
+
 export type EaseName =
   | "linear" | "hold"
   | "in" | "out" | "inOut"
@@ -40,7 +42,8 @@ export interface Move {
 }
 export type MoveType =
   | "none" | "fade" | "rise" | "drop" | "left" | "right" | "pop" | "scale" | "zoom" | "blur" | "spin"
-  | "flipX" | "flipY" | "wipeL" | "wipeR" | "wipeU" | "wipeD" | "iris" | "draw" | "stamp" | "swing" | "stretch";
+  | "flipX" | "flipY" | "wipeL" | "wipeR" | "wipeU" | "wipeD" | "iris" | "draw" | "stamp" | "swing" | "stretch"
+  | "bounce" | "leap" | "jelly";
 
 export type TextAnimType =
   | "none" | "fade" | "rise" | "drop" | "maskUp" | "maskDown" | "maskSide" | "blur" | "pop" | "type" | "scramble"
@@ -59,13 +62,13 @@ export interface TextAnim {
 }
 
 /** 表示中ずっと続く動き */
-export interface Loop { type: "none" | "float" | "sway" | "spin" | "pulse" | "beat" | "beatShake" | "beatFlash" | "wiggle"; amt?: number; speed?: number; phase?: number }
+export interface Loop { type: "none" | "float" | "sway" | "spin" | "pulse" | "beat" | "beatShake" | "beatFlash" | "wiggle" | "hop" | "heart"; amt?: number; speed?: number; phase?: number }
 
 export interface Fx { type: FxType; on?: boolean; [param: string]: Num | string | boolean | undefined }
 export type FxType =
   | "blur" | "dirBlur" | "zoomBlur" | "glow" | "shadow" | "rgbShift" | "glitch" | "grain" | "halftone" | "riso"
   | "roughen" | "displace" | "wave" | "pixelate" | "adjust" | "duotone" | "tint" | "vignette" | "scanlines"
-  | "posterize" | "lens" | "sweep" | "paper" | "outline" | "mirror" | "echo";
+  | "posterize" | "lens" | "sweep" | "paper" | "outline" | "mirror" | "echo" | "goo";
 
 export interface Clip { type: "rect" | "ellipse"; x: Num; y: Num; w: Num; h: Num; r?: Num; invert?: boolean }
 
@@ -95,14 +98,30 @@ export interface LayerBase {
   /** この id のレイヤーの形で抜く */
   matte?: string; matteInvert?: boolean;
   parent?: string;
+  /** 親の動きに何秒遅れてついていくか */
+  lag?: number;
+  /** 道に沿って動く。d は x,y を原点にした SVG のパス（px）。p は道のり 0〜1。turn は進む向きに回すか（既定は回す） */
+  along?: { d: string; p?: Num; turn?: boolean };
+  /** コマ打ち。1秒に fps コマだけ絵を変える。jit は1コマごとの置きずれの強さ */
+  stop?: { fps: number; jit?: number };
+  /** 慣性。横に動いて止まると、基準点を軸に遅れて揺れる */
+  drag?: { amt?: number; hz?: number };
+  /** キーで付けた動きを、dur 秒ごとにくり返す・往復する */
+  cycle?: { type: "loop" | "pingpong"; dur: number };
 }
+
+/** 出たあともずっと続く、文字ごとの動き */
+export interface TextLoop { type: "wave" | "boil" | "hop"; amt?: number; speed?: number; gap?: number }
+/** 文字を線に沿わせる。arc の amt は曲げの強さ（-1〜1）、wave は高さ、off は道のりのずれ（1で1周）、speed は流れる速さ、fill は道いっぱいにくり返す */
+export interface TextCurve { type: "arc" | "circle" | "wave" | "path"; amt?: Num; r?: number; n?: number; d?: string; off?: Num; speed?: number; fill?: boolean }
 
 export interface TextLayer extends LayerBase {
   type: "text";
   text: string;
   /** "$head" "$body" "$num" か書体名 */
   font?: string;
-  weight?: number;
+  /** 太さ。キーを打つと、太さが連続で変わる書体（内蔵書体・Noto・Inter など）では滑らかに変わる */
+  weight?: Num;
   size?: Num;
   color?: Fill;
   align?: "left" | "center" | "right";
@@ -130,6 +149,7 @@ export interface TextLayer extends LayerBase {
   /** 数字が増えていく表示。text の中の {n} に入る */
   count?: { from: number; to: number; dur?: number; delay?: number; dec?: number; sep?: boolean; ease?: Ease };
   tin?: TextAnim; tout?: TextAnim;
+  tloop?: TextLoop; curve?: TextCurve;
 }
 
 export type ShapeKind =
@@ -152,6 +172,8 @@ export interface ShapeLayer extends LayerBase {
   repeat?: { n: number; dx?: Num; dy?: Num; rot?: Num; scale?: Num; fade?: Num; gap?: number; cols?: number; radial?: number };
   seed?: number;
   wobble?: number;
+  /** 形を次々に変える。p を書くと、キーで進み具合（0,1,2…）を決められる */
+  morph?: { to: MorphTo[]; at?: number; hold?: number; dur?: number; ease?: Ease; loop?: boolean; colors?: Color[]; p?: Num };
   shadow?: { color: Color; blur?: number; x?: number; y?: number };
 }
 
@@ -172,7 +194,7 @@ export interface ImageLayer extends LayerBase {
   sample?: "photo" | "dash" | "chat" | "shop" | "map" | "feed" | "site";
   shadow?: { color: Color; blur?: number; x?: number; y?: number };
   /** 動画素材の始点・速さ・繰り返し */
-  from?: number; speed?: number; loopVideo?: boolean;
+  from?: number; speed?: Num; loopVideo?: boolean;
 }
 
 export type GenKind =
@@ -192,10 +214,14 @@ export interface ParticleLayer extends LayerBase {
   colors?: Color[]; n?: number; size?: number; speed?: number; w?: number; h?: number; seed?: number;
 }
 
+export interface ChartRow { label: string; value: number; hi?: boolean; v2?: number; parts?: number[]; x?: number; y?: number; from?: number; to?: number }
 export interface ChartLayer extends LayerBase {
   type: "chart";
-  kind: "bar" | "hbar" | "line" | "area" | "ring" | "progress" | "dots";
-  data: { label: string; value: number; hi?: boolean }[];
+  kind: "bar" | "hbar" | "line" | "area" | "ring" | "progress" | "dots" | "radar" | "gauge" | "stack" | "picto" | "scatter" | "bubble" | "combo" | "heat" | "funnel" | "gantt" | "treemap";
+  /** v2 は比べる値（レーダー・複合）、parts は内訳（帯・ヒートマップ）、x,y は位置（散布・バブル）、from,to は期間（ガント） */
+  data: ChartRow[];
+  /** 内訳や比べる値の名前 */
+  series?: string[];
   w?: number; h?: number;
   color?: Color; hi?: Color; ink?: Color; font?: string; fsize?: number;
   unit?: string; max?: number; dec?: number; dur?: number; gap?: number; r?: number; labels?: boolean; values?: boolean; ease?: Ease; thick?: number;
@@ -227,9 +253,12 @@ export type LayerType = Layer["type"];
 
 export type TransType =
   | "cut" | "fade" | "dip" | "push" | "slide" | "wipe" | "softWipe" | "iris" | "zoom" | "whip" | "glitch" | "noise" | "blinds"
-  | "bands" | "flash" | "leak" | "spin" | "mosaic" | "warp" | "clock" | "diagonal" | "tiles" | "ink" | "print" | "stretch";
+  | "bands" | "flash" | "leak" | "spin" | "mosaic" | "warp" | "clock" | "diagonal" | "tiles" | "ink" | "print" | "stretch"
+  | "cube" | "flip" | "page" | "shatter" | "liquid" | "hole" | "split";
 export interface Transition {
   type: TransType;
+  /** 丸く開く時の形 */
+  shape?: "circle" | "star" | "heart" | "diamond" | "hex";
   dur?: number;
   dir?: "l" | "r" | "u" | "d";
   ease?: Ease;
@@ -245,6 +274,10 @@ export interface Camera {
   hand?: number;
   /** 拍で寄る強さ */
   beat?: number;
+  /** ピントを合わせる奥行き（depth の値）と、外れた物のぼけの強さ */
+  focus?: Num; dof?: Num;
+  /** 主役（depth 1）の大きさを変えずに、奥を大きく手前を小さくする */
+  dolly?: Num;
   shake?: { at: number; amt: number; dur?: number }[];
 }
 
@@ -255,6 +288,8 @@ export interface Scene {
   id: string;
   name?: string;
   dur: number;
+  /** 場面ぜんぶをコマ打ちにする（1秒のコマ数） */
+  step?: number;
   bg?: Fill;
   layers: Layer[];
   trans?: Transition;

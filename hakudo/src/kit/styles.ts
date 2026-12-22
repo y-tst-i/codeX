@@ -1,4 +1,5 @@
 import type { Layer } from "../engine/types";
+import { MORE_STYLES } from "./styles2";
 import { box, circ, flat, inset, keys, line, on, steps, to, txt, type Box, type C, type Ground, type Style } from "./core";
 
 const label = (c: C, k: Ground, text: string, x: number, y: number, align: "left" | "center" | "right", size: number, delay: number, o = {}) =>
@@ -402,6 +403,6 @@ const rosen: Style = {
   s: { title: "bong", move: "swish_soft", pop: "select", data: "tap_tone", trans: ["whoosh_soft", "swoosh_out"], end: "confirm2", hit: "boom_short" }
 };
 
-export const STYLES: Style[] = [studio, swiss, mincho, riso, pop, cinema, tech, kami, onban, rosen];
+export const STYLES: Style[] = [studio, swiss, mincho, riso, pop, cinema, tech, kami, onban, rosen, ...MORE_STYLES];
 export const styleOf = (id: string | undefined): Style => STYLES.find((s) => s.id === id) ?? swiss;
 export { inset };
