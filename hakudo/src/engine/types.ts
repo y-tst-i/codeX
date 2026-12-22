@@ -265,7 +265,8 @@ export interface Scene {
 export interface Palette { bg: string; fg: string; a: string; b: string; c: string; d: string }
 export interface FontSet { head: string; body: string; num: string; headWeight?: number; bodyWeight?: number }
 
-export interface SfxCue { id: string; t: number; sound: string; vol?: number; pan?: number; rate?: number }
+/** sc（シーンの id）があれば t はそのシーンの頭からの秒。無ければ動画の頭からの秒。音の「合わせどころ」が t に来る */
+export interface SfxCue { id: string; t: number; sc?: string; sound: string; vol?: number; pan?: number; rate?: number }
 export interface Voice { id: string; src: string; t: number; vol?: number; from?: number; dur?: number; text?: string }
 export interface Caption { id: string; t: number; end: number; text: string }
 

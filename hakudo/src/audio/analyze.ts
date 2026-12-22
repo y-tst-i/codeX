@@ -97,14 +97,19 @@ export function analyze(chs: Float32Array[], sr: number, hint?: number): Analysi
     let A = 0, B = 0; for (let i = 0; i < n; i++) { A += (k[i]! - mk) * (beats[i]! - mt); B += (k[i]! - mk) ** 2; }
     const per = A / B, t0 = mt - per * mk, err = Math.sqrt(beats.reduce((s, b, i) => s + (b - (t0 + per * k[i]!)) ** 2, 0) / n);
     if (err < 0.045) {
-      const len = src.length / sr, first = t0 - Math.floor(t0 / per) * per;
-      beats = []; for (let t = first; t < len; t += per) beats.push(t);
+      const len = src.length / sr; let first = t0 - Math.floor(t0 / per) * per; if (per - first < 0.05) first -= per;
+      beats = []; for (let i = 0; first + i * per < len; i++) beats.push(Math.max(0, first + i * per));
       bpm = 60 / per;
     }
   }
   const tot = Array.from({ length: 4 }, () => 0);
   beats.forEach((b, i) => { const f = Math.round(((b - lat) * r) / hop); for (let d = -2; d <= 2; d++) tot[i % 4]! += (low[f + d] ?? 0) + 0.4 * (o[f + d] ?? 0); });
-  const bar = tot.indexOf(Math.max(...tot));
+  // 曲の切り替わりは小節の頭に来やすく、作った曲はたいてい頭の拍から始まる。その2つも手がかりにする
+  const jump = [0, 0, 0, 0];
+  for (let i = 4; i + 4 < beats.length; i++) { const e = (a: number, b: number) => { let s = 0, n = 0; for (let f = Math.round((a * r) / hop); f < (b * r) / hop && f < F; f++) { s += lev[f]!; n++; } return n ? s / n : 0; }; const p = e(beats[i - 4]!, beats[i]!), q = e(beats[i]!, beats[i + 4]!); jump[i % 4]! += Math.abs(q - p) ** 2; }
+  const nT = Math.max(...tot) || 1, nJ = Math.max(...jump) || 1;
+  const sc = tot.map((v, i) => v / nT + 0.45 * (jump[i]! / nJ) + (i === 0 && (beats[0] ?? 9) < 0.12 ? 0.3 : 0));
+  const bar = sc.indexOf(Math.max(...sc));
   const step = Math.max(1, Math.round(0.05 * fps)), level = new Float32Array(Math.ceil((src.length / sr) * 20) + 1);
   let mx = 1e-6; for (let i = 0; i < level.length; i++) { let s = 0; for (let k = 0; k < step; k++) s = Math.max(s, lev[Math.round(i * 0.05 * fps) + k] ?? 0); level[i] = s; mx = Math.max(mx, s); }
   for (let i = 0; i < level.length; i++) level[i]! /= mx;

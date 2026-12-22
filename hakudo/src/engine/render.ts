@@ -7,7 +7,7 @@ import { drawText, layoutText } from "./text";
 import { noise1, strSeed } from "./rng";
 import { renderSolid } from "./solid";
 import { captionLayer } from "./captions";
-import type { Blend, Env, Fx, Layer, Move, Project, Scene, TextLayer } from "./types";
+import type { Blend, Env, Fx, Layer, Move, Project, Scene, SfxCue, TextLayer } from "./types";
 
 const BLEND: Record<Blend, number> = { normal: 0, multiply: 1, screen: 2, overlay: 3, add: 4, softLight: 5, hardLight: 6, difference: 7, darken: 8, lighten: 9, colorDodge: 10 };
 const D = Math.PI / 180;
@@ -18,6 +18,11 @@ export function sceneStarts(p: Project): number[] {
   let t = 0;
   for (const s of p.scenes) { out.push(t); t += s.dur; }
   return out;
+}
+/** 効果音の時刻を動画の時間に直す */
+export function cueTimes(p: Project): (SfxCue & { at: number })[] {
+  const st = sceneStarts(p), m = new Map(p.scenes.map((s, i) => [s.id, st[i]!]));
+  return p.audio.sfx.filter((c) => !c.sc || m.has(c.sc)).map((c) => ({ ...c, at: c.t + (c.sc ? m.get(c.sc)! : 0) })).sort((a, b) => a.at - b.at);
 }
 export const duration = (p: Project): number => p.scenes.reduce((s, x) => s + x.dur, 0);
 export function sceneAt(p: Project, t: number): number {
