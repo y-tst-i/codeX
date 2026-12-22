@@ -7,7 +7,7 @@ description: モーショングラフィックスの動画を、監督から仕�
 
 依頼した人は、一言頼んで、できた物を見て、感想を言うだけ。**監督・構成・言葉・文字の見せ方・カメラ・色・音の指示まで、全部をここで決めて仕上げる。** 編集画面での作業を相手に頼まない。
 
-渡す物は、開けばすぐ再生でき、MP4 に書き出せる HTML と、その動画専用の曲を作るための指示書。
+渡す物は、開けばすぐ再生でき、MP4 に書き出せる HTML（環境があれば MP4 も）。曲も、できるだけここで作って入れてから渡す。
 
 ## 手順
 
@@ -29,48 +29,45 @@ description: モーショングラフィックスの動画を、監督から仕�
    node scripts/hakudo.mjs check /tmp/story.json
    ```
 
-5. **見せ場を作り込む。** `scene` で見せ場の中身を見て、カメラ・文字・見た目を `tune` で直す（書き方は direction.md の3）。
-
-6. **並べて見て、直す**（Playwright と Chromium がある環境だけ）。1段に1場面、時間順に4コマ並ぶ。direction.md の4の順に見て、いちばん弱い場面を必ず1つは直し、もう一度見る。
+5. **この動画専用の曲を頼む。** `references/song.md` を読み、上から順に使えるやり方で ACE-Step v1.5 XL に作らせる。まず1回だけ次を試す。数秒で断られたら、ブラウザを動かす道具で作る。できるまでの間に 6 を進める。どれも使えなければ、内蔵の仮の曲のまま先へ進む。
 
    ```bash
-   node scripts/render.mjs /tmp/story.json /tmp/sheet.png --sheet --per 4
+   node scripts/hakudo.mjs compose /tmp/story.json /tmp/song.mp3
    ```
 
-7. **渡す物を作る。** ffmpeg もある環境なら MP4 も作る。1080p・30秒で数分かかる（計算だけで描くため）。
+6. **見せ場を作り込む。** `scene` で見せ場の中身を見て、カメラ・文字・見た目を `tune` で直す（書き方は direction.md の3）。
+
+7. **曲を入れる。** 拍を調べて、場面の切れ目を曲に合わせる。何曲かあれば、合う1曲を選ぶ。この後は `/tmp/with-song.json` を使う。曲が無ければ飛ばす。
 
    ```bash
-   node scripts/hakudo.mjs html /tmp/story.json 動画名.html
+   node scripts/hakudo.mjs music /tmp/story.json /tmp/song1.mp3 /tmp/with-song.json
+   ```
+
+8. **並べて見て、直す**（Playwright と Chromium がある環境だけ）。1段に1場面、時間順に4コマ並ぶ。direction.md の4の順に見て、いちばん弱い場面を必ず1つは直し、もう一度見る。直すのは元の台本（`/tmp/story.json`）で、直したら 7 をやり直す。
+
+   ```bash
+   node scripts/render.mjs /tmp/with-song.json /tmp/sheet.png --sheet --per 4
+   ```
+
+9. **渡す物を作る。** ffmpeg もある環境なら MP4 も作る。1080p・30秒で数分かかる（計算だけで描くため）。
+
+   ```bash
+   node scripts/hakudo.mjs html /tmp/with-song.json 動画名.html
    ```
 
    ```bash
-   node scripts/hakudo.mjs song /tmp/story.json 曲の指示.txt
+   node scripts/render.mjs /tmp/with-song.json 動画名.mp4
    ```
 
-   ```bash
-   node scripts/render.mjs /tmp/story.json 動画名.mp4
-   ```
+   HTML は約12MB。中身を読み上げたり、本文に貼ったりしない。Playwright が無い・動かない時は 8 と MP4 を飛ばし、「中を見て確かめてはいない」と正直に伝える。無理に入れようとしない。
 
-   HTML は約12MB。中身を読み上げたり、本文に貼ったりしない。Playwright が無い・動かない時は 6 と MP4 を飛ばし、「中を見て確かめてはいない」と正直に伝える。無理に入れようとしない。
+10. **伝えること**は短く。
+    - 何秒の、どんな狙いの動画か。見せ場はどこか（1〜2文）
+    - 差し替えてほしい所（○○）
+    - 曲：専用の曲を入れたか、仮の曲か。仮の曲なら、何があれば専用の曲にできるかを1つだけ
+    - 感想を言葉で返せば直すこと
 
-8. **伝えること**は短く。
-   - 何秒の、どんな狙いの動画か。見せ場はどこか（1〜2文）
-   - 差し替えてほしい所（○○）
-   - 曲：今は仮の曲。`曲の指示.txt` の中身を ACE-Step v1.5 XL に貼り、できた曲をここに送れば、動画に合わせて入れること
-   - 感想を言葉で返せば直すこと
-
-## 曲を受け取った時
-
-拍を調べて、場面の切れ目を曲に合わせる。セリフがある時は、曲を先に入れてから声を入れる。
-
-```bash
-node scripts/hakudo.mjs music /tmp/story.json 曲.mp3 /tmp/with-song.json
-```
-
-できた `/tmp/with-song.json` を、台本と同じように 6〜7 に通す。場面の長さが変わるので、一覧は見直す。台本を後で直した時は、`music` をやり直す。
-mp3 などを読むには ffmpeg が要る。無い時は、WAV で受け取るか、HAKUDO の「音 → 指示書を開く → できた曲を読み込む」を案内する。
-
-専用の曲を作らない時も、内蔵の9曲は商用利用でき、表記もいらないので、そのまま使える。モデルは ACE-Step v1.5 XL を案内し、ほかの有料の曲作りサービスを勝手に使わない。
+mp3 などを読むには ffmpeg が要る。無い時は、WAV で受け取るか、HAKUDO の「音 → 指示書を開く → できた曲を読み込む」を案内する。内蔵の9曲も商用利用でき、表記もいらないので、そのまま使える。
 
 ## 感想をもらった時
 
@@ -87,7 +84,7 @@ direction.md の5を引いて、原因を1つに絞って直し、直した物�
 ## セリフ・語りが要る時
 
 場面に `"say"` を書く。1行が1つの声。人物は「母：おはよう」。頼まれていなければ書かない。
-声は本人のパソコンの AivisSpeech で作るので、チャットの中では作れない。`say` を書いた HTML を渡し、次のように伝える：
+声は本人のパソコンの AivisSpeech で作る。ブラウザを動かす道具があれば、ここから頼んで受け取れる（song.md の6）。曲を先に入れてから、声を入れる。道具が無ければ、`say` を書いた HTML を渡し、次のように伝える：
 「HAKUDO起動.bat で開いた HAKUDO に、この HTML を放り込み、『音 → 吹き込み → まとめて吹き込む』を押すと声が入ります」。
 本人が書き出した WAV を渡してくれた時は、ここで入れられる（場面の長さも合う）。`lines` は読み上げる文だけを取り出す。
 
@@ -113,9 +110,9 @@ node scripts/hakudo.mjs voice /tmp/story.json /tmp/voiced.json --wav 音声の�
 node scripts/hakudo.mjs layers
 ```
 
-効果音の id は `list sfx`、書体は `list fonts` で見られる。
+効果音135種の id は `list sfx`、書体は `list fonts` で見られる。雨・街・人混みのような環境音は入っていない。要る時は、本人の素材を `assets` で受け取る。
 
 ## 作った物を直す時
 
-- 台本から直す：同じ JSON を書き換えて 4〜7 をやり直す。
+- 台本から直す：同じ JSON を書き換えて 4 と 6〜9 をやり直す。曲は作り直さず、同じ曲を 7 で入れ直す。
 - 本人が編集したファイルを直す：HAKUDO のメニュー「作品データをコピー」の JSON を受け取る。`check 受け取った.json 出力.json` で読み、頼まれた所だけを変える。全体を書き直さない（本人の手直しが消えるため）。

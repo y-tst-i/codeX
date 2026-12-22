@@ -7,7 +7,7 @@ HAKUDO で作った動画は、仕事にも自由に使えます。内蔵の素�
 | 物 | 出どころ | 条件 |
 |---|---|---|
 | 効果音（録音した物） | [Kenney](https://kenney.nl) の効果音集から選び、長さ・音量・当たりの位置を整えた物 | CC0 1.0。表記不要 |
-| 効果音（合成した物） | [earshot](https://github.com/Leonxlnx/earshot) v0.4.0 で描画した物と、このツールのために計算で作った物 | earshot は MIT License © 2026 Leon Lin。できた音は用途を問わず使える |
+| 効果音（合成した物） | [earshot](https://github.com/Leonxlnx/earshot) v0.4.0 で計算して作った物。木・金属・扉・布の4つは、Kenney の録音と重ねてある | earshot は MIT License © 2026 Leon Lin。できた音は用途を問わず使える |
 | 内蔵の9曲 | [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) で作り、小節の頭で切って音量をそろえた物 | モデルは MIT License。できた曲は商用利用できる |
 
 画面から案内している ACE Music（acemusic.ai）は別のサービスです。v1.5 系で作った曲は無料プランでも商用利用でき表記不要、というのは 2026年12月に[規約](https://acemusic.ai/terms)で確かめた内容です。使う前に、最新の規約を見てください。

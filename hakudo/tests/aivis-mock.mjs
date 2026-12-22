@@ -14,7 +14,7 @@ export async function aivis(port = 10101) {
     if (q.method === "OPTIONS") { r.writeHead(200, H); r.end(); return; }
     const c = []; q.on("data", (x) => c.push(x)); q.on("end", () => {
       const json = (x) => { r.writeHead(200, { ...H, "content-type": "application/json" }); r.end(JSON.stringify(x)); }, body = Buffer.concat(c).toString();
-      if (u.pathname === "/version") json("1.2.0"); else if (u.pathname === "/speakers") json([{ name: "まお", speaker_uuid: "a", styles: [{ name: "ノーマル", id: 888753760, type: "talk" }, { name: "あまあま", id: 888753762, type: "talk" }] }, { name: "コハク", speaker_uuid: "b", styles: [{ name: "ノーマル", id: 1878365376, type: "talk" }] }]);
+      if (u.pathname === "/docs") { r.writeHead(200, { "content-type": "text/html" }); r.end("<title>AivisSpeech Engine</title>"); } else if (u.pathname === "/version") json("1.2.0"); else if (u.pathname === "/speakers") json([{ name: "まお", speaker_uuid: "a", styles: [{ name: "ノーマル", id: 888753760, type: "talk" }, { name: "あまあま", id: 888753762, type: "talk" }] }, { name: "コハク", speaker_uuid: "b", styles: [{ name: "ノーマル", id: 1878365376, type: "talk" }] }]);
       else if (u.pathname === "/audio_query") json({ accent_phrases: [], speedScale: 1, intonationScale: 1, tempoDynamicsScale: 1, pitchScale: 0, volumeScale: 1, prePhonemeLength: 0.1, postPhonemeLength: 0.1, outputSamplingRate: 44100, outputStereo: false, kana: u.searchParams.get("text") });
       else if (u.pathname === "/synthesis") { const x = JSON.parse(body); log.push({ id: Number(u.searchParams.get("speaker")), text: x.kana, speed: x.speedScale }); r.writeHead(200, { ...H, "content-type": "audio/wav" }); r.end(fakeWav(x.kana, x.speedScale)); } else { r.writeHead(404, H); r.end(); }
     });
