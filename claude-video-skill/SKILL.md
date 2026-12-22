@@ -5,6 +5,8 @@ description: コードで作る動画(HyperFrames・three.js・Canvas・ffmpeg)�
 
 # 動画づくり — 入口はこのファイルだけ
 
+> **文字・図形・立体・音で見せる動画（モーショングラフィックス）は、まず [`../hakudo/`](../hakudo/README.md) を使う。** 台本から動画を組み立て、画面で直して MP4 に書き出すところまで1つにまとまっている。Claude のチャット用のスキルもそこで作れる。このフォルダは、HyperFrames などで1本ずつコードを書いて作る時の資料と、これまでの試験の記録として残している。
+
 他の資料と食い違ったら、**このファイルの §2 が正**。過去の本体と実験の記録は `archive/`(普段は読まない)。
 文中の `../docs/sound-upgrade/` は**リポジトリ直下の `../docs/sound-upgrade/`**(このフォルダの1つ上。`claude-video-skill/docs/` ではない)。
 
