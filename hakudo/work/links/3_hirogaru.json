@@ -1,0 +1,127 @@
+{
+"name": "広がる",
+"style": "pop",
+"bpm": 120,
+"song": null,
+"scenes": [
+{
+"recipe": "title",
+"beats": 4,
+"ground": 0,
+"slots": {
+"kicker": "3日間だけ",
+"title": "冬の\n大感謝祭",
+"sub": "ぜんぶ、この冬いちばんの値段。",
+"hero": "0",
+"v": "0"
+},
+"tune": {
+"add": [
+{
+"id": "nedan",
+"tag": "hero",
+"type": "text",
+"text": "全品\n特価",
+"x": 1447,
+"y": 540,
+"size": 199,
+"lh": 1.02,
+"align": "center",
+"font": "$head",
+"weight": 900,
+"color": "#ffffff",
+"rot": -8,
+"stroke": {
+"color": "$fg",
+"w": 22
+},
+"in": {
+"type": "stamp",
+"dur": 0.3,
+"delay": 0.25
+}
+}
+]
+}
+},
+{
+"layers": [
+{
+"id": "a",
+"type": "text",
+"text": "毛布も、\n靴下も。",
+"x": 880,
+"y": 540,
+"size": 270,
+"font": "$head",
+"color": "#ffffff",
+"tin": {
+"type": "pop",
+"by": "char",
+"dur": 0.3,
+"gap": 0.035
+},
+"stroke": {
+"color": "$fg",
+"w": 30
+}
+},
+{
+"id": "dot",
+"type": "shape",
+"shape": "ellipse",
+"x": 1690,
+"y": 900,
+"w": 230,
+"h": 230,
+"fill": "$bg",
+"in": {
+"type": "pop",
+"delay": 0.5
+}
+}
+],
+"bg": "$a",
+"beats": 4,
+"link": [
+{
+"from": "hero",
+"to": "bg"
+}
+]
+},
+{
+"layers": [
+{
+"id": "a",
+"type": "text",
+"text": "全品、特価！",
+"x": 960,
+"y": 540,
+"size": 280,
+"font": "$head",
+"color": "$a",
+"tin": {
+"type": "pop",
+"by": "char",
+"dur": 0.3,
+"gap": 0.035
+},
+"stroke": {
+"color": "$fg",
+"w": 26
+}
+}
+],
+"bg": "$bg",
+"beats": 4,
+"link": [
+{
+"from": "dot",
+"to": "bg"
+}
+],
+"ground": 0
+}
+]
+}

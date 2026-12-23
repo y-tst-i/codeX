@@ -8,6 +8,7 @@ export const L_ANIM: Record<TextAnimType, string> = { none: "なし", fade: "ふ
 export const L_MOVE: Record<MoveType, string> = { none: "なし", fade: "ふわっと", rise: "下から", drop: "上から", left: "左から", right: "右から", pop: "はずむ", scale: "大きくなる", zoom: "寄ってくる", blur: "ぼけから", spin: "回って", flipX: "縦にめくる", flipY: "横にめくる", wipeL: "左からぬぐう", wipeR: "右からぬぐう", wipeU: "上へぬぐう", wipeD: "下へぬぐう", iris: "丸く開く", draw: "線を描く", stamp: "判を押す", swing: "揺れて止まる", stretch: "のびる", bounce: "落ちて弾む", leap: "溜めて飛び込む", jelly: "ぷるんと出る" };
 export const L_TLOOP = { wave: "波うつ", boil: "手描きのゆれ", hop: "順に跳ねる" } as const;
 export const L_CURVE = { arc: "弓なり", circle: "円に沿う", wave: "波に沿う", path: "道に沿う" } as const;
+export const L_LINK = { move: "運ぶ", morph: "変わる", fill: "広がる" } as const;
 export const L_OPEN = { circle: "丸", star: "星", heart: "ハート", diamond: "ひし形", hex: "六角" } as const;
 export const L_LOOP = { none: "なし", float: "ただよう", sway: "ゆれる", spin: "回り続ける", pulse: "ふくらむ", beat: "拍ではずむ", beatShake: "拍でふるえる", beatFlash: "拍で光る", wiggle: "小刻み", hop: "弾み続ける", heart: "鼓動" } as const;
 export const L_TRANS: Record<TransType, string> = { cut: "切り替え", fade: "重ねる", dip: "色をはさむ", push: "押し出す", slide: "めくる", wipe: "ぬぐう", softWipe: "にじんでぬぐう", iris: "丸く開く", zoom: "寄って次へ", whip: "振り抜く", glitch: "乱れる", noise: "溶ける", blinds: "ブラインド", bands: "色の帯", flash: "光る", leak: "光漏れ", spin: "回る", mosaic: "モザイク", warp: "ゆがむ", clock: "時計回り", diagonal: "ななめ", tiles: "タイル", ink: "インク", print: "網点", stretch: "のびる", cube: "立方体", flip: "札を裏返す", page: "紙をめくる", shatter: "ガラスが割れる", liquid: "液体が流れ込む", hole: "穴を抜ける", split: "扉が開く" };

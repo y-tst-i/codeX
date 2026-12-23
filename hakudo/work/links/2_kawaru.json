@@ -1,0 +1,140 @@
+{
+"name": "変わる",
+"style": "kami",
+"bpm": 110,
+"song": null,
+"scenes": [
+{
+"layers": [
+{
+"id": "moon",
+"type": "shape",
+"shape": "moon",
+"x": 1330,
+"y": 470,
+"w": 430,
+"h": 430,
+"fill": "#ffe9a8",
+"in": {
+"type": "rise",
+"dur": 0.6
+}
+},
+{
+"id": "a",
+"type": "text",
+"text": "夜は、\nゆっくり。",
+"x": 190,
+"y": 560,
+"size": 170,
+"font": "$head",
+"color": "#fff6e4",
+"tin": {
+"type": "rise",
+"by": "char",
+"dur": 0.5,
+"gap": 0.04
+},
+"ax": 0,
+"align": "left"
+}
+],
+"bg": "#1d2f5c",
+"beats": 4
+},
+{
+"layers": [
+{
+"id": "sun",
+"type": "shape",
+"shape": "ellipse",
+"x": 960,
+"y": 760,
+"w": 640,
+"h": 640,
+"fill": "#ff8a3c"
+},
+{
+"id": "a",
+"type": "text",
+"text": "朝は、光で。",
+"x": 960,
+"y": 235,
+"size": 170,
+"font": "$head",
+"color": "#3a2a1c",
+"tin": {
+"type": "rise",
+"by": "char",
+"dur": 0.5,
+"gap": 0.04
+}
+}
+],
+"bg": "#ffe7bd",
+"beats": 4,
+"link": [
+{
+"from": "moon",
+"to": "sun",
+"kind": "morph"
+}
+]
+},
+{
+"layers": [
+{
+"id": "btn",
+"type": "shape",
+"shape": "rect",
+"x": 960,
+"y": 735,
+"w": 620,
+"h": 150,
+"r": 75,
+"fill": "#ff8a3c"
+},
+{
+"id": "a",
+"type": "text",
+"text": "光で起こす目覚まし時計",
+"x": 960,
+"y": 360,
+"size": 132,
+"font": "$head",
+"color": "#3a2a1c",
+"tin": {
+"type": "rise",
+"by": "char",
+"dur": 0.45,
+"gap": 0.02
+}
+},
+{
+"id": "b",
+"type": "text",
+"text": "予約する",
+"x": 960,
+"y": 735,
+"size": 74,
+"font": "$head",
+"color": "#ffffff",
+"tin": {
+"type": "fade",
+"dur": 0.3,
+"delay": 0.45
+}
+}
+],
+"bg": "#fffaf0",
+"beats": 4,
+"link": [
+{
+"from": "sun",
+"to": "btn",
+"kind": "morph"
+}
+]
+}
+]
+}

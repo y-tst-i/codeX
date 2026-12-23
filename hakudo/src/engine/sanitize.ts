@@ -5,7 +5,7 @@ import { GEN, TR } from "./glsl";
 
 import { MORE_CHARTS } from "./charts";
 import { uid } from "./rng";
-import type { BuiltAt, Ease, Fx, Key, Layer, Move, Narr, Num, Palette, Project, Scene, TextAnim, Transition, Music } from "./types";
+import type { BuiltAt, Ease, Fx, Key, Layer, Link, Move, Narr, Num, Palette, Project, Scene, TextAnim, Transition, Music } from "./types";
 
 /**
  * 読み込んだ JSON を必ず描ける形に直す。AI が書いた物や手で直した物は、
@@ -134,7 +134,7 @@ export class Fixer {
       else { this.note(`レイヤーの種類「${ty}」は無いので外しました`); return null; }
     }
     o.id = this.id(o.id, "l");
-    if (o.name !== undefined && typeof o.name !== "string") delete o.name;
+    if (o.name !== undefined && typeof o.name !== "string") delete o.name; if (o.tag !== undefined) { if (typeof o.tag === "string" && o.tag.trim()) o.tag = o.tag.trim().slice(0, 40); else delete o.tag; }
     if (o.start !== undefined) o.start = num(o.start, 0, -3600, 3600);
     if (o.end !== undefined && o.end !== null) { o.end = num(o.end, 1e6, 0, 3600); if ((o.end as number) <= ((o.start as number) ?? 0)) { this.note("終わりが始まりより前のレイヤーを、最後まで表示に直しました"); o.end = null; } }
     const BIG = Math.max(W, H) * 8;
@@ -212,6 +212,12 @@ export class Fixer {
   }
   private cols(o: Obj): void { if (o.colors === undefined) return; const c = Array.isArray(o.colors) ? o.colors.filter(isColor) : []; if (c.length) o.colors = c; else delete o.colors; }
 
+  links(x: unknown): Link[] {
+    return (Array.isArray(x) ? x : []).filter(isObj).slice(0, 8).flatMap((q): Link[] => {
+      if (typeof q.from !== "string" || !q.from || (typeof q.to !== "string" && q.kind !== "fill")) return []; const o: Link = { from: q.from.slice(0, 80), to: q.kind === "fill" ? "bg" : String(q.to).slice(0, 80) }, e = fixEase(q.ease);
+      if (q.kind !== undefined) o.kind = this.pick(q.kind, ["move", "morph", "fill"] as const, "move", "つなぎ方"); for (const [k, a, b] of [["dur", 0.1, 5], ["lead", 0, 1], ["arc", -2, 2], ["spin", -10, 10]] as const) if (q[k] !== undefined) o[k] = num(q[k], 0, a, b); if (e) o.ease = e; return [o];
+    });
+  }
   trans(x: unknown): Transition | undefined {
     if (typeof x === "string") x = { type: x };
     if (!isObj(x)) return undefined;
@@ -230,7 +236,7 @@ export class Fixer {
     for (const l of (Array.isArray(x.layers) ? x.layers : []).slice(0, 120)) { const q = this.layer(l, W, H); if (q) s.layers.push(q); }
     const ids = new Set(s.layers.map((l) => l.id));
     for (const l of s.layers) { if (l.matte && !ids.has(l.matte)) { delete l.matte; this.note("型抜きの相手が無いので外しました"); } if (l.parent && (!ids.has(l.parent) || l.parent === l.id)) delete l.parent; }
-    const t = this.trans(x.trans ?? x.transition); if (t && t.type !== "cut") s.trans = t;
+    const t = this.trans(x.trans ?? x.transition); if (t && t.type !== "cut") s.trans = t; const ln = this.links(x.link); if (ln.length) s.link = ln;
     if (isObj(x.cam)) { const c: Obj = structuredClone(x.cam); for (const k of ["x", "y"]) this.num(c, k, -1e5, 1e5); this.num(c, "zoom", 0.05, 30); this.num(c, "rot", -7200, 7200); this.num(c, "focus", 0, 5); this.num(c, "dof", 0, 20); this.num(c, "dolly", -5, 20); for (const k of ["hand", "beat"]) if (c[k] !== undefined) c[k] = num(c[k], 0, 0, 10); if (c.shake !== undefined) c.shake = (Array.isArray(c.shake) ? c.shake : []).filter(isObj).map((q) => ({ at: num(q.at, 0, -3600, 3600), amt: num(q.amt, 1, 0, 10), dur: num(q.dur, 0.45, 0.05, 10) })); for (const [k, a, b] of [["z", -20000, 60000], ["yaw", -89, 89], ["pitch", -89, 89], ["lens", 3, 400]] as const) this.num(c, k, a, b); this.num(c, "horizon", -1, 2); s.cam = c as Scene["cam"]; }
     if (x.air !== undefined) { const a = x.air; if (isObj(a)) { const q: Obj = { color: a.color, amt: a.amt }; if (q.color === undefined) delete q.color; else this.color(q, "color"); if (q.amt === undefined) delete q.amt; else this.num(q, "amt", 0, 1); for (const k of ["from", "to"]) if (a[k] !== undefined) q[k] = num(a[k], k === "from" ? 1 : 4, 0, 60); s.air = q as Scene["air"]; } }
     if (x.step !== undefined && x.step !== null) s.step = num(x.step, 12, 1, 60);

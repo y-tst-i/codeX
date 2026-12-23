@@ -1,3 +1,5 @@
+import { members } from "../engine/link";
+import { applyLinks } from "../kit/link";
 import { analyze } from "../audio/analyze";
 import { withSong } from "../kit/song";
 import { SFX, sfxInfo } from "../audio/library";
@@ -103,11 +105,17 @@ export function alignSel(a: Align, quad: (id: string) => { x0: number; x1: numbe
 /* ---------- 場面 ---------- */
 export function insertScene(sc: Scene, sfx: SfxCue[], i: number, label = "場面を貼り付け"): void {
   const id = uid("s"), n = { ...structuredClone(sc), id, layers: sc.layers.map((l) => ({ ...structuredClone(l), id: l.id.startsWith(sc.id + "_") ? id + l.id.slice(sc.id.length) : uid("l") })) };
-  const map = new Map(sc.layers.map((l, k) => [l.id, n.layers[k]!.id])); for (const l of n.layers) { if (l.parent) l.parent = map.get(l.parent) ?? l.parent; if (l.matte) l.matte = map.get(l.matte) ?? l.matte; }
+  const map = new Map(sc.layers.map((l, k) => [l.id, n.layers[k]!.id])); for (const l of n.layers) { if (l.parent) l.parent = map.get(l.parent) ?? l.parent; if (l.matte) l.matte = map.get(l.matte) ?? l.matte; } if (n.link) n.link = n.link.map((q) => ({ ...q, to: map.get(q.to) ?? q.to }));
   edit(label, (p) => { p.scenes.splice(i, 0, n); p.audio.sfx.push(...sfx.map((c) => ({ ...c, id: c.id.startsWith(sc.id + "_") ? id + c.id.slice(sc.id.length) : uid("c"), sc: id }))); });
   ui({ sel: { kind: "scene", id } }); player.seek(sceneStarts(P())[i]! + Math.min(1, n.dur * 0.5));
 }
 export const duplicateScene = (i: number): void => { const s = P().scenes[i]; if (s) insertScene(s, P().audio.sfx.filter((c) => c.sc === s.id), i + 1, "場面を複製"); };
+/** 前の場面の物を、同じ場所に置いて残す */
+export function linkFrom(i: number, from: string): void {
+  const p = P(), old = p.scenes[i]!.link ?? [], base = p.scenes[i - 1]!.layers.some((l) => l.tag === from) ? from : "残した物"; let to = base, n = 2; while (members(p.scenes[i], to).length) to = `${base}${n++}`;   // もう一度押すと、2つ目に分かれる
+  const q = applyLinks({ ...p, scenes: p.scenes.map((s, j) => (j === i ? { ...s, link: undefined } : s)) }, p.scenes.map((_, j) => (j === i ? { link: [{ from, to, at: {} }], trans: "auto" } : {}))).project, s = q.scenes[i]!;
+  edit("つなぎを足す", (d) => { const o = d.scenes[i]!; o.link = [...old, ...(s.link ?? [])]; o.layers = s.layers; if (s.trans) o.trans = s.trans; else delete o.trans; d.audio.sfx = q.audio.sfx; });
+}
 /** 型から新しい場面を足す */
 export function addScene(sp: SceneSpec, at = curScene() + 1): void {
   const p = P(), i = Math.min(at, p.scenes.length), r = buildScene({ w: p.w, h: p.h, style: p.style ?? "swiss", bpm: p.audio.bpm }, { ground: sp.recipe && recipeOf(sp.recipe)?.ground === undefined ? i % 3 : undefined, ...sp }, i);

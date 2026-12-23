@@ -76,6 +76,8 @@ export interface CastFx { type: "shadow" | "reflect" | "contact"; /** 伸びる�
 export interface LayerBase {
   id: string;
   name?: string;
+  /** 何の絵か（pan・tokei など）。同じ名前の物は、場面のつなぎでひとまとめに扱う */
+  tag?: string;
   /** シーンの頭からの秒。end を省くとシーンの終わりまで */
   start?: number;
   end?: number | null;
@@ -294,6 +296,24 @@ export interface Transition {
   lead?: number;
 }
 
+/** move=同じ物が残って動く morph=丸・線・図形が、別の形に変わる fill=物が画面いっぱいに広がり、次の場面の地になる */
+export type LinkKind = "move" | "morph" | "fill";
+/** 場面のつなぎ。前の場面の物（from）が消えずに残り、この場面の物（to）になる。名前の付け方は engine/link.ts の members */
+export interface Link {
+  from: string;
+  /** この場面の物。"bg" は場面の地 */
+  to: string;
+  kind?: LinkKind;
+  dur?: number;
+  /** 切れ目の前にどれだけ食い込むか 0〜1 */
+  lead?: number;
+  ease?: Ease;
+  /** 通り道のふくらみ（0 でまっすぐ） */
+  arc?: number;
+  /** 途中で回る回数 */
+  spin?: number;
+}
+
 export interface Camera {
   x?: Num; y?: Num; zoom?: Num; rot?: Num;
   /** 手持ちの揺れ */
@@ -325,6 +345,8 @@ export interface Scene {
   bg?: Fill;
   layers: Layer[];
   trans?: Transition;
+  /** 前の場面から残る物 */
+  link?: Link[];
   cam?: Camera;
   air?: Air;
   fx?: Fx[];

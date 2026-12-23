@@ -4,7 +4,7 @@ import { spectrumAt } from "../audio/analyze";
 import { addCustomFont } from "./fonts";
 import { isKeyed, val } from "./ease";
 import { layerSpan, sceneStarts } from "./render";
-import type { AssetMeta, AudioSpec, Env, ImageLayer, Layer, Num, Project } from "./types";
+import type { AssetMeta, AudioSpec, Env, ImageLayer, Layer, Num, Project, Scene } from "./types";
 
 interface VideoState { sink: CanvasSink; it: AsyncGenerator<{ canvas: HTMLCanvasElement | OffscreenCanvas; timestamp: number; duration: number }> | null; cur: { canvas: CanvasImageSource; t: number; d: number } | null; next: { canvas: CanvasImageSource; t: number; d: number } | null; done: boolean }
 export interface Asset { meta: AssetMeta; blob: Blob; img?: CanvasImageSource; pcm?: { ch: Float32Array[]; sr: number }; input?: Input; url?: string }
@@ -137,7 +137,7 @@ export class Media {
         const [a, b] = layerSpan(l, dur); if (tl >= a - 0.05 && (l.end == null || tl < b + 0.05)) jobs.push(this.frame(l, Math.max(0, tl - a)));
       }
     };
-    p.scenes.forEach((s, i) => { const a = st[i]!, lead = s.trans && s.trans.type !== "cut" ? s.trans.dur ?? 0.6 : 0, nx = p.scenes[i + 1]?.trans, tail = nx && nx.type !== "cut" ? nx.dur ?? 0.6 : 0; if (t >= a - lead - 0.05 && t < a + s.dur + tail + 0.05) visit(s.layers, Math.max(0, t - a), s.dur); });
+    p.scenes.forEach((s, i) => { const a = st[i]!, ln = (q?: Scene) => Math.max(0, ...(q?.link ?? []).map((n) => n.dur ?? 0.9)), lead = Math.max(ln(s), s.trans && s.trans.type !== "cut" ? s.trans.dur ?? 0.6 : 0), nx = p.scenes[i + 1]?.trans, tail = Math.max(ln(p.scenes[i + 1]), nx && nx.type !== "cut" ? nx.dur ?? 0.6 : 0); if (t >= a - lead - 0.05 && t < a + s.dur + tail + 0.05) visit(s.layers, Math.max(0, t - a), s.dur); });
     visit(p.overlays, t, total);
     if (jobs.length) await Promise.all(jobs);
   }

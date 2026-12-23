@@ -12,7 +12,7 @@ export interface SceneSpec {
   beats?: number; dur?: number;
   /** 地の種類（作風ごとに3〜5種類） */
   ground?: number;
-  trans?: Transition | "auto" | "cut"; name?: string; note?: string; say?: string;
+  trans?: Transition | "auto" | "cut"; /** 前の場面から残す物（kit/link.ts） */ link?: unknown; name?: string; note?: string; say?: string;
   /** 型に足す・型を使わずに直接置くレイヤー */
   layers?: Layer[]; tune?: Record<string, unknown>; bg?: Scene["bg"]; cam?: Scene["cam"]; fx?: Scene["fx"];
 }

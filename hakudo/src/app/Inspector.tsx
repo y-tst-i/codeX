@@ -1,17 +1,18 @@
 import { useRef, useState, type ReactNode } from "react";
 import { FX_DEFS } from "../engine/fx";
+import { linkKind, linkSpan, members } from "../engine/link";
 import { FONTS, fontInfo } from "../engine/fonts";
 import { isKeyed, val } from "../engine/ease";
-import type { ChartLayer, Ease, Fill, Fx, FxType, Key, Layer, Move, Num as KNum, Project, Scene, TextAnim, TextLayer } from "../engine/types";
+import type { ChartLayer, Ease, Fill, Fx, FxType, Key, Layer, Link, Move, Num as KNum, Project, Scene, TextAnim, TextLayer } from "../engine/types";
 import { CAP_PRESETS } from "../engine/captions";
 import { PATHS } from "../engine/path";
 import { sfxInfo } from "../audio/library";
 import { recipeOf } from "../kit/recipes";
 import { styleOf } from "../kit/styles";
 import { SayRow } from "./NarrPanel";
-import { alignSel, curScene, eachSel, fitSceneToVoice, getPath, nudgeOrder, removeSel, setPath, setSceneDur, setSize, setSlots, setText, similarSfx, toggleKey, writeNum, type Align } from "./commands";
+import { alignSel, curScene, eachSel, fitSceneToVoice, getPath, linkFrom, nudgeOrder, removeSel, setPath, setSceneDur, setSize, setSlots, setText, similarSfx, toggleKey, writeNum, type Align } from "./commands";
 import { EasePick, KeyEase } from "./EaseEditor";
-import { L_ANIM, L_BLEND, L_CHART, L_FRAME, L_GEN, L_LIGHT, L_LOOP, L_MAT, L_MOVE, L_PART, L_SAMPLE, L_SHAPE, L_SOLID, L_TRANS, L_TYPE, L_VIZ, nameOf, SIZES, sizeLabel, songName, L_CURVE, L_OPEN, L_TLOOP } from "./labels";
+import { L_ANIM, L_BLEND, L_CHART, L_FRAME, L_GEN, L_LIGHT, L_LOOP, L_MAT, L_MOVE, L_PART, L_SAMPLE, L_SHAPE, L_SOLID, L_TRANS, L_TYPE, L_VIZ, nameOf, SIZES, sizeLabel, songName, L_CURVE, L_LINK, L_OPEN, L_TLOOP } from "./labels";
 import { SlotForm } from "./SlotForm";
 import { bbox, quadOf } from "./Stage";
 import { pathLabel } from "./Timeline";
@@ -158,6 +159,19 @@ function CamSec({ sc, i }: { sc: Scene; i: number }) {
   const F = (k: "x" | "y" | "zoom" | "rot" | "focus" | "dof" | "dolly" | "z" | "yaw" | "pitch" | "lens", label: string, def: number, step: number, unit?: string) => { const raw = c[k], v = val(raw, t, def), ky = isKeyed(raw), at = ky && raw.some((q) => Math.abs(q.t - t) < 0.018); return <Row label={label} k={<button type="button" className={"kd" + (ky ? " k" : "") + (at ? " at" : "")} aria-label="カメラのキー" title="いまの時刻にキーを打つ" onClick={() => set((m) => { const cur = m[k]; if (!isKeyed(cur)) m[k] = [{ t: +t.toFixed(3), v: cur ?? def, e: "inOut" }]; else { const j = cur.findIndex((q) => Math.abs(q.t - t) < 0.018); if (j >= 0) { const n = cur.filter((_, z) => z !== j); m[k] = n.length ? n : cur[j]!.v; } else m[k] = [...cur, { t: +t.toFixed(3), v: +val(cur, t, def).toFixed(4), e: "inOut" as const }].sort((a, b) => a.t - b.t); } })}><Icon n="key" s={13} /></button>}><Num v={+v.toFixed(3)} step={step} unit={unit} label={label} on={(x) => set((m) => writeNum(m, k, x, t), "cam" + k)} end={seal} /></Row>; };
   return <Sec title="カメラ" open={false}><Row label="動き" wide><div className="chips">{pre.map(([n, v]) => <button type="button" key={n} onClick={() => edit("カメラの動き", (p) => { p.scenes[i]!.cam = v; })}>{n}</button>)}</div></Row>{F("zoom", "寄り", 1, 0.01, "倍")}{F("x", "横", 0, 1, "px")}{F("y", "縦", 0, 1, "px")}{F("rot", "傾き", 0, 0.1, "°")}{F("dof", "ピントのぼけ", 0, 0.05)}{F("focus", "ピントの奥行き", 1, 0.05)}{F("dolly", "めまい", 0, 0.05)}{F("z", "奥へ進む", 0, 10, "px")}{F("yaw", "横から見る", 0, 0.5, "°")}{F("pitch", "上から見る", 0, 0.5, "°")}{F("lens", "レンズ", 40, 1, "mm")}<Row label="手持ちの揺れ"><Slider v={c.hand ?? 0} min={0} max={3} on={(v) => set((m) => { m.hand = v; }, "ch")} end={seal} /></Row><Row label="拍で寄る"><Slider v={c.beat ?? 0} min={0} max={3} on={(v) => set((m) => { m.beat = v; }, "cb")} end={seal} /></Row></Sec>;
 }
+/** 場面のつなぎ。前の場面の物を消さずに残し、この場面の物にする */
+function LinkSec({ sc, i }: { sc: Scene; i: number }) {
+  const p = useP(), A = p.scenes[i - 1]!, L = sc.link ?? [], set = (f: (l: Link[]) => void, tag?: string) => edit("つなぎ", (d) => { const s = d.scenes[i]!, l = s.link ?? []; f(l); if (l.length) s.link = l; else delete s.link; }, tag);
+  // 同じ名前の付いた物は、まとめて1つに見せる
+  const list = (s: Scene): [string, string][] => { const seen = new Set<string>(); return s.layers.filter((l) => !l.hidden && l.type !== "gen" && l.type !== "adjust" && l.type !== "particles").flatMap((l): [string, string][] => { if (!l.tag) return [[l.id, nameOf(l)]]; if (seen.has(l.tag)) return []; seen.add(l.tag); const n = members(s, l.tag); return [[l.tag, l.tag === "hero" ? "飾りの絵" : n.length > 1 ? `${l.tag}（${n.length}個のまとまり）` : `${l.tag}：${nameOf(l)}`]]; }); };
+  const from = list(A), to: [string, string][] = [...list(sc), ["bg", "この場面の地"]], has = (o: [string, string][], v: string): [string, string][] => (o.some(([k]) => k === v) ? o : [[v, "（見つかりません）"], ...o]);
+  return <Sec title="つなぎ（前の場面から残す物）" id="link" open={L.length > 0}>
+    {L.map((n, j) => { const k = linkKind(n), [, d] = linkSpan(n, A.dur, sc.dur); return <div key={j} className="lk"><Row label="つなぎ方"><Seg v={k} o={opts(L_LINK)} on={(v) => set((l) => { l[j]!.kind = v; if (v === "fill") l[j]!.to = "bg"; else if (l[j]!.to === "bg") l[j]!.to = to[0]![0]; })} /></Row>
+      <Row label="前の物"><Pick v={n.from} o={has(from, n.from)} on={(v) => set((l) => { l[j]!.from = v; })} /><Btn i="trash" title="このつなぎを外す" onClick={() => set((l) => { l.splice(j, 1); })} /></Row>{k !== "fill" && <Row label="この場面の物"><Pick v={n.to} o={has(to.slice(0, -1), n.to)} on={(v) => set((l) => { l[j]!.to = v; })} /></Row>}
+      <Row label="長さ"><Num v={+d.toFixed(2)} min={0.1} max={5} step={0.05} unit="秒" on={(v) => set((l) => { l[j]!.dur = v; }, "kd" + j)} end={seal} /></Row>{k !== "fill" && <Row label="通り道のふくらみ"><Slider v={(n.arc ?? 0.12) * 100} min={-60} max={60} step={1} on={(v) => set((l) => { l[j]!.arc = v / 100; }, "ka" + j)} end={seal} /></Row>}</div>; })}
+    {from.length > 0 ? <Row label="残す物を足す" wide><div className="chips">{from.map(([k, t]) => <button type="button" key={k} onClick={() => linkFrom(i, k)}>{t}</button>)}</div></Row> : <p className="hint">前の場面に、残せる物がありません。</p>}
+    <p className="hint">押すと、前の場面の物が同じ場所に写り、切り替わっても消えずに残ります。置き場所や大きさは、写った物を動かして決めます。</p></Sec>;
+}
 function ScenePanel({ sc, i }: { sc: Scene; i: number }) {
   const p = useP(), b = 60 / p.audio.bpm, r = sc.recipe && recipeOf(sc.recipe.id), st = styleOf(p.style), set = (label: string, f: (s: Scene) => void, tag?: string) => edit(label, (d) => { const s = d.scenes.find((x) => x.id === sc.id); if (s) f(s); }, tag), tr = sc.trans ?? { type: "cut" as const }, setT = (o: Partial<NonNullable<Scene["trans"]>>, tag?: string) => set("場面の入り方", (s) => { const n = { ...(s.trans ?? { type: "cut" as const, dur: 0.6, lead: 0.5 }), ...o }; if (n.type === "cut") delete s.trans; else s.trans = n; }, tag);
   return <><div className="ih"><i>場面 {i + 1}</i><Text v={sc.name ?? ""} ph="場面" label="場面の名前" on={(v) => set("名前", (s) => { s.name = v; }, "sn")} /><Btn i="trash" title="場面を消す" onClick={removeSel} /></div>
@@ -165,6 +179,7 @@ function ScenePanel({ sc, i }: { sc: Scene; i: number }) {
       <Row label="地の色"><span className="grs">{[0, 1, 2, 3, 4].map((g) => <button type="button" key={g} className={Number(sc.recipe!.slots._ground) % 5 === g ? "on" : ""} onClick={() => setSlots(i, { _ground: g })}>{g + 1}</button>)}</span></Row></Sec>}
     <Sec title="長さ"><Row label="拍"><Num v={+(sc.dur / b).toFixed(2)} min={0.5} max={400} step={1} unit="拍" on={(v, live) => { if (!live) setSceneDur(i, v * b); }} /><Num v={+sc.dur.toFixed(2)} min={0.2} max={600} step={0.1} unit="秒" on={(v, live) => { if (!live) setSceneDur(i, v); }} /></Row><Row label="よく使う" wide><div className="chips">{[2, 4, 6, 8, 12, 16].map((n) => <button type="button" key={n} className={Math.abs(sc.dur / b - n) < 0.05 ? "on" : ""} onClick={() => setSceneDur(i, n * b)}>{n}拍</button>)}</div></Row></Sec>
     {i > 0 && <Sec title="入り方（前の場面から）" id="trans"><Row label="種類"><Pick v={tr.type} o={opts(L_TRANS)} on={(t) => setT({ type: t })} /></Row>{tr.type !== "cut" && <><Row label="長さ"><Num v={tr.dur ?? 0.6} min={0.05} max={5} step={0.05} unit="秒" on={(v) => setT({ dur: v }, "td")} end={seal} /></Row><Row label="切れ目より前" hint="0は切れ目から始まり、100は切れ目で終わる"><Slider v={(tr.lead ?? 0) * 100} min={0} max={100} step={1} on={(v) => setT({ lead: v / 100 }, "tl")} end={seal} /></Row>{(tr.type === "iris" || tr.type === "hole") && <Row label="開く形"><Pick v={tr.shape ?? "circle"} o={opts(L_OPEN)} on={(v) => setT({ shape: v })} /></Row>}<Row label="向き"><Seg v={tr.dir ?? "l"} o={[["l", "←"], ["r", "→"], ["u", "↑"], ["d", "↓"]]} on={(v) => setT({ dir: v })} /></Row><Row label="色"><ColorBtn v={tr.color ?? "$a"} on={(c) => setT({ color: c ?? undefined }, "tc")} end={seal} /></Row><EasePick e={tr.ease ?? "inOut"} on={(e) => setT({ ease: e }, "te")} end={seal} /></>}{p.scenes.length > 2 && <Btn kind="wide" onClick={() => edit("入り方をそろえる", (d) => { d.scenes.forEach((s, k) => { if (!k) return; if (tr.type === "cut") delete s.trans; else s.trans = { ...tr }; }); })}>全部の場面をこの入り方にする</Btn>}</Sec>}
+    {i > 0 && <LinkSec sc={sc} i={i} />}
     <Sec title="コマ打ち" open={!!sc.step} id="step"><Row label="場面をコマ打ちに"><Pick v={sc.step ?? 0} o={[[0, "しない"], [12, "1秒12コマ"], [8, "1秒8コマ"], [6, "1秒6コマ"]]} on={(v) => set("コマ打ち", (s) => { if (v) s.step = v; else delete s.step; })} /></Row></Sec>
     <Sec title="地" open={!r}><FillF label="色" v={sc.bg ?? "$bg"} on={(f) => set("地の色", (s) => { if (f) s.bg = f; }, "bg")} /></Sec>
     <CamSec sc={sc} i={i} />

@@ -15,7 +15,7 @@ export const HERO: Slot = ch("hero", "飾りの絵", "0", [["0", "1つ目"], ["1
 export const isV = (c: C) => c.S.id === "mincho";
 /** 飾りの絵が何の絵か。使わない時は空 */
 export const heroName = (S: Style, v: unknown): string => (v === "none" ? "" : S.heroes[(Number(v) || 0) % S.heroes.length]!);
-export const heroOf = (c: C, k: Ground, b: Box, v: unknown): Layer[] => (v === "none" ? [] : c.S.hero(c, k, b, Number(v) || 0));
+export const heroOf = (c: C, k: Ground, b: Box, v: unknown): Layer[] => (v === "none" ? [] : c.S.hero(c, k, b, Number(v) || 0).map((l) => ({ ...l, tag: "hero" })));
 /** 短い間に出し切る動きに縮める */
 export const quick = (a: TextLayer["tin"], d: number): TextLayer["tin"] => (a ? { ...a, dur: Math.min(a.dur ?? 0.6, d * 0.4), gap: Math.min(a.gap ?? 0.03, d * 0.04) } : a);
 /** 字数で見出しの大きさを決める */

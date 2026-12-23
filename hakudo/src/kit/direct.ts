@@ -1,4 +1,5 @@
 import type { Project, Scene } from "../engine/types";
+import { linkKind, members } from "../engine/link";
 import { heroName } from "./parts";
 import { recipeOf } from "./recipes";
 import { styleOf } from "./styles";
@@ -28,6 +29,7 @@ export function review(p: Project): string[] {
   if (run >= 0) o.push(`${run + 1}〜${run + 3}番目は、文字だけの場面が続きます。図・写真・立体・数字のどれかを挟んでください`);
   if (S.length > 2 && ["logo", "credits", "cta"].includes(id(S[0]) ?? "")) o.push("最初の場面が名前やお願いで始まっています。見る人に関係のあることから始めてください");
   if (S.length > 4 && S.slice(1).filter((s) => s.trans && ["zoom", "flash", "whip", "glitch", "shatter", "cube", "spin", "hole"].includes(s.trans.type)).length > S.length / 2) o.push("強い切り替えが半分を超えています。見せ場だけに絞ると、そこが効きます");
+  S.forEach((s, i) => { for (const n of s.link ?? []) { const a = i > 0 && members(S[i - 1], n.from).length > 0, b = linkKind(n) === "fill" || members(s, n.to).length > 0; if (!a || !b) o.push(`${at(i)}のつなぎの相手「${a ? n.to : n.from}」が、${a ? "この場面" : "前の場面"}に見つかりません。つなぎは働きません`); } });
   // 形の組み合わせそのものが売りの作風（国際様式）では、模様でよい
   if (!styleOf(p.style).heroes.every((h) => h.endsWith("（模様）"))) for (const h of heroes(p)) if (h.name.endsWith("（模様）")) o.push(`${at(h.i)}の飾り「${h.name.replace("（模様）", "")}」は、題材を表さない模様です。題材とつながる絵に替えるか、hero を "none" にして題材の絵を描いてください`);
   const g = S.map((s) => (s.recipe ? Number(s.recipe.slots._ground) : NaN)), flat = g.findIndex((x, i) => i + 3 < g.length && Number.isFinite(x) && g.slice(i, i + 4).every((y) => y === x));

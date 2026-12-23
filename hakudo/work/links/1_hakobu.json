@@ -1,0 +1,241 @@
+{
+"name": "運ぶ",
+"style": "riso",
+"bpm": 120,
+"song": null,
+"scenes": [
+{
+"recipe": "title",
+"beats": 4,
+"ground": 0,
+"slots": {
+"kicker": "4月11日（日）オープン",
+"title": "駅前に、\n*パン屋*ができます。",
+"sub": "改札を出て、歩いて2分。",
+"hero": "none",
+"v": "0"
+},
+"tune": {
+"add": [
+{
+"id": "pan1",
+"tag": "pan",
+"type": "shape",
+"shape": "path",
+"d": "M15 36 C0 32 -1 8 26 5 C40 3 60 3 74 5 C101 8 100 32 85 36 L85 86 Q85 95 76 95 L24 95 Q15 95 15 86 Z",
+"vb": [
+100,
+100
+],
+"x": 1472,
+"y": 616,
+"w": 670,
+"h": 670,
+"rot": -6,
+"fill": "$a",
+"in": {
+"type": "pop",
+"dur": 0.6,
+"delay": 0.1
+}
+},
+{
+"id": "pan2",
+"tag": "pan",
+"type": "shape",
+"shape": "path",
+"d": "M15 36 C0 32 -1 8 26 5 C40 3 60 3 74 5 C101 8 100 32 85 36 L85 86 Q85 95 76 95 L24 95 Q15 95 15 86 Z",
+"vb": [
+100,
+100
+],
+"x": 1452,
+"y": 600,
+"w": 670,
+"h": 670,
+"rot": -6,
+"fill": "#ff9d1f",
+"in": {
+"type": "pop",
+"dur": 0.6,
+"delay": 0.1
+}
+},
+{
+"id": "pan3",
+"tag": "pan",
+"type": "shape",
+"shape": "path",
+"d": "M22 33 C7 30 6 13 28 11 C41 9 59 9 72 11 C94 13 93 30 78 33 L78 83 Q78 88 73 88 L27 88 Q22 88 22 83 Z",
+"vb": [
+100,
+100
+],
+"x": 1452,
+"y": 600,
+"w": 670,
+"h": 670,
+"rot": -6,
+"fill": "#fff3d8",
+"in": {
+"type": "pop",
+"dur": 0.6,
+"delay": 0.1
+}
+},
+{
+"id": "pan4",
+"tag": "pan",
+"type": "shape",
+"shape": "rect",
+"x": 1452,
+"y": 620,
+"w": 168,
+"h": 141,
+"r": 24,
+"rot": -6,
+"fill": "$c",
+"in": {
+"type": "pop",
+"dur": 0.6,
+"delay": 0.35
+}
+}
+]
+}
+},
+{
+"layers": [
+{
+"type": "gen",
+"gen": "dots",
+"colors": [
+"$b",
+"#1b38a6"
+],
+"depth": 0,
+"opacity": 0.7
+},
+{
+"id": "a",
+"type": "text",
+"text": "朝7時、",
+"x": 150,
+"y": 540,
+"size": 132,
+"font": "$head",
+"color": "#f5f0e4",
+"tin": {
+"type": "pop",
+"by": "char",
+"dur": 0.3,
+"gap": 0.035
+},
+"ax": 0,
+"align": "left"
+},
+{
+"id": "b",
+"type": "text",
+"text": "焼きたて。",
+"x": 1790,
+"y": 540,
+"size": 124,
+"font": "$head",
+"color": "$c",
+"tin": {
+"type": "pop",
+"by": "char",
+"dur": 0.3,
+"gap": 0.035
+},
+"ax": 1,
+"align": "right"
+}
+],
+"bg": "$b",
+"beats": 3,
+"link": [
+{
+"from": "pan",
+"at": {
+"x": 960,
+"y": 550,
+"scale": 1.05,
+"rot": 6
+},
+"loop": {
+"type": "beat"
+}
+}
+]
+},
+{
+"layers": [
+{
+"id": "n",
+"type": "text",
+"text": "駅前ベーカリー",
+"x": 960,
+"y": 260,
+"size": 190,
+"font": "$head",
+"color": "$b",
+"tin": {
+"type": "pop",
+"by": "char",
+"dur": 0.3,
+"gap": 0.035
+}
+}
+],
+"bg": "$c",
+"beats": 4,
+"link": [
+{
+"from": "pan",
+"at": {
+"x": 960,
+"y": 770,
+"scale": 0.64,
+"rot": 0
+},
+"loop": {
+"type": "hop",
+"amt": 0.55
+}
+},
+{
+"from": "pan",
+"to": "pan_l",
+"at": {
+"x": 440,
+"y": 770,
+"scale": 0.64,
+"rot": -6
+},
+"loop": {
+"type": "hop",
+"phase": 0.12,
+"amt": 0.55
+}
+},
+{
+"from": "pan",
+"to": "pan_r",
+"at": {
+"x": 1480,
+"y": 770,
+"scale": 0.64,
+"rot": 6
+},
+"loop": {
+"type": "hop",
+"phase": 0.24,
+"amt": 0.55
+}
+}
+]
+}
+]
+}

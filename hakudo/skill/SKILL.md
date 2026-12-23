@@ -21,7 +21,7 @@ description: モーショングラフィックスの動画を、監督から仕�
    node scripts/hakudo.mjs guide
    ```
 
-3. **台本を書いて保存する**（例：`/tmp/story.json`。良い例は `examples/bakery.json`。見せ場の作り込みと曲の指示まで入った例は `examples/walk.json`）。各場面の `note` に役目を書く。`song` には仮の曲、`music` にこの動画専用の曲の指示を書く。
+3. **台本を書いて保存する**（例：`/tmp/story.json`。良い例は `examples/bakery.json`。見せ場の作り込みと曲の指示まで入った例は `examples/walk.json`）。各場面の `note` に役目を書く。題材の絵や商品は、`link` で次の場面へ残す（direction.md の「つなぎ」）。`song` には仮の曲、`music` にこの動画専用の曲の指示を書く。
 
 4. **検査する。** 「・」は直す。「◇」は演出で気になる所なので、直すか、理由があって残す。「使っている飾りの絵」は、題材とつながる理由を1つずつ言えるか確かめ、言えない物は替えるか外す。
 

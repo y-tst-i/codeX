@@ -10,7 +10,8 @@ import { pointAt, polyOf } from "./path";
 import { renderSolid } from "./solid";
 import { drawSwarm, swarmBox } from "./swarm";
 import { captionLayer } from "./captions";
-import type { Blend, CastFx, Env, Fx, Key, Layer, Move, Project, Scene, SfxCue, TextLayer } from "./types";
+import { above, between, dress, frameOf, lead, linksAt, linksOf, same, smooth, type Act, type Frame } from "./link";
+import type { Blend, CastFx, Color, Env, Fill, Fx, Key, Layer, Move, Project, Scene, SfxCue, ShapeLayer, TextLayer } from "./types";
 
 const BLEND: Record<Blend, number> = { normal: 0, multiply: 1, screen: 2, overlay: 3, add: 4, softLight: 5, hardLight: 6, difference: 7, darken: 8, lighten: 9, colorDodge: 10 };
 const D = Math.PI / 180;
@@ -191,6 +192,11 @@ const zOf = (c: Ctx1, l: Layer, t: number, F: number): [number, number] => {
 interface Place { M: DOMMatrix; H?: H3; w: number; k: number }
 const mulH = (h: H3, x: number, y: number): [number, number, number] => [h[0] * x + h[1] * y + h[2], h[3] * x + h[4] * y + h[5], h[6] * x + h[7] * y + h[8]];
 function place(c: Ctx1, l: Layer, t: number, life: number, m: Mod, box: { w: number; h: number }): Place | null {
+  const q = place0(c, l, t, life, m, box), G = c.G; if (!q || !G) return q; const h = q.H, k = Math.hypot(G.a, G.b);
+  if (!h) return { ...q, M: G.multiply(q.M) };
+  return { ...q, k: q.k * k, H: [G.a * h[0] + G.c * h[3] + G.e * h[6], G.a * h[1] + G.c * h[4] + G.e * h[7], G.a * h[2] + G.c * h[5] + G.e * h[8], G.b * h[0] + G.d * h[3] + G.f * h[6], G.b * h[1] + G.d * h[4] + G.f * h[7], G.b * h[2] + G.d * h[5] + G.f * h[8], h[6], h[7], h[8]] };
+}
+function place0(c: Ctx1, l: Layer, t: number, life: number, m: Mod, box: { w: number; h: number }): Place | null {
   if (!c.scene || !isStage(c.scene) || l.depth === 0) return { M: worldMatrix(c, l, t, life, m, box), w: 1, k: 1 };
   // x・y・大きさは「カメラが動く前に見える通り」で書いてある。奥の物ほど実際は大きく遠い所にあるとみなす
   const e = eyeAt(c), tk = keyTime(l, t), F0 = focal(c.p, val(c.scene.cam?.lens, 0, 40)), [z, zr] = zOf(c, l, t, F0), w0 = l.lie || l.world ? 1 : Math.max(0.12, 1 + zr / F0), y0 = c.p.h * val(c.scene.cam?.horizon, 0, 0.5), M = new DOMMatrix([w0, 0, 0, w0, (c.p.w / 2) * (1 - w0), y0 * (1 - w0)]).multiply(planeMatrix(c, l, t, life, m, box)), A = M.transformPoint({ x: (l.ax ?? 0.5) * box.w, y: anchorY(l) * box.h });
@@ -222,7 +228,8 @@ function localMatrix(p: Project, l: Layer, t: number, m: Mod, box: { w: number; 
   return M;
 }
 interface Ctx1 { p: Project; layers: Layer[]; scene: Scene | null; dur: number; tAbs: number; tl: number; env: Env;
-  /** コマ打ちのレイヤーでも、カメラは滑らかに動かすための時刻 */ tc?: number; free?: boolean }
+  /** コマ打ちのレイヤーでも、カメラは滑らかに動かすための時刻 */ tc?: number; free?: boolean;
+  /** 場面のつなぎ：置いた後に掛ける行列・薄さ・ここでは描かない物 */ G?: DOMMatrix; al?: number; skip?: Set<string> }
 /** 横の動きの加速度に、減衰する振り子が遅れて応える角度（度） */
 function inertia(c: Ctx1, l: Layer, t: number, life: number): number {
   const w = (l.drag!.hz ?? 1.75) * Math.PI * 2, z = w * 0.25, wd = w * 0.968, T = 4 / z, n = 40, dt = T / n, cc: Ctx1 = { ...c, scene: null, free: true }, off = c.tl - t;
@@ -243,7 +250,7 @@ function planeMatrix(c: Ctx1, l: Layer, t: number, life: number, m: Mod, box: { 
     let pm = modOf(c.p, P, pt, pe - ps, c.tAbs, c.env);
     if (P.drag && !c.free) pm = { ...pm, rot: pm.rot + inertia({ ...c, tl: T }, P, pt, pe - ps) };
     // 親の基準点を原点にして重ねる
-    const pb = localMatrix(c.p, P, pt, pm, { w: 0, h: 0 }, true);
+    const pb = localMatrix(c.p, P, pt, pm, pm.foot ? boxOf(c.p, P, pt) : { w: 0, h: 0 }, true);
     M = pb.multiply(new DOMMatrix().translateSelf(-val(P.x, 0, c.p.w / 2), -val(P.y, 0, c.p.h / 2))).multiply(M);
     par = P.parent; T -= P.lag ?? 0;
   }
@@ -278,6 +285,21 @@ function stillAt(l: Layer, t: number, life: number, m: Mod): boolean {
   const OUT = new Set(["x", "y", "z", "scale", "sx", "sy", "rot", "rx", "ry", "skew", "opacity", "along", "in", "out", "loop"]);
   const ok = (v: unknown): boolean => !v || typeof v !== "object" ? true : Array.isArray(v) ? v.length && typeof v[0] === "object" && v[0] && "t" in v[0] ? tk >= (v[v.length - 1] as Key).t || tk <= (v[0] as Key).t : v.every(ok) : Object.values(v).every(ok);
   if (l.type === "shape" && l.morph) return false; return Object.entries(l).every(([k, v]) => OUT.has(k) || ok(v));
+}
+
+/* ---------- 場面のつなぎで使う、形と色の途中 ---------- */
+const colorOf = (l: Layer): Color | null => { const f: Fill | null | undefined = l.type === "shape" ? l.fill ?? l.stroke?.color : l.type === "text" ? l.color ?? "$fg" : l.type === "solid" ? l.colors?.[0] ?? "$a" : null; return !f ? null : typeof f === "string" ? f : f.stops[0]?.[1] ?? null; };
+/** 2つの色の間。片方が無い時は、もう片方の色のまま薄くする */
+function blendColor(p: Project, a: Color | null, b: Color | null, k: number): string {
+  const u = resolve(a ?? b ?? "#000000", p.palette), v = resolve(b ?? a ?? "#000000", p.palette), m = (i: 0 | 1 | 2) => u[i] + (v[i] - u[i]) * k, al = (a ? u[3] : 0) + ((b ? v[3] : 0) - (a ? u[3] : 0)) * k;
+  return "#" + [m(0), m(1), m(2)].map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, "0")).join("") + "/" + clamp(al).toFixed(3);
+}
+const pickShape = (l: ShapeLayer): Partial<ShapeLayer> => Object.fromEntries((["shape", "n", "inner", "d", "vb", "seed"] as const).filter((q) => l[q] !== undefined).map((q) => [q, l[q]]));
+/** 丸・線・図形が、別の形へ変わる途中。線は細い帯とみなす */
+function midShape(p: Project, a: ShapeLayer, b: ShapeLayer, ta: number, tb: number, fa: Frame, fb: Frame, f: Frame, k: number): ShapeLayer {
+  const side = (l: ShapeLayer, t: number, q: Frame) => { const s = q.w / Math.max(1, val(l.w, t, 200)), sw = l.stroke ? val(l.stroke.w, t, 0) * s : 0, line = l.shape === "line"; return { line, sw: line ? 0 : sw, h: line ? Math.max(1, sw) : q.h, r: line ? sw / 2 : val(l.r, t, 0) * s, fill: line ? colorOf(l) : l.fill ? colorOf({ ...l, stroke: null } as ShapeLayer) : null, ink: line || !l.stroke ? null : colorOf({ ...l, fill: l.stroke.color } as ShapeLayer), shape: line ? { shape: "rect" as const } : pickShape(l), op: val(l.opacity, t, 1) }; };
+  const A = side(a, ta, fa), B = side(b, tb, fb), m = (u: number, v: number) => u + (v - u) * k, h = Math.exp(m(Math.log(A.h), Math.log(B.h))), sa = A.shape.shape, sb = B.shape.shape, plain = sa === sb && (sa === "rect" || sa === "ellipse"), sw = m(A.sw, B.sw);
+  return { id: "link", type: "shape", ...A.shape, x: f.x, y: f.y, rot: f.r, w: f.w, h: A.line || B.line ? h : f.h, r: plain ? m(A.r, B.r) : A.r, opacity: clamp(m(A.op, B.op)), fill: A.fill || B.fill ? blendColor(p, A.fill, B.fill, clamp(k)) : null, ...(sw > 0.05 ? { stroke: { color: blendColor(p, A.ink, B.ink, clamp(k)), w: sw } } : {}), ...(plain ? {} : { morph: { to: [{ ...B.shape, shape: sb!, r: B.r }], p: k } }), ...((k < 0.5 ? a : b).fx ? { fx: (k < 0.5 ? a : b).fx } : {}) } as ShapeLayer;
 }
 
 /* ---------- 描画本体 ---------- */
@@ -336,14 +358,23 @@ export class Renderer {
     const total = duration(p), T = Math.min(t, Math.max(0, total - 1e-4));
     const st = sceneStarts(p);
     let out: Target | null = null;
+    // 場面のつなぎ。残る物は両方の場面から外しておき、最後に1つだけ描く
+    const acts = linksAt(p, st, T), wide = acts.find((a) => a.kind === "fill"), skip = new Map<number, Set<string>>(), off = (i: number, ls: Layer[]) => { const s = skip.get(i) ?? new Set<string>(); for (const l of ls) s.add(l.id); skip.set(i, s); };
+    const over = new Map<string, { i: number; ls: Layer[]; al: number }>();
+    for (const a of acts) {
+      off(a.i - 1, a.from); off(a.i, a.to); const x = above(p.scenes[a.i - 1]!, a.from), y = a.kind === "fill" ? [] : above(p.scenes[a.i]!, a.to);
+      if (x.length) { off(a.i - 1, x); const o0 = over.get("a" + a.i); if (!o0 || o0.ls.length < x.length) over.set("a" + a.i, { i: a.i - 1, ls: x, al: 1 - smooth(0, 0.4, a.k) }); }
+      if (y.length) { off(a.i, y); const o0 = over.get("b" + a.i); if (!o0 || o0.ls.length < y.length) over.set("b" + a.i, { i: a.i, ls: y, al: T >= st[a.i]! ? 1 : 0 }); }
+    }
+    if (wide) out = this.scene(p, wide.i - 1, T - st[wide.i - 1]!, T, env, o, skip.get(wide.i - 1));
     // 転換の途中か
     for (let i = 1; i < p.scenes.length && !out; i++) {
       const tr = p.scenes[i]!.trans;
-      if (!tr || tr.type === "cut") continue;
+      if (!tr || tr.type === "cut" || (p.scenes[i]!.link && linksOf(p, i).some((q) => q.kind === "fill"))) continue;
       const d = Math.min(tr.dur ?? 0.6, p.scenes[i]!.dur + p.scenes[i - 1]!.dur), a = st[i]! - d * (tr.lead ?? 0);
       if (T >= a && T < a + d) {
         const k = ease(tr.ease ?? "inOut", (T - a) / d);
-        const A = this.scene(p, i - 1, T - st[i - 1]!, T, env, o), B = this.scene(p, i, Math.max(0, T - st[i]!), T, env, o);
+        const A = this.scene(p, i - 1, T - st[i - 1]!, T, env, o, skip.get(i - 1)), B = this.scene(p, i, Math.max(0, T - st[i]!), T, env, o, skip.get(i));
         const v = { l: [-1, 0], r: [1, 0], u: [0, 1], d: [0, -1] }[tr.dir ?? (tr.type === "liquid" ? "d" : "l")];
         const cs = tr.colors ?? ["$a", "$b", "$c"];
         const c = (x: string | undefined, dd: string) => gl3(resolve(x ?? dd, p.palette));
@@ -353,7 +384,10 @@ export class Renderer {
         this.g.free(A, B);
       }
     }
-    if (!out) { const i = sceneAt(p, T); out = this.scene(p, i, T - (st[i] ?? 0), T, env, o); }
+    if (!out) { const i = sceneAt(p, T); out = this.scene(p, i, T - (st[i] ?? 0), T, env, o, skip.get(i)); }
+    for (const a of acts) out = this.link(p, a, st, T, env, o, out, skip.get(a.i));
+    // つながっている物の上に重なっている字などは、つなぎの間も上に描く
+    for (const v of over.values()) { const s = p.scenes[v.i]!, on = new Set(v.ls.map((l) => l.id)), moved = new Set(acts.flatMap((a) => (a.i === v.i ? a.to : a.i - 1 === v.i ? a.from : [])).map((l) => l.id)), L = dress(p, v.i); if (v.al > 0.002) out = this.layers({ p, layers: L, scene: s, dur: s.dur, tAbs: T, tl: held(T - st[v.i]!, s.step), env, al: v.al, skip: new Set(L.filter((l) => !on.has(l.id) || moved.has(l.id)).map((l) => l.id)) }, out); }
     if (p.overlays.length) out = this.layers({ p, layers: p.overlays, scene: null, dur: total, tAbs: T, tl: T, env }, out);
     if (o.captions !== false) {
       const cap = captionLayer(p, T);
@@ -364,7 +398,39 @@ export class Renderer {
     return out;
   }
 
-  private scene(p: Project, i: number, tl: number, tAbs: number, env: Env, o: RenderOpts): Target {
+  /** 残る物を、2つの場面の間の置き場所・形・色で描く */
+  private link(p: Project, a: Act, st: number[], T: number, env: Env, o: RenderOpts, out: Target, skip?: Set<string>): Target {
+    const g = this.g, sa = p.scenes[a.i - 1]!, sb = p.scenes[a.i]!, cut = T >= st[a.i]!, ctx = (s: Scene, i: number, tl: number): Ctx1 => ({ p, layers: dress(p, i), scene: s, dur: s.dur, tAbs: T, tl: held(tl, s.step), env });
+    const ca = ctx(sa, a.i - 1, T - st[a.i - 1]!), cb = ctx(sb, a.i, Math.max(0, T - st[a.i]!)), find = (c: Ctx1, ls: Layer[]) => ls.map((l) => c.layers.find((q) => q.id === l.id)!).filter((l) => l.id !== this.hide);
+    const A = find(ca, a.from), B = find(cb, a.to), la = lead(A), lb = lead(B); if (!la || (a.kind !== "fill" && !lb)) return out;
+    const fr = (c: Ctx1, l: Layer): Frame => frameOf(layerQuad(p, c.layers, c.scene, l, c.tl, T, env).pts), fa = fr(ca, la), k = a.k, n = a.n;
+    const map = (u: Frame, v: Frame, s: number): DOMMatrix => new DOMMatrix().translateSelf(v.x, v.y).rotateSelf(v.r - u.r).scaleSelf(s).translateSelf(-u.x, -u.y), size = (f: Frame) => Math.sqrt(f.w * f.h);
+    const group = (c: Ctx1, ls: Layer[], G: DOMMatrix, al: number) => {
+      if (al <= 0.002) return; const all = ls.filter((l) => !l.hidden), s = new Set(all), L = isStage(c.scene) ? byDepth(c).filter((l) => s.has(l)) : all;
+      for (const l of L) { const [b, e] = layerSpan(l, c.dur), t = held(c.tl - b, l.stop?.fps); if (t >= 0) out = this.one({ ...c, G, al }, l, t, e - b, out); }
+    };
+    const below = (ls: Layer[], l: Layer) => ls.slice(0, ls.indexOf(l)), upper = (ls: Layer[], l: Layer) => ls.slice(ls.indexOf(l) + 1);
+    const solo = (l: Layer, to: Target): Target => this.one({ p, layers: [l], scene: null, dur: 1, tAbs: T, tl: 0, env }, l, 0, 1, to);
+    if (a.kind === "fill") {
+      // 形が丸くなりながら画面を覆い、色が次の地へ変わり、中から次の場面が見えてくる
+      const D = Math.hypot(p.w, p.h) * 1.06, sh = la.type === "shape" && la.shape !== "line" ? la : null, f0: Frame = sh ? fa : { ...fa, w: Math.min(fa.w, fa.h) * 0.4, h: Math.min(fa.w, fa.h) * 0.4 }, f = between(f0, { x: p.w / 2, y: p.h / 2, w: D, h: D, r: fa.r }, k, n.arc ?? 0, n.spin), bg = typeof sb.bg === "string" ? sb.bg : sb.bg?.stops[0]?.[1] ?? "$bg", c0 = colorOf(la) ?? bg;
+      const s: ShapeLayer = { id: "link", type: "shape", shape: "ellipse", x: f.x, y: f.y, w: f.w, h: f.h, rot: f.r, fill: blendColor(p, c0, bg, smooth(0.25, 0.85, k)), ...(sh ? { ...pickShape(sh), r: val(sh.r, ca.tl, 0) * (f.w / Math.max(1, val(sh.w, ca.tl, 200))), morph: { to: ["ellipse"], p: smooth(0.05, 0.75, k) } } : {}) };
+      const G = map(fa, f, size(f) / size(f0)), away = 1 - smooth(0.1, 0.5, k); group(ca, below(A, la), G, away);
+      if (sh) { if (k < 0.25) group(ca, [la], G, 1); out = solo({ ...s, opacity: smooth(0, 0.25, k) }, out); } else { group(ca, [la], G, 1 - smooth(0, 0.35, k)); out = solo({ ...s, opacity: smooth(0, 0.15, k) }, out); }
+      group(ca, upper(A, la), G, away);
+      const al = smooth(0.4, 0.95, k); if (al > 0) { this.flush(out); let m = g.target(this.W, this.H); m = solo({ ...s, fill: "#ffffff", opacity: 1 }, m); this.flush(m); const b = this.scene(p, a.i, Math.max(0, T - st[a.i]!), T, env, o, skip), r = g.target(this.W, this.H); g.draw("fx:mask", r, { A: b.tex, B: m.tex, inv: 0 }); g.draw("fx:copy", out, { A: r.tex, al }, "over"); g.free(b, r, m); }
+      this.flush(out); return out;
+    }
+    const fb = fr(cb, lb!), f0 = between(fa, fb, k, n.arc, n.spin), f = la.type === "text" || n.spin || a.kind === "morph" ? f0 : { ...f0, r: f0.r + 8 * Math.sin(Math.PI * clamp(k)) * clamp((fb.x - fa.x) / (p.w * 0.3), -1, 1) }, Ga = map(fa, f, size(f) / size(fa)), Gb = map(fb, f, size(f) / size(fb));
+    if (a.kind === "morph" && la.type === "shape" && lb!.type === "shape") {
+      const q = midShape(p, la, lb as ShapeLayer, ca.tl - (la.start ?? 0), cb.tl, fa, fb, f, k), x = 1 - smooth(0.15, 0.55, k), y = smooth(0.5, 0.9, k);
+      group(ca, below(A, la), Ga, x); group(cb, below(B, lb), Gb, y); out = solo(q, out); group(ca, upper(A, la), Ga, x); group(cb, upper(B, lb), Gb, y);
+    } else if (same(A, B)) { if (cut) group(cb, B, Gb, 1); else group(ca, A, Ga, 1); }
+    else { group(ca, A, Ga, 1 - smooth(0.55, 0.8, k)); group(cb, B, Gb, smooth(0.3, 0.62, k)); }
+    this.flush(out); return out;
+  }
+
+  private scene(p: Project, i: number, tl: number, tAbs: number, env: Env, o: RenderOpts, skip?: Set<string>): Target {
     const sc = p.scenes[i];
     let out = this.g.target(this.W, this.H);
     if (!sc) return out;
@@ -375,7 +441,7 @@ export class Renderer {
       this.bx.fillRect(0, 0, this.W, this.H);
       this.dirty = true;
     }
-    out = this.layers({ p, layers: sc.layers, scene: sc, dur: sc.dur, tAbs, tl, env }, out);
+    out = this.layers({ p, layers: dress(p, i), scene: sc, dur: sc.dur, tAbs, tl, env, ...(skip ? { skip } : {}) }, out);
     this.g.time = tAbs;
     for (const f of sc.fx ?? []) out = applyFx(this.g, out, f, p.palette, tl, this.s);
     return out;
@@ -392,7 +458,7 @@ export class Renderer {
   private layers(c: Ctx1, out: Target): Target {
     const mattes = new Set(c.layers.map((l) => l.matte).filter(Boolean) as string[]);
     for (const l of isStage(c.scene) ? byDepth(c) : c.layers) {
-      if (l.hidden || l.id === this.hide || mattes.has(l.id)) continue;
+      if (l.hidden || l.id === this.hide || mattes.has(l.id) || c.skip?.has(l.id)) continue;
       const [a, b] = layerSpan(l, c.dur);
       const open = l.end == null || l.end >= c.dur - 1e-6;
       if (c.tl < a || (!open && c.tl >= b)) continue;
@@ -406,7 +472,7 @@ export class Renderer {
   private one(c: Ctx1, l: Layer, t: number, life: number, out: Target): Target {
     const { p, env, tAbs } = c, g = this.g, tk = keyTime(l, t), W = this.W, H = this.H;
     const m = modOf(p, l, t, life, tAbs, env);
-    let alpha = clamp(val(l.opacity, tk, 1) * m.a);
+    let alpha = clamp(val(l.opacity, tk, 1) * m.a) * (c.al ?? 1);
     const sc = c.scene, cam = sc?.cam, dep = l.depth ?? 1, tc = c.tc ?? c.tl;
     if (alpha <= 0.001) return out;
     const fx = (l.fx ?? []).filter((f) => f.on !== false);
