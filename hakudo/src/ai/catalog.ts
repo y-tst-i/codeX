@@ -44,7 +44,7 @@ export const STORY_SHAPE = `## 返す形（JSON だけ。説明や \`\`\` は付
   - 任意：dur（長さ。標準0.9）lead（切れ目より前の割合）arc（通り道のふくらみ。0でまっすぐ）spin（回る回数）。trans は省けば、残る物に合う切り替えになる
 - 次の型は、書かなくても奥行きのカメラが付く（手前・主役・奥の層に分かれ、斜めから入って正面で止まる。項目は1つずつ手前へ出る）：title statement number cards stats list steps chart。平らな図面のように見せたい場面だけ "deep":false を書く
 - "star" は見せ場の主役。見せ場の場面に必ず1つ書く：{"of":"絵の名前（tag）か title・number","what":"見る人が待っていた物を言葉で"}。中身・出来上がり・答えの数字を選ぶ（開けたら出てくる物、届いた物、変わった後の姿）。入れ物・ふた・光・湯気だけにしない。主役は画面の短い辺の半分くらいまで大きく、1秒以上見せる。描いた絵なら、主役の全部の図形に同じ "tag" を付ける
-- "shot" はカメラの指示。自分で描いた場面（layers や tune.add）には奥行きのカメラが付かないので、動きのある場面に書く。寄る場所・速さ・奥行きは、置いてある絵から決まり、最後は置いたとおりの全体の構図に戻る。文字は画面に貼り付いたままで切れない。"push" のように名前だけでもよい
+- "shot" はカメラの指示。自分で描いた場面（layers や tune.add）には奥行きのカメラが付かないので、動きのある場面に書く。寄る場所・速さ・奥行きは、置いてある絵から決まり、最後は置いたとおりの全体の構図に戻る。文字は画面に貼り付いたままで切れない（絵の上に重ねた字は、絵に描いた字として一緒に動く。画面に残したい字には "depth":0 を付ける）。"push" のように名前だけでもよい
 ${Object.entries({ follow: "注ぐ・落ちる・運ぶ・歩く時に", push: "主役へ近づく。字が後から出る時は、出る直前にいちばん寄る", pull: "全体を明かす時に", orbit: "存在感を見せたい時に", rise: "始まり・静かな場面に" }).map(([k, v]) => `  - {"type":"${k}"${k === "follow" ? ',"path":["先に見る物の tag","次に見る物の tag"]' : ',"on":"見る物の tag"'}}：${SHOTS[k as ShotType]}。${v}`).join("\n")}
   - 任意：at（着く時刻。秒の配列）amt（寄る倍率 1〜4）。わざと止めて見せる場面には、代わりに "still":"理由" を書く
 - "accent":true を書いた場面は、いちばん強い音の直前0.3秒だけ音が消え、重い音に短い高い音が重なり、曲が一瞬下がる。1本に1か所、いちばん見せたい場面だけ。静かな動画には使わない。細かく決めるなら {"t":秒,"gap":0.3,"duck":0.45}
@@ -54,7 +54,7 @@ ${Object.entries({ follow: "注ぐ・落ちる・運ぶ・歩く時に", push: "
 export const storyGuide = (): string => `あなたはモーショングラフィックスの演出家です。HAKUDO という道具で動く映像の台本を、決まった JSON で書きます。\n\n${CRAFT}\n\n${STORY_SHAPE}\n\n## 作風\n${styleDoc()}\n\n## 内蔵の曲\n${songDoc()}\n\n## 型\n${recipeDoc()}\n\n## 番号で頼まれた時（参考例集 Motion Prompt の番号）\n${moveStory()}\n\n## 例\n${example()}`;
 
 export const LAYER_DOC = `## 場面とレイヤー
-座標は画面のピクセル。左上が (0,0)。x,y は基準点（ax,ay は 0〜1、省略で中央）。時間は場面の頭からの秒。
+座標は画面のピクセル。左上が (0,0)。x,y は基準点（ax,ay は 0〜1、省略で中央）。時間は場面の頭からの秒。ただし start を付けたレイヤーのキー・in・tin は、そのレイヤーが出た時から数える。1場面に置けるレイヤーは240枚まで。
 数の欄は、数か、キーフレームの配列 [{"t":0,"v":0,"e":"outExpo"},{"t":0.8,"v":100}]（e は次のキーまでの動き方）。
 色は "#rrggbb" か配色の名前 "$bg" "$fg" "$a" "$b" "$c" "$d"。"/0.5" で濃さ。"on($a)" は「$a の上で読める色」。塗りには {"type":"linear","angle":90,"stops":[[0,"$a"],[1,"$b"]]} も使える。
 共通：id, type, name, x, y, ax, ay, scale(1), sx, sy, rot(度), rx, ry(奥行きの傾き), skew, opacity(0〜1), start, end, depth(カメラの効き 0〜2), blend(normal multiply screen overlay add softLight hardLight difference darken lighten colorDodge), in/out {type,dur,delay,ease,amt}（fade rise drop left right pop scale zoom blur spin flipX flipY wipeL wipeR wipeU wipeD iris draw stamp swing stretch bounce leap jelly）, loop {type,amt,speed}（float sway spin pulse beat beatShake beatFlash wiggle hop heart）, matte(抜く形にする id), parent(一緒に動く id。lag:秒 で遅れて付いていく), clip {type,x,y,w,h}, fx [{type,…}],

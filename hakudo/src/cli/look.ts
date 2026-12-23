@@ -18,7 +18,7 @@ export function look(file: string, ref: Ref = {}): { finds: Find[]; facts: strin
   // 真っ暗・1色だけの画面。最初の暗転と、最後の余韻は、演出としてよくあるので長い時だけ
   runs((f) => std[f]! < 5, 0.13, (x, y) => { const dark = mean[Math.round(((x + y) / 2) * fps)]! < 14, end = x < 0.1 || y > len - 0.1; if (end && y - x < 0.5) return; F.push({ kind: dark ? "black" : "blank", sev: y - x > 0.35 ? 3 : 2, t: +x.toFixed(2), msg: `${where(x)}${dark ? "真っ暗な" : "1色だけの"}画面が${(y - x).toFixed(1)}秒続きます`, fix: "次の場面の文字や絵を早く出すか、切り替わりを短くする" }); });
   // 途中の、1コマだけの真っ暗。まばたきのように見えて、切り替わりが途切れて感じる
-  runs((f) => mean[f]! < 6 && std[f]! < 3, 0.03, (x, y) => { if (x > 0.5 && y < len - 0.5) F.push({ kind: "black", sev: 2, t: +x.toFixed(2), msg: `${where(x)}画面が一瞬真っ暗になります（${Math.round((y - x) * fps)}コマ）`, fix: "黒を挟む切り替え（dip）を fade か cut に替える。わざと間を作るのは、見せ場の直前だけ" }); });
+  runs((f) => mean[f]! < 14 && std[f]! < 5, 0.03, (x, y) => { if (x > 0.5 && y < len - 0.5) F.push({ kind: "black", sev: 2, t: +x.toFixed(2), msg: `${where(x)}画面が一瞬真っ暗になります（${Math.round((y - x) * fps)}コマ）`, fix: "黒を挟む切り替え（dip）を fade か cut に替える。わざと間を作るのは、見せ場の直前だけ" }); });
   // 絵が完全に止まっている所。最後の1.5秒は、読ませるために止めてよい
   runs((f) => f > 0 && move[f]! < 3 && std[f]! >= 5, 1.2, (x, y) => { const e = Math.min(y, len - 1.5); if (e - x < 1.2) return; F.push({ kind: "freeze", sev: e - x > 2.5 ? 3 : 2, t: +x.toFixed(2), msg: `${where(x)}絵が${(e - x).toFixed(1)}秒のあいだ完全に止まっています`, fix: "ゆっくり寄る・絵を動かす・場面を短くする、のどれか" }); });
   let facts = `${v.width}×${v.height} ${fps.toFixed(fps % 1 ? 2 : 0)}fps ${len.toFixed(1)}秒`;

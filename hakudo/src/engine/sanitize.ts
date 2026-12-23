@@ -234,7 +234,8 @@ export class Fixer {
     const s: Scene = { id: this.id(x.id, "s"), dur: num(x.dur ?? x.duration, 3, 0.1, 600), layers: [] };
     if (typeof x.name === "string") s.name = x.name.slice(0, 80); if (typeof x.note === "string") s.note = x.note.slice(0, 1000); if (typeof x.say === "string" && x.say.trim()) s.say = x.say.slice(0, 2000);
     if (x.bg !== undefined) { const o: Obj = { bg: structuredClone(x.bg) }; this.color(o, "bg", true); if (o.bg) s.bg = o.bg as Scene["bg"]; }
-    for (const l of (Array.isArray(x.layers) ? x.layers : []).slice(0, 120)) { const q = this.layer(l, W, H); if (q) s.layers.push(q); }
+    const all = Array.isArray(x.layers) ? x.layers : []; if (all.length > 240) this.note(`「${s.name ?? "場面"}」のレイヤーは240枚までなので、手前の${all.length - 240}枚を外しました。形をまとめて減らしてください`);
+    for (const l of all.slice(0, 240)) { const q = this.layer(l, W, H); if (q) s.layers.push(q); }
     const ids = new Set(s.layers.map((l) => l.id));
     for (const l of s.layers) { if (l.matte && !ids.has(l.matte)) { delete l.matte; this.note("型抜きの相手が無いので外しました"); } if (l.parent && (!ids.has(l.parent) || l.parent === l.id)) delete l.parent; }
     const t = this.trans(x.trans ?? x.transition); if (t && t.type !== "cut") s.trans = t; const ln = this.links(x.link); if (ln.length) s.link = ln;

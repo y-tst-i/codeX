@@ -34,6 +34,8 @@ export const accentScene = (p: Project, id: string): Scene | undefined => p.scen
 /** 見せ場の直前の静けさと、当たった瞬間に曲を下げる所 */
 export const dipTimes = (p: Project): NonNullable<Project["audio"]["dips"]> => { const st = sceneStarts(p); return p.scenes.flatMap((s, i) => { const a = s.accent; if (!a) return []; const T = st[i]! + (a.t ?? 0), g = Math.min(a.gap ?? 0.3, T); return [...(g > 0.02 ? [{ t: T - g, dur: g, to: 0, gap: true }] : []), { t: T, dur: 0.55, to: 1 - (a.duck ?? 0.45) }]; }); };
 export const duration = (p: Project): number => p.scenes.reduce((s, x) => s + x.dur, 0);
+/** コマの時刻が場面の切れ目にほぼ重なる時は、切れ目ちょうどにそろえる。小数の端数でわずかに手前になると、次の場面の中身がまだ出ておらず、1コマだけ空になる */
+export const onCut = (st: number[], t: number): number => st.find((s) => Math.abs(s - t) < 1e-6) ?? t;
 export function sceneAt(p: Project, t: number): number {
   const st = sceneStarts(p);
   for (let i = p.scenes.length - 1; i > 0; i--) if (t >= st[i]! - 1e-6) return i;
@@ -373,8 +375,7 @@ export class Renderer {
   }
 
   private compose(p: Project, t: number, env: Env, o: RenderOpts): Target {
-    const total = duration(p), T = Math.min(t, Math.max(0, total - 1e-4));
-    const st = sceneStarts(p);
+    const total = duration(p), st = sceneStarts(p), T = onCut(st, Math.min(t, Math.max(0, total - 1e-4)));
     let out: Target | null = null;
     // 場面のつなぎ。残る物は両方の場面から外しておき、最後に1つだけ描く
     const acts = linksAt(p, st, T), wide = acts.find((a) => a.kind === "fill"), skip = new Map<number, Set<string>>(), off = (i: number, ls: Layer[]) => { const s = skip.get(i) ?? new Set<string>(); for (const l of ls) s.add(l.id); skip.set(i, s); };

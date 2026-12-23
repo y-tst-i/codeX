@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readStory, storyProject, toStory } from "../../src/ai/story";
-import { isStage } from "../../src/engine/render";
+import { isStage, onCut } from "../../src/engine/render";
 import { sanitize } from "../../src/engine/sanitize";
 import type { Layer, Num, Project } from "../../src/engine/types";
 import { inspect } from "../../src/kit/inspect";
@@ -54,6 +54,8 @@ describe("カメラの指示（shot）", () => {
   it("無い名前・知らない種類・follow の相手が足りない時は、直し方を伝えて止まらない", () => { expect(film([{ dur: 3, layers: cup(), shot: { type: "push", on: "nai" } }]).notes.join()).toContain("「nai」はありません"); expect(readStory({ scenes: [{ dur: 3, layers: cup(), shot: "zoom" }] }).notes.join()).toContain("follow"); expect(film([{ dur: 3, layers: cup(), shot: { type: "follow", path: ["cup"] } }]).notes.join()).toContain("2つ以上"); });
   it("揺れだけを書き足しても、型の奥行きのカメラは残る", () => { const s = film([{ recipe: "statement", beats: 8, slots: slots("statement"), tune: { scene: { cam: { shake: [{ at: 0.5, amt: 1 }] } } } }]).project.scenes[0]!; expect(Array.isArray(s.cam!.yaw as Num)).toBe(true); expect(s.cam!.shake).toHaveLength(1); });
 });
+
+it("切れ目のわずかに手前の時刻は、次の場面の頭にそろえる", () => { expect(onCut([0, 17.333333333333336], 520 / 30)).toBe(17.333333333333336); expect(onCut([0, 5], 4.99)).toBe(4.99); });
 
 describe("止まった場面・一瞬の真っ暗・真ん中の空き", () => {
   it("自分で描いた絵が動かない場面を見つけ、理由があれば黙る", () => { const S = { dur: 4, layers: [...cup(), word], cam: { zoom: 1 } }; expect(kinds(film([S, ...rest]).project, 0)).toContain("still"); expect(kinds(film([{ ...S, still: "間を作る" }, ...rest]).project, 0)).not.toContain("still"); expect(kinds(film([{ ...S, layers: [...cup({ x: [{ t: 0, v: 400 }, { t: 3, v: 1350 }] })] }, ...rest]).project, 0)).not.toContain("still"); });
