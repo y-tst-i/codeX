@@ -29,6 +29,8 @@ export function cueTimes(p: Project): (SfxCue & { at: number })[] {
   const hit = p.scenes.flatMap((s) => { const a = s.accent; if (!a) return []; const t = a.t ?? 0, v = a.vol ?? 1; return [{ id: s.id + "_al", sc: s.id, t, sound: a.low ?? "impact_punch", vol: 1.1 * v }, { id: s.id + "_ah", sc: s.id, t: t + 0.012, sound: a.high ?? "k_metal", vol: 0.8 * v }] as SfxCue[]; });
   return [...p.audio.sfx, ...hit].filter((c) => !c.sc || m.has(c.sc)).map((c) => ({ ...c, at: c.t + (c.sc ? m.get(c.sc)! : 0) })).sort((a, b) => a.at - b.at);
 }
+/** 音の印が見せ場の音なら、その場面。効果音の一覧（audio.sfx）には入っていない */
+export const accentScene = (p: Project, id: string): Scene | undefined => p.scenes.find((s) => s.accent && (id === s.id + "_al" || id === s.id + "_ah"));
 /** 見せ場の直前の静けさと、当たった瞬間に曲を下げる所 */
 export const dipTimes = (p: Project): NonNullable<Project["audio"]["dips"]> => { const st = sceneStarts(p); return p.scenes.flatMap((s, i) => { const a = s.accent; if (!a) return []; const T = st[i]! + (a.t ?? 0), g = Math.min(a.gap ?? 0.3, T); return [...(g > 0.02 ? [{ t: T - g, dur: g, to: 0, gap: true }] : []), { t: T, dur: 0.55, to: 1 - (a.duck ?? 0.45) }]; }); };
 export const duration = (p: Project): number => p.scenes.reduce((s, x) => s + x.dur, 0);
@@ -282,6 +284,19 @@ function byDepth(c: Ctx1): Layer[] {
 }
 
 /** 絵の中身（置き場所や濃さは別）が、この時刻で止まっているか */
+/** 箱の外へはみ出して描かれる分（左・上・右・下）。くり返し・影・太い線・文字の飾りが切れないように取る */
+export function bleed(l: Layer, b: { w: number; h: number }, t: number, cap = 4000): [number, number, number, number] {
+  const base = l.type === "text" ? Math.max(b.h, 40) * 0.25 : l.type === "particles" ? Math.max(b.w, b.h) * 0.12 : Math.max(8, Math.min(b.w, b.h) * 0.06), m: [number, number, number, number] = [base, base, base, base], grow = (L: number, T: number, R: number, B: number) => { m[0] = Math.max(m[0], L); m[1] = Math.max(m[1], T); m[2] = Math.max(m[2], R); m[3] = Math.max(m[3], B); };
+  let e = 0; if ("stroke" in l && l.stroke) { e = val(l.stroke.w, t, 4) * 0.75; grow(e, e, e, e); }
+  if (l.type === "shape" && l.repeat && l.repeat.n > 1) {
+    const R = l.repeat, n = Math.min(600, R.n), cx = b.w / 2, cy = b.h / 2; let x0 = 0, y0 = 0, x1 = b.w, y1 = b.h;
+    for (let i = 0; i < n; i++) { const lt = t - i * (R.gap ?? 0); if (R.gap && lt < 0) break; const dx = val(R.dx, lt, 0), dy = val(R.dy, lt, 0), rot = (val(R.rot, lt, 0) * Math.PI) / 180, k = val(R.scale, lt, 1) ** i, rad = R.radial, a = rad !== undefined ? (i / n) * Math.PI * 2 + rot : rot * i, ox = rad !== undefined ? Math.sin(a) * rad : R.cols ? (i % R.cols) * dx : i * dx, oy = rad !== undefined ? -Math.cos(a) * rad : R.cols ? Math.floor(i / R.cols) * dy : i * dy, c = Math.abs(Math.cos(a)), q = Math.abs(Math.sin(a)), hw = (cx * c + cy * q) * k + e, hh = (cx * q + cy * c) * k + e; x0 = Math.min(x0, cx + ox - hw); x1 = Math.max(x1, cx + ox + hw); y0 = Math.min(y0, cy + oy - hh); y1 = Math.max(y1, cy + oy + hh); }
+    grow(8 - x0, 8 - y0, x1 - b.w + 8, y1 - b.h + 8);
+  }
+  if ("shadow" in l && l.shadow) { const r = (l.shadow.blur ?? 24) * 1.2, x = l.shadow.x ?? 0, y = l.shadow.y ?? 12, [L, T, R, B] = l.type === "shape" && l.repeat ? m : [e, e, e, e]; grow(L + r - x, T + r - y, R + r + x, B + r + y); }
+  if (l.type === "text" && l.extrude) { const d = val(l.extrude.depth, t, 0) * 1.1; grow(d, d, d, d); }
+  return m.map((v) => Math.min(cap, v)) as [number, number, number, number];
+}
 function stillAt(l: Layer, t: number, life: number, m: Mod): boolean {
   if (m.wipe || m.trim < 1 || (l.type !== "text" && l.type !== "shape")) return false; if (l.type === "shape" && l.stroke?.dashSpeed) return false;
   const tk = keyTime(l, t); if (l.type === "text") { if (l.tloop || l.curve?.speed) return false; const n = [...l.text].length, i = l.tin, o = l.tout; if (i && i.type !== "none" && t < (i.delay ?? 0) + (i.dur ?? 0.7) + Math.max(0.04, i.gap ?? 0.04) * n + 0.6) return false; if (o && o.type !== "none" && t > life - (o.delay ?? 0) - (o.dur ?? 0.5) - Math.max(0.04, o.gap ?? 0.04) * n - 0.6) return false; if (l.count && t < (l.count.delay ?? 0) + (l.count.dur ?? 1.2) + 0.1) return false; if (l.box?.grow && t < 2.5) return false; }
@@ -508,7 +523,7 @@ export class Renderer {
     if (!needGPU) {
       if (mood && mood.a > 0.004) {
         // 霞だけなら、別の紙に描いて色を重ね、そのまま写す
-        const x = this.tx, mg = l.type === "text" ? box.h * 0.3 : 60, qs = [[-mg, -mg], [box.w + mg, -mg], [-mg, box.h + mg], [box.w + mg, box.h + mg]].map(([a, b]) => pl.M.transformPoint({ x: a!, y: b! })), X0 = Math.max(0, Math.floor(Math.min(...qs.map((v) => v.x)) * this.s)), Y0 = Math.max(0, Math.floor(Math.min(...qs.map((v) => v.y)) * this.s)), X1 = Math.min(W, Math.ceil(Math.max(...qs.map((v) => v.x)) * this.s)), Y1 = Math.min(H, Math.ceil(Math.max(...qs.map((v) => v.y)) * this.s)), w = X1 - X0, h = Y1 - Y0; if (w <= 0 || h <= 0) return out;
+        const x = this.tx, g0 = l.type === "text" ? box.h * 0.3 : 60, [mL, mT, mR, mB] = bleed(l, box, t, p.w).map((v) => Math.max(g0, v)) as [number, number, number, number], qs = [[-mL, -mT], [box.w + mR, -mT], [-mL, box.h + mB], [box.w + mR, box.h + mB]].map(([a, b]) => pl.M.transformPoint({ x: a!, y: b! })), X0 = Math.max(0, Math.floor(Math.min(...qs.map((v) => v.x)) * this.s)), Y0 = Math.max(0, Math.floor(Math.min(...qs.map((v) => v.y)) * this.s)), X1 = Math.min(W, Math.ceil(Math.max(...qs.map((v) => v.x)) * this.s)), Y1 = Math.min(H, Math.ceil(Math.max(...qs.map((v) => v.y)) * this.s)), w = X1 - X0, h = Y1 - Y0; if (w <= 0 || h <= 0) return out;
         x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(X0, Y0, w, h); x.save(); x.beginPath(); x.rect(X0, Y0, w, h); x.clip(); this.paint(x, c, l, t, life, m, pl.M); x.restore();
         x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-atop"; x.globalAlpha = mood.a; x.fillStyle = css(mood.col); x.fillRect(X0, Y0, w, h); x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
         this.bx.setTransform(1, 0, 0, 1, 0, 0); this.bx.globalAlpha = alpha; this.bx.drawImage(this.tmp, X0, Y0, w, h, X0, Y0, w, h); this.bx.globalAlpha = 1;
@@ -554,10 +569,10 @@ export class Renderer {
       const mg = 4, W0 = Math.max(2, Math.ceil(Math.min(3000, (w + mg * 2) * Math.min(k0, 3)))), kk = W0 / (w + mg * 2), HH = Math.max(2, Math.ceil((h + mg * 2) * kk)); if (HH > 4096 || W0 * HH > 5e6) { const r = this.raster(c, l, t, life, m, [], "layer"); if (m.blur > 0.4) { const z = gaussian(g, r.tex, this.W, this.H, m.blur * this.s); g.draw("fx:copy", r, { A: z.tex, al: 1 }); g.free(z); } const f = mood ? this.tinge(r, mood) : r; g.draw("fx:copy", out, { A: f.tex, al: alpha }, add ? "add" : "over"); g.free(f); return; }
       const cx = this.sheet(W0, HH); cx.save(); this.paint(cx, c, l, t, life, m, new DOMMatrix([kk / this.s, 0, 0, kk / this.s, (mg * kk) / this.s, (mg * kk) / this.s])); cx.restore(); x = y = -mg; w = W0 / kk; h = HH / kk; q = { tex: g.upload("plane", this.px.canvas as HTMLCanvasElement, true), w: W0, h: HH };
     } else {
-      const still = stillAt(l, t, life, m), mg = l.type === "text" ? Math.max(b.h, 40) * 0.25 : Math.max(8, Math.min(b.w, b.h) * 0.06), st = 1.35, ks = still ? st ** Math.ceil(Math.log(k0 * 1.04) / Math.log(st)) : k0; w += mg * 2; h += mg * 2; const k = Math.min(ks, 4096 / w, 4096 / h, Math.sqrt(7e6 / (w * h))), W0 = Math.max(2, Math.ceil(w * k)), HH = Math.max(2, Math.ceil(h * k)), key = `${W0}x${HH}|${this.pid(p)}`;
-      const draw = (): HTMLCanvasElement => { const cx = this.sheet(W0, HH); cx.save(); this.paint(cx, c, l, t, life, m, new DOMMatrix([k / this.s, 0, 0, k / this.s, (mg * k) / this.s, (mg * k) / this.s])); cx.restore(); return this.px.canvas as HTMLCanvasElement; };
+      const still = stillAt(l, t, life, m), [mL, mT, mR, mB] = bleed(l, b, t, p.w), st = 1.35, ks = still ? st ** Math.ceil(Math.log(k0 * 1.04) / Math.log(st)) : k0; w += mL + mR; h += mT + mB; const k = Math.min(ks, 4096 / w, 4096 / h, Math.sqrt(7e6 / (w * h))), W0 = Math.max(2, Math.ceil(w * k)), HH = Math.max(2, Math.ceil(h * k)), key = `${W0}x${HH}|${this.pid(p)}`;
+      const draw = (): HTMLCanvasElement => { const cx = this.sheet(W0, HH); cx.save(); this.paint(cx, c, l, t, life, m, new DOMMatrix([k / this.s, 0, 0, k / this.s, (mL * k) / this.s, (mT * k) / this.s])); cx.restore(); return this.px.canvas as HTMLCanvasElement; };
       if (still) { let e = this.keep.get(l); const nu = !e || e.key !== key; if (nu) this.keep.set(l, (e = { key, at: e?.at ?? {} })); q = g.keep(e!.at, draw, nu); } else q = { tex: g.upload("plane", draw(), true), w: W0, h: HH };
-      x = y = -mg; w = W0 / k; h = HH / k;
+      x = -mL; y = -mT; w = W0 / k; h = HH / k;
     }
     if (!q) return; this.flush(out); g.time = c.tAbs;
     g.draw("quad:sprite", out, { A: q.tex, al: alpha, bl: m.blur > 0.4 ? (m.blur * this.s * 1.7 * q.w) / Math.max(1, w * k0) : 0, ts: [q.w, q.h], M: this.quad(H, p, x, y, w, h), col: mood ? gl3(mood.col) : [0, 0, 0], amt: mood?.a ?? 0, iw: mood?.far ? [mood.far[0]! / this.s, mood.far[1]! / this.s, mood.far[2]!] : [0, 0, 0], rg: mood?.range ?? [0, 0, 0] }, add ? "add" : "over", true);
@@ -624,9 +639,9 @@ export class Renderer {
   }
   /** 遠近のついた板。箱の大きさの紙に描いてから、四角形として貼る */
   private plane(c: Ctx1, l: Layer, t: number, life: number, m: Mod, q: Target, al: number, pl: Place, b: { w: number; h: number }): void {
-    const mg = l.type === "text" ? Math.max(b.h, 40) * 0.25 : Math.max(8, Math.min(b.w, b.h) * 0.06), w = b.w + mg * 2, h = b.h + mg * 2, k = Math.min(pl.k * this.s, 4096 / w, 4096 / h, Math.sqrt(7e6 / (w * h))), W = Math.max(2, Math.ceil(w * k)), H = Math.max(2, Math.ceil(h * k)), C = this.px.canvas, x = this.px;
-    if (C.width !== W || C.height !== H) { C.width = W; C.height = H; } x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.save(); this.paint(x, c, l, t, life, m, new DOMMatrix([k / this.s, 0, 0, k / this.s, (mg * k) / this.s, (mg * k) / this.s])); x.restore();
-    this.g.draw("quad:copy", q, { A: this.g.upload("plane", C as HTMLCanvasElement, true), al, M: this.quad(pl.H!, c.p, -mg, -mg, W / k, H / k) }, "over", true);
+    const [mL, mT, mR, mB] = bleed(l, b, t, c.p.w), w = b.w + mL + mR, h = b.h + mT + mB, k = Math.min(pl.k * this.s, 4096 / w, 4096 / h, Math.sqrt(7e6 / (w * h))), W = Math.max(2, Math.ceil(w * k)), H = Math.max(2, Math.ceil(h * k)), C = this.px.canvas, x = this.px;
+    if (C.width !== W || C.height !== H) { C.width = W; C.height = H; } x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.save(); this.paint(x, c, l, t, life, m, new DOMMatrix([k / this.s, 0, 0, k / this.s, (mL * k) / this.s, (mT * k) / this.s])); x.restore();
+    this.g.draw("quad:copy", q, { A: this.g.upload("plane", C as HTMLCanvasElement, true), al, M: this.quad(pl.H!, c.p, -mL, -mT, W / k, H / k) }, "over", true);
   }
   /** 0〜1 の四角 → 箱の中の範囲 → 画面、の 4×4 行列 */
   private quad(H: H3, p: Project, x: number, y: number, w: number, h: number): number[] {

@@ -46,6 +46,7 @@ describe("演出の点検", () => {
     expect(review(h("riso", "0")).join()).toContain("題材を表さない模様"); for (const v of ["2", "none"]) expect(review(h("riso", v)).join(), v).not.toContain("模様"); expect(review(h("swiss", "0")).join()).not.toContain("模様"); expect(heroes(h("riso", "2"))).toEqual([{ i: 0, name: "湯気の立つ椀" }]); expect(heroes(h("riso", "none"))).toEqual([]);
   });
   it("差し替える所を拾う", () => expect(blanks(make([T("○○ベーカリー"), T("い", { say: "電話は、○○まで" })]).p).length).toBe(2));
+  it("日付や番地の ○ が1つでも拾い、印の ○ は拾わない", () => expect(blanks(make([T("○月○日から"), T("○時〜○時"), T("○ 参加は無料")]).p).length).toBe(2));
   it("最後の場面は、出たままで終わる", () => { const p = make([T("あ"), T("い")]).p; expect(p.scenes[1]!.layers.some((l) => l.out || (l.type === "text" && l.tout))).toBe(false); });
 });
 describe("コマンド", () => {

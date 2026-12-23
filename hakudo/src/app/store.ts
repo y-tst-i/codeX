@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { produce, setAutoFreeze } from "immer";
 import type { Layer, Project, Scene } from "../engine/types";
-import { duration, sceneAt, sceneStarts } from "../engine/render";
+import { accentScene, duration, sceneAt, sceneStarts } from "../engine/render";
 import { follow } from "../kit/narrate";
 
 setAutoFreeze(false);
@@ -62,7 +62,7 @@ function fixSel(): void {
   const u = S.ui, s = u.sel; let sel = s;
   if (s?.kind === "layer") { const ids = s.ids.filter((id) => findLayer(S.p, id)); sel = ids.length === s.ids.length ? s : ids.length ? { kind: "layer", ids } : null; }
   else if (s?.kind === "scene" && !S.p.scenes.some((x) => x.id === s.id)) sel = null;
-  else if (s?.kind === "cue" && !S.p.audio.sfx.some((x) => x.id === s.id)) sel = null;
+  else if (s?.kind === "cue" && !S.p.audio.sfx.some((x) => x.id === s.id) && !accentScene(S.p, s.id)) sel = null;
   else if (s?.kind === "caption" && !S.p.captions.some((x) => x.id === s.id)) sel = null;
   else if (s?.kind === "voice" && !S.p.audio.voice.some((x) => x.id === s.id)) sel = null;
   if (sel !== s) S = { ...S, ui: { ...u, sel, key: null } };

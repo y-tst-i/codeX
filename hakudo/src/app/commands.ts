@@ -1,4 +1,5 @@
 import { members } from "../engine/link";
+import { accentScene } from "../engine/render";
 import { applyLinks } from "../kit/link";
 import { analyze } from "../audio/analyze";
 import { withSong } from "../kit/song";
@@ -63,7 +64,7 @@ export function removeSel(): void {
   if (!s) return;
   if (s.kind === "layer") { const set = new Set(s.ids); edit(s.ids.length > 1 ? `${s.ids.length}個を消す` : "レイヤーを消す", (p) => { for (const sc of p.scenes) sc.layers = sc.layers.filter((l) => !set.has(l.id)); p.overlays = p.overlays.filter((l) => !set.has(l.id)); }); }
   else if (s.kind === "scene") { if (P().scenes.length < 2) { toast("最後の1場面は消せません", "bad"); return; } edit("場面を消す", (p) => { p.scenes = p.scenes.filter((x) => x.id !== s.id); p.audio.sfx = p.audio.sfx.filter((c) => c.sc !== s.id); if (p.scenes[0]) delete p.scenes[0].trans; }); player.seek(Math.min(time(), duration(P()) - 0.05)); }
-  else if (s.kind === "cue") edit("効果音を消す", (p) => { p.audio.sfx = p.audio.sfx.filter((c) => c.id !== s.id); });
+  else if (s.kind === "cue") edit("効果音を消す", (p) => { const a = accentScene(p, s.id); if (a) delete a.accent; else p.audio.sfx = p.audio.sfx.filter((c) => c.id !== s.id); });
   else if (s.kind === "caption") edit("字幕を消す", (p) => { p.captions = p.captions.filter((c) => c.id !== s.id); });
   else if (s.kind === "voice") edit("声を消す", (p) => { p.audio.voice = p.audio.voice.filter((c) => c.id !== s.id); });
   else if (s.kind === "bgm") edit("曲を外す", (p) => { delete p.audio.bgm; delete p.audio.beats; });

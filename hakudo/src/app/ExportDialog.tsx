@@ -25,7 +25,7 @@ export default function ExportDialog() {
   useEffect(() => { if (f === "gif" && fps > 25) setFps(20); if (f !== "gif" && fps === 20) setFps(p.fps); }, [f]); // eslint-disable-line
   useEffect(() => () => done.forEach((d) => d.url && URL.revokeObjectURL(d.url)), [done]);
   useEffect(() => { if (!run) return; const g = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener("beforeunload", g); return () => removeEventListener("beforeunload", g); }, [!run]); // eslint-disable-line
-  const est = useMemo(() => (f === "wav" ? len * 48000 * 4 : f === "png" ? len * fps * w * h * 0.9 : f === "gif" ? len * fps * w * h * 0.35 : (len * (bitrateOf(w, h, fps, q) * 0.8 + 192e3)) / 8), [f, len, fps, w, h, q]);
+  const est = useMemo(() => (f === "wav" ? len * 48000 * 4 : f === "png" ? len * fps * w * h * 0.9 : f === "gif" ? len * fps * w * h * 0.35 : (len * (bitrateOf(w, h, fps, q) * 1.06 + 192e3)) / 8), [f, len, fps, w, h, q]);
   const go = async () => {
     setErr(""); setDone([]); const c = new AbortController(); ab.current = c; const jobs: [Project, string][] = [[p, sizeLabel(p.w, p.h)], ...(vid ? more : []).map((k): [Project, string] => [resizeProject(p, SIZES[k]!.w, SIZES[k]!.h), SIZES[k]!.label])], out: Done[] = [], [mime, ext] = MIME[f]; let sink: FileSystemWritableFileStream | null = null;
     try {

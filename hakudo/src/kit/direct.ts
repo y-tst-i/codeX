@@ -37,5 +37,5 @@ export function review(p: Project): string[] {
   if (flat >= 0) o.push(`${flat + 1}〜${flat + 4}番目は地の色が同じままです。ground を変えると画面に変化が出ます`);
   return o;
 }
-/** 後で差し替えてもらう所（○○ と書いた文） */
-export const blanks = (p: Project): string[] => p.scenes.flatMap((s, i) => [...new Set([...strings(Object.entries(s.recipe?.slots ?? {}).filter(([k]) => !k.startsWith("_")).map(([, v]) => v)), ...(s.say ?? "").split("\n")])].filter((t) => /○○|〇〇|◯◯/.test(t)).map((t) => `${i + 1}番目：${t.replace(/\n/g, " ")}`));
+/** 後で差し替えてもらう所（○○ や ○月○日 と書いた文） */
+export const blanks = (p: Project): string[] => p.scenes.flatMap((s, i) => [...new Set([...strings(Object.entries(s.recipe?.slots ?? {}).filter(([k]) => !k.startsWith("_")).map(([, v]) => v)), ...(s.say ?? "").split("\n")])].filter((t) => /[○〇◯]{2}|[○〇◯](?=[年月日時分円人名枚個階]|丁目|番地|号)/.test(t)).map((t) => `${i + 1}番目：${t.replace(/\n/g, " ")}`));
