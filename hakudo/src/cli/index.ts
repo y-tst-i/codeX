@@ -16,6 +16,8 @@ import { sanitize } from "../engine/sanitize";
 import type { AssetMeta, Project } from "../engine/types";
 import { allLines, fileKey, keyOf, match, narrOf, newNames, placeTakes, sheet, spoken, spokenSpan, TELLER, type Take } from "../kit/narrate";
 import { blanks, heroes, review } from "../kit/direct";
+import { inspect, say, type Find } from "../kit/inspect";
+import { look, readRef } from "./look";
 import { withSong } from "../kit/song";
 import { styleOf } from "../kit/styles";
 import { makeTemplate, TEMPLATES } from "../kit/templates";
@@ -55,7 +57,7 @@ switch (cmd) {
   case "layers": console.log(LAYER_DOC); break;
   case "list": { const L: Record<string, () => string> = { recipes: recipeDoc, styles: styleDoc, songs: songDoc, sfx: () => SFX.map((s) => `${s.id}｜${s.label}`).join("\n"), fonts: () => FONTS.map((f) => `${f.family}（${f.tag}）`).join("\n"), templates: () => TEMPLATES.map((t) => `${t.id}｜${t.name}：${t.use}`).join("\n") }; console.log(L[rest[0] ?? "recipes"]?.() ?? die("recipes / styles / songs / sfx / fonts / templates のどれかを指定してください")); break; }
   case "template": { const t = TEMPLATES.find((x) => x.id === rest[0]) ?? die("その見本はありません（list templates で見られます）"); writeFileSync(resolve(rest[1] ?? `${t!.id}.json`), JSON.stringify(makeTemplate(t!.id))); console.log("✓", rest[1] ?? `${t!.id}.json`); break; }
-  case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); const v = review(r.p), b = blanks(r.p), H = heroes(r.p); if (H.length) console.log("\n使っている飾りの絵（題材とつながる理由を言えない物は、替えるか外す）\n" + H.map((h) => `  ${h.i + 1}番目　${h.name}`).join("\n")); if (v.length) console.log("\n演出で気になる所（直すか、わざとなら理由を持って残す）\n" + v.map((n) => "◇ " + n).join("\n")); if (b.length) console.log("\n差し替えてもらう所\n" + b.map((n) => "○ " + n).join("\n")); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
+  case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); const F = inspect(r.p); if (F.length) console.log("\n見る人が困る所（✗は必ず直す。▲はたぶん直す。△は気にとめる）\n" + F.map(say).join("\n")); const v = review(r.p), b = blanks(r.p), H = heroes(r.p); if (H.length) console.log("\n使っている飾りの絵（題材とつながる理由を言えない物は、替えるか外す）\n" + H.map((h) => `  ${h.i + 1}番目　${h.name}`).join("\n")); if (v.length) console.log("\n演出で気になる所（直すか、わざとなら理由を持って残す）\n" + v.map((n) => "◇ " + n).join("\n")); if (b.length) console.log("\n差し替えてもらう所\n" + b.map((n) => "○ " + n).join("\n")); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
   case "html": {
     // 作品を埋め込んだ、開けばそのまま編集・書き出しできる1ファイルを作る
     if (!rest[0] || !rest[1]) die("使い方: html 台本.json 出力.html"); const r = read(rest[0]!), app = [join(HERE, "../assets/HAKUDO.html"), join(HERE, "HAKUDO.html"), join(HERE, "../../dist/HAKUDO.html"), join(HERE, "../dist/HAKUDO.html")].find((f) => existsSync(f)) ?? die("HAKUDO.html がありません");
@@ -116,12 +118,18 @@ switch (cmd) {
     p = placeTakes(p, takes, { fit: (["grow", "fit", "keep"] as const).find((x) => x === o.fit) ?? nr.fit, cap: !!o.cap || nr.cap }); p = { ...p, assets: [...p.assets, ...r.assets.filter((x) => !p.assets.some((y) => y.id === x.id)).map(({ file: _f, ...m }) => m)] };
     writeFileSync(resolve(a[1]!), out(p, r.assets)); console.log(sum(p)); for (const n of r.notes) console.log("・" + n); console.log("✓", a[1]); break;
   }
+  case "look": {
+    // 書き出した動画そのものの検査。--ref は render.mjs が渡す、設計どおりの音と絵
+    const f = resolve(rest[0] ?? die("使い方: look 動画.mp4")!); if (!existsSync(f)) die(`${rest[0]} がありません`); const k = rest.indexOf("--ref"); let r: { finds: Find[]; facts: string }; try { r = look(f, k > 0 ? readRef(rest[k + 1]!) : {}); } catch (e) { die((e as Error).message); break; }
+    console.log(`動画の検査：${r.facts}`); console.log(r.finds.length ? r.finds.map(say).join("\n") : "✓ 真っ暗・1色だけ・止まった画面・音量・途切れ・音と絵のずれ、どれも問題なし"); if (r.finds.some((x) => x.sev === 3)) process.exitCode = 2; break;
+  }
   default: console.log(`HAKUDO 台本の道具
   guide                     台本の書き方（作風・場面の型・曲の一覧つき）
   layers                    型に無い絵を手で組む時の書き方
   list <recipes|styles|songs|sfx|fonts|templates>
   template <id> <出力.json>  見本を作品データとして取り出す
   check <台本.json> [出力.json]  読めるか検査し、場面の一覧と、演出で気になる所を出す
+  look <動画.mp4>            書き出した動画そのものを調べる（真っ暗・停止・音量・ずれ）
   scene <台本.json> <番号>       型が組んだ中身を番号つきで見る（台本の tune で直す）
   song <台本.json> [出力.txt]    ACE-Step に貼る、この動画専用の曲の指示書を作る
   compose <台本.json> <曲.mp3>   公式デモの ACE-Step v1.5 XL に、そのまま曲を頼む（無料枠がある時だけ。HF_TOKEN があれば使う）

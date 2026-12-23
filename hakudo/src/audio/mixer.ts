@@ -1,5 +1,5 @@
 import type { Media } from "../engine/media";
-import { cueTimes, duration } from "../engine/render";
+import { cueTimes, dipTimes, duration } from "../engine/render";
 import type { Project } from "../engine/types";
 import { ensureAudio } from "./library";
 import { mixdown, type Mixed, type Pcm } from "./mix";
@@ -7,7 +7,7 @@ import type { MixJob } from "./mixer.worker";
 import MixerWorker from "./mixer.worker?worker&inline";
 
 /** 音の作り方が同じかどうかの目印 */
-export const mixKey = (p: Project): string => JSON.stringify([p.audio.bgm, p.audio.voice, p.audio.sfxVol, p.audio.voiceVol, p.audio.duck, p.audio.lufs, cueTimes(p).map((c) => [+c.at.toFixed(4), c.sound, c.vol, c.pan, c.rate]), +duration(p).toFixed(4)]);
+export const mixKey = (p: Project): string => JSON.stringify([dipTimes(p), p.audio.bgm, p.audio.voice, p.audio.sfxVol, p.audio.voiceVol, p.audio.duck, p.audio.lufs, cueTimes(p).map((c) => [+c.at.toFixed(4), c.sound, c.vol, c.pan, c.rate]), +duration(p).toFixed(4)]);
 
 /** 画面を止めないよう別の処理でミックスする。使えない環境では同じ計算をその場でする */
 export class Mixer {
@@ -27,12 +27,12 @@ export class Mixer {
   }
   async mix(p: Project): Promise<Mixed> {
     const src = await ensureAudio(p, this.media), cues = cueTimes(p).map((c) => ({ t: c.at, sound: c.sound, vol: c.vol, pan: c.pan, rate: c.rate })), dur = duration(p), w = await this.worker();
-    if (!w) return mixdown(p.audio, dur, src, 0, cues);
+    if (!w) return mixdown({ ...p.audio, dips: dipTimes(p) }, dur, src, 0, cues);
     const add: [string, Pcm][] = [], put = (k: string, v: Pcm | undefined) => { if (v && this.sent.get(k) !== v.ch[0]) { this.sent.set(k, v.ch[0]); add.push([k, v]); } };
     if (p.audio.bgm) put("p:" + p.audio.bgm.src, src.pcm(p.audio.bgm.src));
     for (const v of p.audio.voice) put("p:" + v.src, src.pcm(v.src));
     for (const c of cues) put("s:" + c.sound, src.sfx(c.sound));
-    const id = ++this.n, job: MixJob = { id, audio: p.audio, dur, cues, add };
+    const id = ++this.n, job: MixJob = { id, audio: { ...p.audio, dips: dipTimes(p) }, dur, cues, add };
     return new Promise((r) => { this.wait.set(id, r); w.postMessage(job); });
   }
 }

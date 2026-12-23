@@ -338,7 +338,10 @@ export interface Air { color?: Color; amt?: Num; from?: number; to?: number }
 /** 型を組んだ時の条件。あとで組み直す時、手で直した所だけを見分けて残すために使う */
 export interface BuiltAt { w: number; h: number; dur: number; bpm: number; style: string; i: number; /** 奥行きのカメラ付きで組んだか */ deep?: boolean }
 
+export interface Accent { t?: number; gap?: number; duck?: number; low?: string; high?: string; vol?: number }
 export interface Scene {
+  /** 見せ場の音の重ね方。t 秒の所で、直前の gap 秒を静かにし、重い音に短い高い音を重ね、曲を一瞬下げる */
+  accent?: Accent;
   id: string;
   name?: string;
   dur: number;
@@ -386,6 +389,8 @@ export interface AudioSpec {
   sfx: SfxCue[];
   voice: Voice[];
   sfxVol?: number; voiceVol?: number; duck?: number; lufs?: number;
+  /** 曲を下げる所（動画の時間）。音を混ぜる時に、場面の accent から作る。gap=true は効果音の余韻も止める */
+  dips?: { t: number; dur: number; to: number; gap?: boolean }[];
   /** 吹き込みの設定 */
   narr?: Narr;
   /** ACE-Step に渡す、この動画専用の曲の指示 */

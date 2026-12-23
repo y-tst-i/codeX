@@ -28,6 +28,7 @@ export function review(p: Project): string[] {
   const word = S.map((s) => (id(s) ? recipeOf(id(s)!)?.group === "言葉" : false)), run = word.findIndex((_, i) => i + 2 < word.length && word[i] && word[i + 1] && word[i + 2]);
   if (run >= 0) o.push(`${run + 1}〜${run + 3}番目は、文字だけの場面が続きます。図・写真・立体・数字のどれかを挟んでください`);
   if (S.length > 2 && ["logo", "credits", "cta"].includes(id(S[0]) ?? "")) o.push("最初の場面が名前やお願いで始まっています。見る人に関係のあることから始めてください");
+  const end = S[S.length - 1]; if (S.length > 2 && end?.recipe && !/^(lyric|viz|title|title3d)$/.test(end.recipe.id) && !S.some((s) => /^(lyric|viz)$/.test(id(s) ?? "")) && recipeOf(end.recipe.id)?.group !== "おわり") o.push("最後の場面に、名前も、見た人にしてほしいこと（申込先・行き先）もありません。info・cta・logo のどれかで終わると伝わります");
   if (S.length > 4 && S.slice(1).filter((s) => s.trans && ["zoom", "flash", "whip", "glitch", "shatter", "cube", "spin", "hole"].includes(s.trans.type)).length > S.length / 2) o.push("強い切り替えが半分を超えています。見せ場だけに絞ると、そこが効きます");
   S.forEach((s, i) => { for (const n of s.link ?? []) { const a = i > 0 && members(S[i - 1], n.from).length > 0, b = linkKind(n) === "fill" || members(s, n.to).length > 0; if (!a || !b) o.push(`${at(i)}のつなぎの相手「${a ? n.to : n.from}」が、${a ? "この場面" : "前の場面"}に見つかりません。つなぎは働きません`); } });
   // 形の組み合わせそのものが売りの作風（国際様式）では、模様でよい

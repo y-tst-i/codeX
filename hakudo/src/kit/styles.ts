@@ -266,7 +266,7 @@ const kami: Style = {
     return pick([
       { bg: "$bg", layers: [circ(c, c.w - u * 0.1, u * 0.08, u * 0.24, "$c", { shadow: sh, depth: 0.12, in: { type: "pop", dur: 0.6, delay: 0.1 } }), hill(u * 0.17, "$b", 4, 0.05, 0.3), hill(u * 0.09, "$c", 8, 0.13, 0.55)], fg: "$fg", ac: "$a", sub: "$fg" },
       { bg: "$c", layers: [c.L("shape", { shape: "blob", x: c.w * 1.02, y: c.h * 1.02, w: u * 0.62, h: u * 0.62, fill: "$a", shadow: sh, seed: 3, depth: 0.35, in: { type: "pop", dur: 0.7 } }), c.L("shape", { shape: "blob", x: -u * 0.03, y: -u * 0.04, w: u * 0.36, h: u * 0.36, fill: "$d", shadow: sh, seed: 6, depth: 0.35, in: { type: "pop", dur: 0.7, delay: 0.1 } })], fg: "$fg", ac: "$a", sub: "$fg" },
-      { bg: "$b", layers: [c.L("shape", { shape: "cloud", x: c.w - u * 0.12, y: u * 0.11, w: u * 0.36, h: u * 0.22, fill: "$d", shadow: sh, depth: 0.35, in: { type: "left", dur: 0.8, amt: 2 }, loop: { type: "float" } }), hill(u * 0.1, "$bg", 12, 0.1, 0.55)], fg: "#ffffff", ac: "$c", sub: "#ffffff", dark: true }
+      { bg: "$b", layers: [c.L("shape", { shape: "cloud", x: c.w - u * 0.11, y: u * 0.06, w: u * 0.3, h: u * 0.135, fill: "$d", shadow: sh, depth: 0.35, in: { type: "left", dur: 0.8, amt: 2 }, loop: { type: "float" } }), hill(u * 0.1, "$bg", 12, 0.1, 0.55)], fg: "#ffffff", ac: "$c", sub: "#ffffff", dark: true }
     ], v);
   },
   head: () => ({ ls: 0, lh: 1.26, tsume: 0.45, tin: { type: "elastic", by: "char", dur: 0.9, gap: 0.035 }, tout: { type: "drop", by: "char", dur: 0.25, gap: 0.012 } }),

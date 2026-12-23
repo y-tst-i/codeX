@@ -1,3 +1,4 @@
+import { val } from "../engine/ease";
 import type { Camera, Ease, Key, Layer, Num, Scene } from "../engine/types";
 import { flat, type C, type Ground } from "./core";
 
@@ -79,6 +80,29 @@ const wall = (c: C, l: Layer): Layer[] => {
   if (l.type === "shape" && l.shape === "hill" && typeof l.w === "number" && typeof l.h === "number" && typeof l.y === "number") { const w = l.w * 2, { shadow: _, ...q } = l; void _; return [{ ...l, w, n: (l.n ?? 6) * 2 - 1 }, { ...q, id: `${l.id}b`, shape: "rect", w, y: l.y + l.h * 0.74, h: c.h, ay: 0 } as Layer]; }
   return [l.depth !== undefined || l.parent ? l : { ...l, z: 900 }];
 };
+type Box = [x0: number, y0: number, x1: number, y1: number];
+const boxAt = (c: C, S: Shot, x0: number, y0: number, x1: number, y1: number, z: number, rest: number): Box => { const q = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => look(c, S, x!, y!, z, rest)), X = q.map((v) => v[0]), Y = q.map((v) => v[1]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
+const over = (a: Box, b: Box): number => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+/** 地の飾り（すみの塊・雲・日・山なみ）に、主役のそばを通らせない。
+ * カメラが動く間に、ふちに付いていた物がふちから離れるか、字や主役に近づく時は、奥行きを浅くし、それでもだめなら画面に貼り付ける */
+export function settle(c: C, cam: Camera, ls: Layer[], K: Keep[]): Layer[] {
+  const F = focal(c), end = Math.max(...[cam.z, cam.yaw].flatMap((q) => (Array.isArray(q) ? q.map((k) => k.t) : [0]))), T = Array.from({ length: Math.ceil(end / 0.1) + 1 }, (_, i) => i * 0.1), S = T.map((t): Shot => [t, 1 / (1 - val(cam.z, t, 0) / F), val(cam.yaw, t, 0), val(cam.pitch, t, 0), val(cam.x, t, 0), val(cam.y, t, 0)]);
+  const far = (l: Layer) => (l.z !== undefined ? num(l.z, 0) : F * (1 / Math.max(0.05, l.depth ?? 1) - 1)), pad = Math.min(c.w, c.h) * 0.05, done = new Map<string, number | null>();
+  const fits = (b: Box, z: number, hill: boolean): boolean => {
+    const flat = K.map((q) => over(b, [q.x0 - pad, q.y0 - pad, q.x1 + pad, q.y1 + pad]));
+    return S.every((s) => {
+      const q = boxAt(c, s, ...b, z, z); if (q[2] <= 0 || q[3] <= 0 || q[0] >= c.w || q[1] >= c.h) return true;
+      if (!hill && ((b[0] < 2 && q[0] > 2) || (b[1] < 2 && q[1] > 2) || (b[2] > c.w - 2 && q[2] < c.w - 2) || (b[3] > c.h - 2 && q[3] < c.h - 2))) return false;
+      return K.every((k, i) => { const a = boxAt(c, s, k.x0 - pad, k.y0 - pad, k.x1 + pad, k.y1 + pad, k.z, k.rest); return over(q, a) / Math.max(1, (a[2] - a[0]) * (a[3] - a[1])) <= flat[i]! / Math.max(1, (k.x1 - k.x0 + pad * 2) * (k.y1 - k.y0 + pad * 2)) + (hill ? 0.1 : 0.03); });
+    });
+  };
+  return ls.map((l) => {
+    const q = l as { w?: Num; h?: Num }, w = num(q.w, 0), h = num(q.h, 0); if (l.depth === 0 || l.parent || l.type === "text" || l.type === "gen" || !w || !h) return l;
+    const id = l.id.replace(/b$/, ""), x = num(l.x, c.w / 2) - w * (l.ax ?? 0.5), y = num(l.y, c.h / 2) - h * (l.ay ?? 0.5), z0 = far(l), hill = l.type === "shape" && l.shape === "hill"; // 山なみは地面。ふちから離れることはない
+    if (!done.has(id)) done.set(id, [z0, 900, 450, 200].find((z) => z <= z0 && fits([x, y, x + w, y + h], z, hill)) ?? (hill ? 200 : null));
+    const z = done.get(id); if (z === z0) return l; const { depth: _, z: __, ...r } = l; void _; void __; return (z === null || z === undefined ? { ...r, depth: 0 } : { ...r, z }) as Layer;
+  });
+}
 /** 影のある台紙は、浮いて見えるように影を広げる */
 const cast = (l: Layer): Layer => { const q = l as { shadow?: { color: string; blur?: number; y?: number } }; return q.shadow ? ({ ...l, shadow: { ...q.shadow, blur: (q.shadow.blur ?? 0) * 1.9, y: (q.shadow.y ?? 0) * 3 } } as Layer) : l; };
 
@@ -113,5 +137,5 @@ export const DEEP = Object.keys(MAKE);
  * 対応していない型は null（平らなまま） */
 export function deepen(c: C, id: string, k: Ground, back: Layer[], body: Layer[], trim: Layer[]): Deep | null {
   const f = MAKE[id]; if (!f) return null; const m = f(c, body);
-  return { back: back.flatMap((l) => wall(c, l)), body: m.body.map((l) => (l.depth === 0 ? l : { ...l, haze: 0, ...(l.tag === "hero" ? { dof: 0 } : {}) })), trim: at(320, trim), cam: { ...m.cam, dof: 0.5 }, air: { color: flat(k), amt: 0.4, from: 1.12, to: 1.8 } };
+  return { back: settle(c, m.cam, back.flatMap((l) => wall(c, l)), keeps(c, m.body)), body: m.body.map((l) => (l.depth === 0 ? l : { ...l, haze: 0, ...(l.tag === "hero" ? { dof: 0 } : {}) })), trim: at(320, trim), cam: { ...m.cam, dof: 0.5 }, air: { color: flat(k), amt: 0.4, from: 1.12, to: 1.8 } };
 }

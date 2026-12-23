@@ -99,7 +99,7 @@ export function parseEm(s: string): Run[] {
 export function textOf(l: TextLayer, t: number): string {
   if (!l.count || !l.text.includes("{n}")) return l.text;
   const c = l.count;
-  const p = ease(c.ease ?? "outCubic", prog(t, c.delay ?? 0, c.dur ?? 1.4));
+  const p = Math.min(1, ease(c.ease ?? "outCubic", prog(t, c.delay ?? 0, c.dur ?? 1.4))); // 行き過ぎる動きでも、本当の値は超えない
   const v = c.from + (c.to - c.from) * p;
   let s = v.toFixed(c.dec ?? 0);
   if (c.sep !== false) {

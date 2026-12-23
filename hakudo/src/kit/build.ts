@@ -1,8 +1,9 @@
 import { DEFAULT_PALETTE } from "../engine/sanitize";
 import { uid } from "../engine/rng";
-import type { Layer, Project, Scene, SfxCue, Transition } from "../engine/types";
+import type { Accent, Layer, Project, Scene, SfxCue, Transition } from "../engine/types";
 import type { C, Ground, Style } from "./core";
 import { keys } from "./core";
+import { ornament, READ, shown } from "./inspect";
 import { deepen } from "./depth";
 import { RECIPES, recipeOf } from "./recipes";
 import { styleOf } from "./styles";
@@ -15,10 +16,13 @@ export interface SceneSpec {
   ground?: number;
   /** 奥行きのカメラ。対応する型は、書かなければ付く。false で平らなまま（depth.ts） */
   deep?: boolean;
-  trans?: Transition | "auto" | "cut"; /** 前の場面から残す物（kit/link.ts） */ link?: unknown; name?: string; note?: string; say?: string;
+  trans?: Transition | "auto" | "cut"; /** 前の場面から残す物（kit/link.ts） */ link?: unknown; /** 見せ場の音の重ね方。true で、その場面のいちばん強い音の所に付く */ accent?: boolean | Accent; name?: string; note?: string; say?: string;
   /** 型に足す・型を使わずに直接置くレイヤー */
   layers?: Layer[]; tune?: Record<string, unknown>; bg?: Scene["bg"]; cam?: Scene["cam"]; fx?: Scene["fx"];
 }
+const heavy = (x: SfxCue): boolean => /^(hit|impact|boom|braam|kick|stamp)_/.test(x.sound);
+/** その場面でいちばん強い、重い音。T を渡すと、その時刻の物だけを見る */
+export const strongest = (l: SfxCue[], T?: number): SfxCue | undefined => l.filter((x) => (T === undefined ? heavy(x) || !l.some(heavy) : Math.abs(x.t - T) < 0.08 && heavy(x))).sort((p, q) => (q.vol ?? 1) - (p.vol ?? 1))[0];
 export interface Frame { w: number; h: number; style: string; bpm: number }
 
 /** 型から1場面を組み立てる。sfx は場面に紐づいた時刻で返す */
@@ -46,6 +50,11 @@ export function buildScene(f: Frame, sp: SceneSpec, i: number, id = uid("s"), st
     scene.trans = { ...tr }; const d = tr.dur ?? 0.6, at = d * (0.5 - (tr.lead ?? 0));
     sfx.unshift({ id: `${id}_c0`, sc: id, t: +at.toFixed(3), sound: st.s.trans[(i - 1) % st.s.trans.length]!, vol: 0.7 });
   }
+  if (sp.accent) {
+    // いちばん強い音の所を山にする。もとの重い音はそのまま下の音に使い、短い高い音を足す
+    const a: Accent = typeof sp.accent === "object" ? { ...sp.accent } : {}, top = strongest(sfx, a.t);
+    if (a.t === undefined) a.t = top?.t ?? 0; if (top && heavy(top) && (!a.low || a.low === top.sound)) { a.low = top.sound; sfx.splice(sfx.indexOf(top), 1); } scene.accent = a;
+  }
   return { scene, sfx };
 }
 export interface ProjectSpec { name: string; style: string; w?: number; h?: number; fps?: number; bpm?: number; palette?: Partial<Project["palette"]>; fonts?: Partial<Project["fonts"]>; scenes: SceneSpec[]; finish?: Project["finish"]; capStyle?: Project["capStyle"]; song?: string }
@@ -53,6 +62,8 @@ export interface ProjectSpec { name: string; style: string; w?: number; h?: numb
 export function buildProject(sp: ProjectSpec, id = uid("p")): Project {
   const st = styleOf(sp.style), w = sp.w ?? 1920, h = sp.h ?? 1080, bpm = sp.bpm ?? st.bpm, scenes: Scene[] = [], sfx: SfxCue[] = [];
   sp.scenes.forEach((s, i) => { const r = buildScene({ w, h, style: st.id, bpm }, s, i, `s${i + 1}`, st); scenes.push(r.scene); sfx.push(...r.sfx); });
+  // 最後に出る言葉を読み終わる前に切り替わりが始まる時は、切れ目ちょうどから切り替える（ひと言ずつ・順位など）
+  scenes.forEach((s, i) => { const a = sp.scenes[i]!.trans, tr = s.trans; if (!i || !tr || !tr.lead || (a !== undefined && a !== "auto")) return; const q = { scenes } as Project, tight = scenes[i - 1]!.layers.some((l) => { if (l.type !== "text" || (typeof l.end === "number" && l.end < scenes[i - 1]!.dur - 0.01) || ornament(scenes[i - 1]!, l)) return false; const [on, off] = shown(q, i - 1, l), n = [...l.text.replace(/[\s*]/g, "")].length; return off - on < Math.min(1.2, 0.35 + n / READ); }); if (tight) { const d = tr.dur ?? 0.6, was = tr.lead; delete tr.lead; const c = sfx.find((x) => x.id === `${s.id}_c0`); if (c) c.t = +(c.t + d * was).toFixed(3); } });
   // 最後の場面は、文字も絵も出たままで終わる（再生が終わった後に残る絵になるため）
   const z = scenes.length > 1 ? scenes[scenes.length - 1] : undefined; if (z?.recipe) for (const l of z.layers) { delete l.out; if (l.type === "text") delete l.tout; }
   return {

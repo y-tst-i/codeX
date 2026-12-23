@@ -26,8 +26,11 @@ export function sceneStarts(p: Project): number[] {
 /** 効果音の時刻を動画の時間に直す */
 export function cueTimes(p: Project): (SfxCue & { at: number })[] {
   const st = sceneStarts(p), m = new Map(p.scenes.map((s, i) => [s.id, st[i]!]));
-  return p.audio.sfx.filter((c) => !c.sc || m.has(c.sc)).map((c) => ({ ...c, at: c.t + (c.sc ? m.get(c.sc)! : 0) })).sort((a, b) => a.at - b.at);
+  const hit = p.scenes.flatMap((s) => { const a = s.accent; if (!a) return []; const t = a.t ?? 0, v = a.vol ?? 1; return [{ id: s.id + "_al", sc: s.id, t, sound: a.low ?? "impact_punch", vol: 1.1 * v }, { id: s.id + "_ah", sc: s.id, t: t + 0.012, sound: a.high ?? "k_metal", vol: 0.8 * v }] as SfxCue[]; });
+  return [...p.audio.sfx, ...hit].filter((c) => !c.sc || m.has(c.sc)).map((c) => ({ ...c, at: c.t + (c.sc ? m.get(c.sc)! : 0) })).sort((a, b) => a.at - b.at);
 }
+/** 見せ場の直前の静けさと、当たった瞬間に曲を下げる所 */
+export const dipTimes = (p: Project): NonNullable<Project["audio"]["dips"]> => { const st = sceneStarts(p); return p.scenes.flatMap((s, i) => { const a = s.accent; if (!a) return []; const T = st[i]! + (a.t ?? 0), g = Math.min(a.gap ?? 0.3, T); return [...(g > 0.02 ? [{ t: T - g, dur: g, to: 0, gap: true }] : []), { t: T, dur: 0.55, to: 1 - (a.duck ?? 0.45) }]; }); };
 export const duration = (p: Project): number => p.scenes.reduce((s, x) => s + x.dur, 0);
 export function sceneAt(p: Project, t: number): number {
   const st = sceneStarts(p);

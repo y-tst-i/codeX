@@ -23,7 +23,7 @@ description: モーショングラフィックスの動画を、監督から仕�
 
 3. **台本を書いて保存する**（例：`/tmp/story.json`。良い例は `examples/bakery.json`。見せ場の作り込みと曲の指示まで入った例は `examples/walk.json`）。各場面の `note` に役目を書く。題材の絵や商品は、`link` で次の場面へ残す（direction.md の「つなぎ」）。`song` には仮の曲、`music` にこの動画専用の曲の指示を書く。
 
-4. **検査する。** 「・」は直す。「◇」は演出で気になる所なので、直すか、理由があって残す。「使っている飾りの絵」は、題材とつながる理由を1つずつ言えるか確かめ、言えない物は替えるか外す。
+4. **検査する。** 「・」と「✗」は必ず直す。「▲」はたぶん直す。「△」は気にとめる（文字の小ささ・読める時間・重なり・はみ出しを、自分で足した字や、前の場面から残した物も入れて調べている）。「◇」は演出で気になる所なので、直すか、理由があって残す。「使っている飾りの絵」は、題材とつながる理由を1つずつ言えるか確かめ、言えない物は替えるか外す。
 
    ```bash
    node scripts/hakudo.mjs check /tmp/story.json
@@ -35,7 +35,11 @@ description: モーショングラフィックスの動画を、監督から仕�
    node scripts/hakudo.mjs compose /tmp/story.json /tmp/song.mp3
    ```
 
-6. **見せ場を作り込む。** `scene` で見せ場の中身を見て、カメラ・文字・見た目を `tune` で直す（書き方は direction.md の3）。
+6. **見せ場を選んで、作り込む。** 見せ場の場面に、考え方のちがう案を2つ `alts` で足し、並べた絵で比べて1つに決める（書き方は direction.md の3）。決めたら、その案を場面に書き、`alts` は消す。Playwright が無い環境では、頭の中で3案を比べて選ぶ。選んだら `scene` で中身を見て、カメラ・文字・見た目を `tune` で直す。
+
+   ```bash
+   node scripts/render.mjs /tmp/story.json /tmp/alts.png --alts
+   ```
 
 7. **曲を入れる。** 拍を調べて、場面の切れ目を曲に合わせる。何曲かあれば、合う1曲を選ぶ。この後は `/tmp/with-song.json` を使う。曲が無ければ飛ばす。
 
@@ -43,13 +47,13 @@ description: モーショングラフィックスの動画を、監督から仕�
    node scripts/hakudo.mjs music /tmp/story.json /tmp/song1.mp3 /tmp/with-song.json
    ```
 
-8. **並べて見て、直す**（Playwright と Chromium がある環境だけ）。1段に1場面、時間順に4コマ並ぶ。direction.md の4の順に見て、いちばん弱い場面を必ず1つは直し、もう一度見る。直すのは元の台本（`/tmp/story.json`）で、直したら 7 をやり直す。
+8. **並べて見て、直す**（Playwright と Chromium がある環境だけ）。検査の結果と、絵が3枚出る：場面の一覧、切り替わりの前後0.5秒ずつ、小さい白黒。「✗」を直し、direction.md の4の順に見る。続けて `references/review.md` のとおりに、作っていない目で1回だけ採点し、弱い所を悪い順に1〜3件直して、もう一度見る。直すのは元の台本（`/tmp/story.json`）で、直したら 7 をやり直す。
 
    ```bash
-   node scripts/render.mjs /tmp/with-song.json /tmp/sheet.png --sheet --per 4
+   node scripts/render.mjs /tmp/with-song.json /tmp/review.png --review
    ```
 
-9. **渡す物を作る。** ffmpeg もある環境なら MP4 も作る。1080p・30秒で数分かかる（計算だけで描くため）。
+9. **渡す物を作る。** ffmpeg もある環境なら MP4 も作る。1080p・30秒で数分かかる（計算だけで描くため）。書き出しの前と後に、検査が自動で入る。後の検査は、できた MP4 そのものを調べる（真っ暗・1色だけ・止まった画面、音量、途切れ、音と絵のずれ）。「✗」が出たら、直して書き出し直す。
 
    ```bash
    node scripts/hakudo.mjs html /tmp/with-song.json 動画名.html
@@ -66,6 +70,7 @@ description: モーショングラフィックスの動画を、監督から仕�
     - 差し替えてほしい所（○○）
     - 曲：専用の曲を入れたか、仮の曲か。仮の曲なら、何があれば専用の曲にできるかを1つだけ
     - 感想を言葉で返せば直すこと
+    - 検査の話は、直しきれずに残った物がある時だけ、1行で
 
 mp3 などを読むには ffmpeg が要る。無い時は、WAV で受け取るか、HAKUDO の「音 → 指示書を開く → できた曲を読み込む」を案内する。内蔵の9曲も商用利用でき、表記もいらないので、そのまま使える。
 

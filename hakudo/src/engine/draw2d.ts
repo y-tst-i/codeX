@@ -206,6 +206,7 @@ export function drawChart(ctx: Ctx, l: ChartLayer, pal: Palette, set: FontSet, t
   const font = (w: number, s: number) => { ctx.font = `${nearWeight(fam, w)} ${s}px ${stack(fam)}`; };
   const fmt = (v: number) => v.toFixed(l.dec ?? 0).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (l.unit ?? "");
   const anyHi = D.some((d) => d.hi);
+  // 棒は勢いで行き過ぎてもよいが、書く数字は本当の値を超えさせない（途中で止めると、間違った数字になる）
   const P = (i: number) => ease(l.ease ?? "outExpo", prog(t, i * gap, dur));
   ctx.textBaseline = "alphabetic";
   if (l.kind === "bar") {
@@ -214,7 +215,7 @@ export function drawChart(ctx: Ctx, l: ChartLayer, pal: Palette, set: FontSet, t
       const p = P(i), hh = (bh * d.value * p) / max, x = i * slot + (slot - bw) / 2, y = top + bh - hh;
       ctx.fillStyle = d.hi || !anyHi ? hi : col; const r = Math.min(l.r ?? 0, bw / 2, hh); ctx.beginPath(); ctx.roundRect(x, y, bw, Math.max(0, hh), [r, r, 0, 0]); ctx.fill();
       ctx.textAlign = "center"; ctx.fillStyle = ink;
-      if (top && p > 0.02) { font(700, fs * (d.hi ? 1.25 : 1)); ctx.globalAlpha *= clamp(p * 1.6); ctx.fillText(fmt(d.value * p), x + bw / 2, y - fs * 0.45); ctx.globalAlpha /= clamp(p * 1.6) || 1; }
+      if (top && p > 0.02) { font(700, fs * (d.hi ? 1.25 : 1)); ctx.globalAlpha *= clamp(p * 1.6); ctx.fillText(fmt(d.value * Math.min(1, p)), x + bw / 2, y - fs * 0.45); ctx.globalAlpha /= clamp(p * 1.6) || 1; }
       if (lab) { font(500, fs * 0.86); ctx.save(); ctx.globalAlpha *= 0.8 * clamp(p * 2); ctx.fillText(d.label, x + bw / 2, H - fs * 0.15, slot * 0.98); ctx.restore(); }
     });
     ctx.fillStyle = ink; ctx.fillRect(0, top + bh, W * ease("outExpo", prog(t, 0, 0.6)), Math.max(2, H * 0.005));
@@ -224,7 +225,7 @@ export function drawChart(ctx: Ctx, l: ChartLayer, pal: Palette, set: FontSet, t
       const p = P(i), y = i * slot, th = slot * (l.thick ?? 0.32), by = y + slot * 0.52, ww = (W * d.value * p) / max, r = Math.min(l.r ?? 0, th / 2);
       ctx.fillStyle = faint; if (l.kind === "progress") { ctx.beginPath(); ctx.roundRect(0, by, W, th, r); ctx.fill(); }
       ctx.fillStyle = d.hi || !anyHi ? hi : col; ctx.beginPath(); ctx.roundRect(0, by, Math.max(0, ww), th, r); ctx.fill();
-      ctx.save(); ctx.globalAlpha *= clamp(p * 2.4); ctx.fillStyle = ink; ctx.textAlign = "left"; font(600, fs); ctx.fillText(d.label, 0, by - fs * 0.42); ctx.textAlign = "right"; font(800, fs * 1.15); ctx.fillText(fmt(d.value * p), W, by - fs * 0.42); ctx.restore();
+      ctx.save(); ctx.globalAlpha *= clamp(p * 2.4); ctx.fillStyle = ink; ctx.textAlign = "left"; font(600, fs); ctx.fillText(d.label, 0, by - fs * 0.42); ctx.textAlign = "right"; font(800, fs * 1.15); ctx.fillText(fmt(d.value * Math.min(1, p)), W, by - fs * 0.42); ctx.restore();
     });
   } else if (l.kind === "line" || l.kind === "area") {
     const lab = l.labels === false ? 0 : fs * 1.8, top = fs * 1.9, bh = H - lab - top, min = Math.min(0, ...D.map((d) => d.value)), th = l.thick ?? Math.max(4, H * 0.014);
@@ -246,7 +247,7 @@ export function drawChart(ctx: Ctx, l: ChartLayer, pal: Palette, set: FontSet, t
       }
       a += s;
     });
-    if (l.values !== false) { const m = D.find((d) => d.hi) ?? D[0]!; ctx.fillStyle = ink; ctx.textAlign = "center"; font(800, R * 0.46); ctx.fillText(fmt(m.value * p), cx, cy + R * 0.13); font(500, R * 0.14); ctx.globalAlpha *= 0.8; ctx.fillText(m.label, cx, cy + R * 0.36); }
+    if (l.values !== false) { const m = D.find((d) => d.hi) ?? D[0]!; ctx.fillStyle = ink; ctx.textAlign = "center"; font(800, R * 0.46); ctx.fillText(fmt(m.value * Math.min(1, p)), cx, cy + R * 0.13); font(500, R * 0.14); ctx.globalAlpha *= 0.8; ctx.fillText(m.label, cx, cy + R * 0.36); }
   } else {
     // 100個の点で割合を見せる
     const cols = 10, s = Math.min(W, H) / 10, v = Math.round((D[0]!.value / (l.max ?? 100)) * 100);

@@ -132,7 +132,7 @@ node skill/scripts/hakudo.mjs music skill/examples/walk.json 曲1.mp3 曲2.mp3 w
 node skill/scripts/hakudo.mjs compose skill/examples/walk.json 曲.mp3
 ```
 
-動きまで見直す時は `--sheet --per 4`（1段に1場面、時間順に4コマ）を使います。
+見直す時は `--review` を使います。自動の検査（小ささ・読める時間・重なり・はみ出し・色の沈み・切り替わりの空白）の結果と、場面の一覧・切り替わりの前後1秒・小さい白黒の3枚が出ます。`--alts` は、台本の見せ場に書いた別の案（`alts`）を並べます。`.mp4` を書き出す時は、前後に検査が自動で入ります（`--no-review` で飛ばす）。できた動画だけを調べるなら `node skill/scripts/hakudo.mjs look 動画.mp4`。
 
 声を付ける時は、場面に `say` を書いて次のどちらかを使います。
 

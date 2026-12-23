@@ -36,6 +36,10 @@ export function mixdown(a: AudioSpec, dur: number, S: MixSource, from = 0, cues:
     for (let b = 0; b * W < n + look; b++) { let e = 0; for (let i = b * W; i < (b + 1) * W; i++) { const v = voice[i] ?? 0; e += v * v; } if (Math.sqrt(e / W) > 0.018) hold = 26; else hold--; const to = hold > 0 ? D : 1; g += (to - g) * (to < g ? dn : up); gs.push(g); }
     for (let i = 0; i < n; i++) { const q = (i + look) / W, j = Math.floor(q), f = q - j; duck[i] = (gs[j] ?? g) * (1 - f) + (gs[j + 1] ?? g) * f; }
   }
+  // 見せ場の前後で曲を下げる。ふちは耳障りにならないよう滑らかに
+  let dip: Float32Array | null = null; const gaps = (a.dips ?? []).filter((q) => q.gap);
+  const dive = (q: { t: number; dur: number; to: number }, T: number, inn: number, out: number): number => { const x = T - q.t; if (x < -inn || x > q.dur + out) return 1; const k = x < 0 ? 1 + x / inn : x <= q.dur ? 1 : 1 - (x - q.dur) / out; return 1 - (1 - q.to) * k * k * (3 - 2 * k); };
+  if (a.dips?.length) { dip = new Float32Array(n); for (let i = 0; i < n; i++) { const T = from + i / SR; let g = 1; for (const q of a.dips) g = Math.min(g, q.gap ? dive(q, T, 0.05, 0.004) : dive(q, T, 0.004, 0.5)); dip[i] = g; } }
   const b = a.bgm, bp = b && S.pcm(b.src);
   if (b && bp) {
     const g = trimTo(bp, -16) * (b.vol ?? 1), k = bp.sr / SR, len = bp.ch[0]!.length, l = bp.ch[0]!, r = bp.ch[1] ?? l, fi = (b.fadeIn ?? 0) * SR, fo = Math.max(1, (b.fadeOut ?? 1.2) * SR), tot = dur * SR, ps = arrange(bp, a, dur), X = 0.035 * SR, Z = 0.002 * SR;
@@ -45,14 +49,14 @@ export function mixdown(a: AudioSpec, dur: number, S: MixSource, from = 0, cues:
       if (j && T < t0 - Z) e *= Math.sin((((T - A) / X) * Math.PI) / 2); if (j < ps.length - 1 && T > B - X) e *= Math.sin((((B - T) / X) * Math.PI) / 2);
       if (fi && T < fi) e *= Math.sin(((T / fi) * Math.PI) / 2);
       if (tot - T < fo) { const q = Math.max(0, (tot - T) / fo); e *= q * q * (3 - 2 * q); }
-      if (duck) e *= duck[i]!;
+      if (duck) e *= duck[i]!; if (dip) e *= dip[i]!;
       L[i]! += at(l, x) * e; R[i]! += at(r, x) * e;
     } });
   }
   for (const c of cues) {
     const p = S.sfx(c.sound); if (!p) continue;
     const rate = c.rate ?? 1, k = (p.sr / SR) * rate, s = Math.round((c.t - p.sync / rate) * SR) - O, g = (c.vol ?? 1) * (a.sfxVol ?? 1) * 0.72, pan = Math.max(-1, Math.min(1, c.pan ?? 0)), gl = g * Math.cos(((pan + 1) * Math.PI) / 4) * Math.SQRT2, gr = g * Math.sin(((pan + 1) * Math.PI) / 4) * Math.SQRT2, l = p.ch[0]!, r = p.ch[1] ?? l, len = l.length / k;
-    for (let i = Math.max(0, -s); i < len && s + i < n; i++) { const e = s < 0 && i + s < 96 ? (i + s) / 96 : 1; L[s + i]! += at(l, i * k) * gl * e; R[s + i]! += at(r, i * k) * gr * e; }
+    for (let i = Math.max(0, -s); i < len && s + i < n; i++) { let e = s < 0 && i + s < 96 ? (i + s) / 96 : 1; for (const q of gaps) e *= dive(q, from + (s + i) / SR, 0.05, 0.004); L[s + i]! += at(l, i * k) * gl * e; R[s + i]! += at(r, i * k) * gr * e; }
   }
   const ch: [Float32Array, Float32Array] = [L, R], target = a.lufs ?? -14, now = loudness(ch);
   if (Number.isFinite(now)) { const g = db(Math.max(-30, Math.min(20, target - now))); for (const c of ch) for (let i = 0; i < n; i++) c[i]! *= g; limit(ch); const af = loudness(ch); if (Number.isFinite(af) && target - af > 0.3) { const q = db(Math.min(4, target - af)); for (const c of ch) for (let i = 0; i < n; i++) c[i]! *= q; limit(ch); } }

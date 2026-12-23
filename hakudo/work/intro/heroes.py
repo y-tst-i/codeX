@@ -25,6 +25,7 @@ p=comp('h_yado',{"style":"mincho","bpm":120,"song":None,"scenes":[{"recipe":"tit
 for l in p['scenes'][0]['layers']:
     if l['type']=='text': l.pop('tout',None); l.pop('out',None)
     if l.get('text')=='湯けむりの宿': l['x']-=70
+    if l.get('text','').startswith('山あいの'): l['tin'].update(delay=0.1,dur=0.4,gap=0.03)   # 検査で「読めるのが0.5秒だけ」と出た字。早く出す
 for l in p['scenes'][1]['layers']:   # 数字と「円」が端で切れない大きさに
     if l['type']=='text' and isinstance(l['x'],(int,float)): l['x']=960+(l['x']-960)*0.92; l['size']*=0.92
 def soon(s):   # 数字は、すぐに決まって止まる
@@ -39,7 +40,9 @@ b['layers'].insert(at,{"id":"hi2","tag":"hi","type":"shape","shape":"ellipse","x
 for l in b['layers']:
     if l['type']=='text' and l.get('count'): l['color']='#fff3e6'; l['shadow']={"color":"#5a120c/0.5","blur":26}
 save('h_yado',p)
-p=comp('h_launch',{"style":"studio","bpm":120,"song":None,"scenes":[{"recipe":"title3d","ground":3,"beats":4,"slots":{"kicker":"2027年 春 発売","title":"HIKARI","sub":"光で起こす、目覚まし時計。","mat":"gloss"}},{"recipe":"number","ground":1,"beats":4,"slots":{"label":"明るくなるまで","value":30,"unit":"分","note":"日の出と同じ速さで"},"link":[{"from":"solid","to":"mei","at":{"x":960,"y":146,"scale":0.34},"dur":0.6,"lead":0.45}]}]}); p['scenes'][0]['dur']=1.35; soon(p['scenes'][1])
+p=comp('h_launch',{"style":"studio","bpm":120,"song":None,"scenes":[{"recipe":"title3d","ground":3,"beats":4,"slots":{"kicker":"","title":"HIKARI","sub":"光で起こす、目覚まし。","mat":"gloss"}},{"recipe":"number","ground":1,"beats":4,"slots":{"label":"明るくなるまで","value":30,"unit":"分","note":"日の出と同じ速さで"},"link":[{"from":"solid","to":"mei","at":{"x":960,"y":146,"scale":0.34},"dur":0.6,"lead":0.45}]}]}); p['scenes'][0]['dur']=1.35; soon(p['scenes'][1])
+for l in p['scenes'][0]['layers']:   # 検査で「読めるのが0.2秒だけ」と出た字。短くして、1コマ目から出し始める
+    if l.get('text')=='光で起こす、目覚まし。': l['tin']={"type":"rise","by":"line","dur":0.25}
 for l in p['scenes'][1]['layers']:   # 商品の名前が上に残るので、文字を下げる
     if l['type']=='text': l['y']+=90 if l['text']!='日の出と同じ速さで' else 62
     if l.get('text')=='明るくなるまで': l['tin']['delay']=0.28
