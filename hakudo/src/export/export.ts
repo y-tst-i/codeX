@@ -1,4 +1,4 @@
-import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, StreamTarget, WebMOutputFormat, canEncodeAudio, canEncodeVideo, VideoSample, VideoSampleSource, type VideoCodec } from "mediabunny";
+import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, StreamTarget, WebMOutputFormat, canEncodeAudio, canEncodeVideo, VideoSample, VideoSampleSource } from "mediabunny";
 import { Zip, ZipPassThrough } from "fflate";
 import { wavBlob, SR, type Mixed } from "../audio/mix";
 import { ensureFonts } from "../engine/fonts";
@@ -46,11 +46,14 @@ if (ch) ch.port1.onmessage = () => waits.shift()?.();
 const breathe = (): Promise<void> => (ch ? new Promise((r) => { waits.push(r); ch.port2.postMessage(0); }) : new Promise((r) => setTimeout(r)));
 const stop = (s?: AbortSignal): void => { if (s?.aborted) throw new DOMException("中止しました", "AbortError"); };
 
-/** この環境で作れる動画の種類を調べる */
-export async function encoders(w: number, h: number): Promise<{ avc: boolean; vp9: boolean; aac: boolean; opus: boolean }> {
-  if (typeof VideoEncoder === "undefined") return { avc: false, vp9: false, aac: false, opus: false };
-  const o = { width: w, height: h, bitrate: 20e6 };
-  const [avc, vp9, aac, opus] = await Promise.all([canEncodeVideo("avc", o), canEncodeVideo("vp9", o), canEncodeAudio("aac"), canEncodeAudio("opus")]);
+/** この環境で作れる種類と、受け付ける最大の細かさ（1秒のビット数。0 は作れない）。
+ *  作れるかは実際に使う値で聞く。Windows の Chrome と Edge の AAC は 192kbps までで、既定の値で聞くと「作れる」と返る */
+export async function encoders(w: number, h: number, bitrate = 20e6): Promise<{ avc: number; vp9: number; aac: number; opus: number }> {
+  if (typeof VideoEncoder === "undefined") return { avc: 0, vp9: 0, aac: 0, opus: 0 };
+  const first = async (rates: number[], ok: (r: number) => Promise<boolean>): Promise<number> => { for (const r of rates) if (await ok(r).catch(() => false)) return r; return 0; };
+  const vr = [bitrate, ...[40e6, 20e6, 10e6, 5e6].filter((x) => x < bitrate)], ar = [256e3, 192e3, 160e3, 128e3, 96e3];
+  const video = (c: "avc" | "vp9") => first(vr, (r) => canEncodeVideo(c, { width: w, height: h, bitrate: r, latencyMode: "quality" })), audio = (c: "aac" | "opus") => first(ar, (r) => canEncodeAudio(c, { numberOfChannels: 2, sampleRate: SR, bitrate: r }));
+  const [avc, vp9, aac, opus] = await Promise.all([video("avc"), video("vp9"), audio("aac"), audio("opus")]);
   return { avc, vp9, aac, opus };
 }
 
@@ -85,17 +88,17 @@ export async function exportProject(j: ExportJob): Promise<ExportResult> {
       return done(g.blob(), "gif", "GIF 256色");
     }
     // 動画
-    const can = await encoders(W, H); let codec: VideoCodec, mp4 = j.format === "mp4", note: string | undefined;
+    const can = await encoders(W, H, bitrateOf(W, H, fps, j.quality ?? 2)); let codec: "avc" | "vp9", mp4 = j.format === "mp4", note: string | undefined;
     if (mp4 && can.avc) codec = "avc"; else if (can.vp9) { codec = "vp9"; if (mp4) { mp4 = false; note = "このブラウザは MP4 を作れないため、WebM で書き出しました。Chrome か Edge を使うと MP4 にできます。"; } } else throw new Error("このブラウザでは動画を書き出せません。パソコンの Chrome か Edge の最新版を使ってください。");
     if (alpha && codec === "avc") { codec = "vp9"; mp4 = false; }
-    if (mixed && mp4 && !can.aac && !can.opus) throw new Error("このブラウザでは音声を書き出せません。Chrome か Edge の最新版を使ってください。");
+    if (mixed && !can.opus && !(mp4 && can.aac)) throw new Error("このブラウザでは音声を書き出せません。Chrome か Edge の最新版を使ってください。");
     if (mixed && mp4 && !can.aac) note = "このブラウザは AAC を作れないため、音は Opus で入れました。古い再生ソフトで音が出ない時は、Chrome・Edge・Safari で書き出してください。";
     const target = j.sink ? new StreamTarget(j.sink as never, { chunked: true }) : new BufferTarget();
     const out = new Output({ format: mp4 ? new Mp4OutputFormat({ fastStart: j.sink ? false : "in-memory" }) : new WebMOutputFormat(), target });
-    const enc = { codec, bitrate: bitrateOf(W, H, fps, j.quality ?? 2), keyFrameInterval: 1, latencyMode: "quality" as const, ...(alpha ? { alpha: "keep" as const } : {}) }, vc = alpha ? new CanvasSource(cv, enc) : null, vr = alpha ? null : new VideoSampleSource(enc), vs = (vc ?? vr)!, px = alpha ? null : new Uint8Array(W * H * 4), gl = R.g.gl;
+    const enc = { codec, bitrate: can[codec], keyFrameInterval: 1, latencyMode: "quality" as const, ...(alpha ? { alpha: "keep" as const } : {}) }, vc = alpha ? new CanvasSource(cv, enc) : null, vr = alpha ? null : new VideoSampleSource(enc), vs = (vc ?? vr)!, px = alpha ? null : new Uint8Array(W * H * 4), gl = R.g.gl;
     out.addVideoTrack(vs, { frameRate: fps });
     let as: AudioBufferSource | null = null;
-    if (mixed) { as = new AudioBufferSource({ codec: mp4 && can.aac ? "aac" : "opus", bitrate: 256_000 }); out.addAudioTrack(as); }
+    if (mixed) { as = new AudioBufferSource(mp4 && can.aac ? { codec: "aac", bitrate: can.aac } : { codec: "opus", bitrate: can.opus }); out.addAudioTrack(as); }
     await out.start();
     try {
       if (as) { const c = cut(), ab = new AudioBuffer({ length: c[0].length, numberOfChannels: 2, sampleRate: SR }); ab.copyToChannel(c[0] as Float32Array<ArrayBuffer>, 0); ab.copyToChannel(c[1] as Float32Array<ArrayBuffer>, 1); await as.add(ab); as.close(); }
