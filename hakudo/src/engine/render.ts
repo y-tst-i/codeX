@@ -4,11 +4,17 @@ import { GL, type Target } from "./gl";
 import { applyFx, fxParam, gaussian } from "./fx";
 import { drawChart, drawImageLayer, drawParticles, drawShape, drawViz } from "./draw2d";
 import { drawText, layoutText } from "./text";
+import { fontState } from "./fonts";
 import { hash, noise1, strSeed } from "./rng";
 import { pointAt, polyOf } from "./path";
 import { renderSolid } from "./solid";
+import { renderActor } from "./actor";
+import { ART, artBox, renderArt } from "./art";
+import "./art2";
+import { ACT_FOOT, actorBox } from "./cast-list";
+import { drawSwarm, swarmBox } from "./swarm";
 import { captionLayer } from "./captions";
-import type { Blend, Env, Fx, Layer, Move, Project, Scene, SfxCue, TextLayer } from "./types";
+import type { Blend, CastFx, Env, Fx, Key, Layer, Move, Project, Scene, SfxCue, TextLayer } from "./types";
 
 const BLEND: Record<Blend, number> = { normal: 0, multiply: 1, screen: 2, overlay: 3, add: 4, softLight: 5, hardLight: 6, difference: 7, darken: 8, lighten: 9, colorDodge: 10 };
 const D = Math.PI / 180;
@@ -41,12 +47,17 @@ export function boxOf(p: Project, l: Layer, t: number): { w: number; h: number }
     case "image": return { w: val(l.w, t, 800), h: val(l.h, t, 500) };
     case "gen": return { w: val(l.w, t, p.w), h: val(l.h, t, p.h) };
     case "particles": return { w: l.w ?? p.w, h: l.h ?? p.h };
+    case "swarm": return swarmBox(l, p);
     case "chart": return { w: l.w ?? 900, h: l.h ?? 500 };
     case "viz": return { w: l.w ?? 1200, h: l.h ?? 300 };
     case "solid": return { w: l.w ?? Math.min(p.w, p.h) * 0.8, h: l.h ?? Math.min(p.w, p.h) * 0.8 };
+    case "actor": return actorBox(l, keyTime(l, t), p);
+    case "art": return artBox(l, p);
     case "adjust": return { w: p.w, h: p.h };
   }
 }
+/** 基準点。人物と置き物は足もと、ほかは中央 */
+export const anchorY = (l: Layer): number => l.ay ?? (l.type === "actor" ? ACT_FOOT : l.type === "art" && !ART[l.kind]?.flat ? 1 : 0.5);
 
 /** キーで付けた動きの時刻。くり返し・往復を反映する */
 export function keyTime(l: Layer, t: number): number {
@@ -132,11 +143,10 @@ function modOf(p: Project, l: Layer, t: number, life: number, tAbs: number, env:
   return m;
 }
 
-/** カメラ。depth の小さい層ほど動きが小さくなる（2.5D） */
-function camMatrix(p: Project, s: Scene, depth: number, t: number, life: number, tAbs: number, env: Env): DOMMatrix {
-  const M = new DOMMatrix(), c = s.cam;
-  if (!c || depth === 0) return M;
-  const U = Math.min(p.w, p.h), cx = p.w / 2, cy = p.h / 2;
+/** その時刻のカメラの位置・倍率・傾き（手持ち・拍・揺れを足したもの） */
+interface CamNow { x: number; y: number; zoom: number; rot: number }
+function camNow(p: Project, s: Scene, t: number, tAbs: number, env: Env): CamNow {
+  const c = s.cam!, U = Math.min(p.w, p.h);
   let x = val(c.x, t, 0), y = val(c.y, t, 0), z = val(c.zoom, t, 1), r = val(c.rot, t, 0);
   if (c.hand) { x += noise1(t * 0.75, 11) * U * 0.014 * c.hand; y += noise1(t * 0.68, 23) * U * 0.012 * c.hand; r += noise1(t * 0.55, 37) * 0.45 * c.hand; z += noise1(t * 0.4, 41) * 0.006 * c.hand; }
   if (c.beat) z *= 1 + 0.03 * c.beat * Math.exp(-env.beat(tAbs).since * 6);
@@ -144,10 +154,63 @@ function camMatrix(p: Project, s: Scene, depth: number, t: number, life: number,
     const q = prog(t, k.at, k.dur ?? 0.45);
     if (q > 0 && q < 1) { const a = (1 - q) ** 2 * U * 0.022 * k.amt; x += noise1((t - k.at) * 26, 51) * a; y += noise1((t - k.at) * 26, 67) * a; r += noise1((t - k.at) * 22, 71) * a * 0.03; }
   }
-  void life;
-  const zz = (1 + (z - 1) * depth) * Math.max(0.1, 1 + val(c.dolly, t, 0) * (1 - depth)), dr = r * Math.min(1, depth);
-  M.translateSelf(cx, cy); if (dr) M.rotateSelf(dr); M.scaleSelf(zz); M.translateSelf(-cx - x * depth, -cy - y * depth);
+  return { x, y, zoom: z, rot: r };
+}
+/** 平らな場面のカメラ。depth の小さい層ほど動きが小さくなる */
+function camMatrix(p: Project, s: Scene, depth: number, t: number, tAbs: number, env: Env): DOMMatrix {
+  const M = new DOMMatrix(), c = s.cam;
+  if (!c || depth === 0) return M;
+  const q = camNow(p, s, t, tAbs, env), cx = p.w / 2, cy = p.h / 2;
+  const zz = (1 + (q.zoom - 1) * depth) * Math.max(0.1, 1 + val(c.dolly, t, 0) * (1 - depth)), dr = q.rot * Math.min(1, depth);
+  M.translateSelf(cx, cy); if (dr) M.rotateSelf(dr); M.scaleSelf(zz); M.translateSelf(-cx - q.x * depth, -cy - q.y * depth);
   return M;
+}
+
+/* ---------- 舞台（本物の遠近） ---------- */
+/** 奥行きを持つ場面か。z を書いた物があるか、カメラが舞台の動きをする時 */
+export const isStage = (s: Scene | null): boolean => !!s && (s.layers.some((l) => l.z !== undefined || l.lie) || (["z", "yaw", "pitch", "lens", "horizon"] as const).some((k) => s.cam?.[k] !== undefined));
+/** レンズの長さ（px）。画面の長い辺を 36mm の幅と見なす */
+export const focal = (p: Project, lens: number): number => (Math.max(3, lens) / 36) * Math.max(p.w, p.h);
+type H3 = [number, number, number, number, number, number, number, number, number];
+interface Eye { hz: number; F: number; tx: number; ty: number; tz: number; zoom: number; cy: number; sy: number; cp: number; sp: number; cr: number; sr: number }
+function eyeAt(c: Ctx1): Eye {
+  const s = c.scene!, t = c.tc ?? c.tl, cam = s.cam ?? {}, q = s.cam ? camNow(c.p, s, t, c.tAbs, c.env) : { x: 0, y: 0, zoom: 1, rot: 0 }, a = val(cam.yaw, t, 0) * D, b = val(cam.pitch, t, 0) * D, r = q.rot * D;
+  const hz = (val(cam.horizon, t, 0.5) - 0.5) * c.p.h;
+  return { hz, F: focal(c.p, val(cam.lens, t, 40)), tx: c.p.w / 2 + q.x, ty: c.p.h / 2 + hz + q.y, tz: val(cam.z, t, 0), zoom: q.zoom, cy: Math.cos(a), sy: Math.sin(a), cp: Math.cos(b), sp: Math.sin(b), cr: Math.cos(r), sr: Math.sin(r) };
+}
+/** 舞台の点（またはベクトル）を画面へ。戻り値は [x·w, y·w, w]。one は点なら1、向きなら0 */
+function cast3(p: Project, e: Eye, X: number, Y: number, Z: number, one: 0 | 1): [number, number, number] {
+  if (one) { X -= e.tx; Y -= e.ty; Z -= e.tz; }
+  const x = X * e.cy + Z * e.sy, z0 = -X * e.sy + Z * e.cy, y1 = Y * e.cp - z0 * e.sp, z = Y * e.sp + z0 * e.cp, w = one + z / e.F, y = y1 + e.hz * w, u = e.zoom * (x * e.cr - y * e.sr), v = e.zoom * (x * e.sr + y * e.cr);
+  return [u + (p.w / 2) * w, v + (p.h / 2) * w, w];
+}
+/** 場面の中の点が、画面のどこに・どの倍率で映るか（編集画面と検査でも使う） */
+export function project(p: Project, s: Scene, X: number, Y: number, Z: number, tl: number, tAbs: number, env: Env): { x: number; y: number; k: number } {
+  const e = eyeAt({ p, layers: s.layers, scene: s, dur: s.dur, tAbs, tl, env }), [x, y, w] = cast3(p, e, X, Y, Z, 1); return { x: x / w, y: y / w, k: e.zoom / w };
+}
+/** 奥行き z と、見た目どおりに置くための基準の奥行き（キーがある時は、ピント面にいちばん近い値） */
+const zOf = (c: Ctx1, l: Layer, t: number, F: number): [number, number] => {
+  let z = 0, r = 0, has = false, q: Layer | undefined = l, g = 0; while (q && g++ < 8) { if (q.z !== undefined) { z += val(q.z, keyTime(q, q === l ? t : c.tl - (q.start ?? 0)), 0); r += Array.isArray(q.z) ? q.z.reduce((a, k) => (Math.abs(k.v) < Math.abs(a) ? k.v : a), Infinity) : q.z; has = true; } const id: string | undefined = q.parent; q = id ? c.layers.find((x) => x.id === id) : undefined; }
+  const d = l.depth ?? 1; if (has || d === 1) return [z, Number.isFinite(r) ? r : 0]; const f = F * (1 / Math.max(0.05, d) - 1); return [f, f];
+};
+/** 置き場所。M は平らに描ける時の行列、H は遠近のある時の 3×3（箱の座標 → 画面）。w は遠さ（1=ピント面） */
+interface Place { M: DOMMatrix; H?: H3; w: number; k: number; /** カメラの回り込みと見下ろし（度） */ cam?: [number, number] }
+const mulH = (h: H3, x: number, y: number): [number, number, number] => [h[0] * x + h[1] * y + h[2], h[3] * x + h[4] * y + h[5], h[6] * x + h[7] * y + h[8]];
+function place(c: Ctx1, l: Layer, t: number, life: number, m: Mod, box: { w: number; h: number }): Place | null {
+  if (!c.scene || !isStage(c.scene) || l.depth === 0) return { M: worldMatrix(c, l, t, life, m, box), w: 1, k: 1 };
+  // x・y・大きさは「カメラが動く前に見える通り」で書いてある。奥の物ほど実際は大きく遠い所にあるとみなす
+  const e = eyeAt(c), tk = keyTime(l, t), F0 = focal(c.p, val(c.scene.cam?.lens, 0, 40)), [z, zr] = zOf(c, l, t, F0), w0 = l.lie || l.world ? 1 : Math.max(0.12, 1 + zr / F0), y0 = c.p.h * val(c.scene.cam?.horizon, 0, 0.5), M = new DOMMatrix([w0, 0, 0, w0, (c.p.w / 2) * (1 - w0), y0 * (1 - w0)]).multiply(planeMatrix(c, l, t, life, m, box)), A = M.transformPoint({ x: (l.ax ?? 0.5) * box.w, y: anchorY(l) * box.h });
+  // 板の横と縦の向き
+  const rx = (val(l.rx, tk, 0) + m.rx) * D, ry = (val(l.ry, tk, 0) + m.ry) * D; let u: number[], v: number[];
+  switch (l.lie) { case "floor": u = [1, 0, 0]; v = [0, 0, -1]; break; case "ceil": u = [1, 0, 0]; v = [0, 0, -1]; break; case "left": u = [0, 0, 1]; v = [0, 1, 0]; break; case "right": u = [0, 0, -1]; v = [0, 1, 0]; break; default: u = [Math.cos(ry), 0, -Math.sin(ry)]; v = [Math.sin(rx) * Math.sin(ry), Math.cos(rx), Math.sin(rx) * Math.cos(ry)]; }
+  if (l.type === "actor") { u = [e.cy, 0, e.sy]; v = [e.sy * e.sp, e.cp, -e.cy * e.sp]; }
+  const o = cast3(c.p, e, A.x, A.y, z, 1), U = cast3(c.p, e, u[0]!, u[1]!, u[2]!, 0), V = cast3(c.p, e, v[0]!, v[1]!, v[2]!, 0);
+  // 画面 = o + U·(X-Ax) + V·(Y-Ay)、X,Y は M で動かした後の板の上の座標
+  const row = (i: 0 | 1 | 2): [number, number, number] => { const a = U[i] * M.a + V[i] * M.b, b = U[i] * M.c + V[i] * M.d; return [a, b, o[i] + U[i] * (M.e - A.x) + V[i] * (M.f - A.y)]; };
+  const H = [...row(0), ...row(1), ...row(2)] as H3, ws = [[0, 0], [box.w, 0], [0, box.h], [box.w, box.h]].map(([x, y]) => mulH(H, x!, y!)[2]), lo = Math.min(...ws), hi = Math.max(...ws);
+  if (hi < 0.03) return null;
+  if (hi - lo < 1e-4 * hi) return { M: new DOMMatrix([H[0] / hi, H[3] / hi, H[1] / hi, H[4] / hi, H[2] / hi, H[5] / hi]), w: hi, k: e.zoom / hi, cam: [Math.atan2(e.sy, e.cy) / D, Math.atan2(e.sp, e.cp) / D] };
+  return { M, H, w: o[2], k: (e.zoom * Math.hypot(M.a, M.b)) / Math.max(0.3, lo) };
 }
 
 function localMatrix(p: Project, l: Layer, t: number, m: Mod, box: { w: number; h: number }, group = false): DOMMatrix {
@@ -156,13 +219,13 @@ function localMatrix(p: Project, l: Layer, t: number, m: Mod, box: { w: number; 
   const s = val(l.scale, t, 1) * m.s;
   let X = val(l.x, t, p.w / 2) + m.dx, Y = val(l.y, t, p.h / 2) + m.dy, r = val(l.rot, t, 0) + m.rot;
   if (l.along?.d) { const q = pointAt(polyOf(l.along.d), val(l.along.p, t, 0)); X += q.x; Y += q.y; if (l.along.turn !== false) r += q.a / D; }
-  if (m.foot) Y += (1 - m.sy) * box.h * (1 - (l.ay ?? 0.5)) * s; // 足元を軸につぶす
+  if (m.foot) Y += (1 - m.sy) * box.h * (1 - anchorY(l)) * s; // 足元を軸につぶす
   M.translateSelf(X, Y);
   if (r) M.rotateSelf(r);
   const sk = val(l.skew, t, 0);
   if (sk) M.skewXSelf(sk);
   M.scaleSelf(s * val(l.sx, t, 1) * m.sx, s * val(l.sy, t, 1) * m.sy);
-  if (!group) M.translateSelf(-(l.ax ?? 0.5) * box.w, -(l.ay ?? 0.5) * box.h);
+  if (!group) M.translateSelf(-(l.ax ?? 0.5) * box.w, -anchorY(l) * box.h);
   return M;
 }
 interface Ctx1 { p: Project; layers: Layer[]; scene: Scene | null; dur: number; tAbs: number; tl: number; env: Env;
@@ -175,7 +238,8 @@ function inertia(c: Ctx1, l: Layer, t: number, life: number): number {
   for (let i = 0; i < n; i++) { const x2 = X(t - (i + 1) * dt), s = i * dt; a += ((x0 - 2 * x1 + x2) / (dt * dt)) * Math.exp(-z * s) * (Math.sin(wd * s) / wd) * dt; x0 = x1; x1 = x2; }
   return Math.max(-80, Math.min(80, (-a * (l.drag!.amt ?? 1) * 5.3) / Math.min(c.p.w, c.p.h) / D));
 }
-function worldMatrix(c: Ctx1, l: Layer, t: number, life: number, m: Mod, box: { w: number; h: number }): DOMMatrix {
+/** カメラを掛ける前の、板の上での置き場所（親の動きも含む） */
+function planeMatrix(c: Ctx1, l: Layer, t: number, life: number, m: Mod, box: { w: number; h: number }): DOMMatrix {
   if (l.drag && !c.free) m = { ...m, rot: m.rot + inertia(c, l, t, life) };
   let M = localMatrix(c.p, l, t, m, box);
   let par = l.parent, guard = 0, T = c.tl - (l.lag ?? 0);
@@ -190,7 +254,11 @@ function worldMatrix(c: Ctx1, l: Layer, t: number, life: number, m: Mod, box: { 
     M = pb.multiply(new DOMMatrix().translateSelf(-val(P.x, 0, c.p.w / 2), -val(P.y, 0, c.p.h / 2))).multiply(M);
     par = P.parent; T -= P.lag ?? 0;
   }
-  return c.scene ? camMatrix(c.p, c.scene, l.depth ?? 1, c.tc ?? c.tl, life, c.tAbs, c.env).multiply(M) : M;
+  return M;
+}
+function worldMatrix(c: Ctx1, l: Layer, t: number, life: number, m: Mod, box: { w: number; h: number }): DOMMatrix {
+  const M = planeMatrix(c, l, t, life, m, box);
+  return c.scene ? camMatrix(c.p, c.scene, l.depth ?? 1, c.tc ?? c.tl, c.tAbs, c.env).multiply(M) : M;
 }
 
 /** 編集画面の選択枠に使う四隅（プロジェクトの px）。tl はシーン内の時刻 */
@@ -198,10 +266,28 @@ export function layerQuad(p: Project, layers: Layer[], scene: Scene | null, l: L
   const dur = scene ? scene.dur : duration(p), [s, e] = layerSpan(l, dur), t = tl - s;
   const c: Ctx1 = { p, layers, scene, dur, tAbs, tl, env };
   const b = boxOf(p, l, t), m = mod0();
-  const M = worldMatrix(c, l, t, e - s, m, b);
-  const pts = ([[0, 0], [b.w, 0], [b.w, b.h], [0, b.h]] as const).map(([x, y]): [number, number] => { const q = M.transformPoint({ x, y }); return [q.x, q.y]; });
+  const q = place(c, l, t, e - s, m, b), M = q?.M ?? new DOMMatrix();
+  const pts = ([[0, 0], [b.w, 0], [b.w, b.h], [0, b.h]] as const).map(([x, y]): [number, number] => { if (q?.H) { const r = mulH(q.H, x, y), w = Math.max(0.05, r[2]); return [r[0] / w, r[1] / w]; } const r = M.transformPoint({ x, y }); return [r.x, r.y]; });
   return { pts, M, w: b.w, h: b.h };
 }
+
+interface Mood { /** 板の遠さ（1/w）を画面の座標から出す係数と、霞の始まり・終わり・強さ */ far?: number[]; range?: number[]; a: number; col: [number, number, number, number]; lamps: { x: number; y: number; r: number; a: number; col: number[] }[] }
+/** 奥から手前へ。z も depth も書いていない並び（字幕・全体の効果など）は、その場所から動かさない */
+function byDepth(c: Ctx1): Layer[] {
+  const o: Layer[] = [], F = focal(c.p, 40); let run: Layer[] = []; const end = () => { if (run.length > 1) { const k = new Map(run.map((l) => [l, zOf(c, l, c.tl - (l.start ?? 0), F)[0] + (l.lie === "floor" || l.lie === "ceil" ? boxOf(c.p, l, 0).h * val(l.scale, 0, 1) : 0)])); run = run.map((l, i) => [l, i] as const).sort((a, b) => k.get(b[0])! - k.get(a[0])! || a[1] - b[1]).map((q) => q[0]); } o.push(...run); run = []; };
+  for (const l of c.layers) { if (l.type !== "adjust" && (l.z !== undefined || (l.parent && c.layers.find((x) => x.id === l.parent)?.z !== undefined))) run.push(l); else { end(); o.push(l); } } end(); return o;
+}
+
+/** 絵の中身（置き場所や濃さは別）が、この時刻で止まっているか */
+function stillAt(l: Layer, t: number, life: number, m: Mod): boolean {
+  if (m.wipe || m.trim < 1 || (l.type !== "text" && l.type !== "shape")) return false; if (l.type === "shape" && l.stroke?.dashSpeed) return false;
+  const tk = keyTime(l, t); if (l.type === "text") { if (l.tloop || l.curve?.speed) return false; const n = [...l.text].length, i = l.tin, o = l.tout; if (i && i.type !== "none" && t < (i.delay ?? 0) + (i.dur ?? 0.7) + Math.max(0.04, i.gap ?? 0.04) * n + 0.6) return false; if (o && o.type !== "none" && t > life - (o.delay ?? 0) - (o.dur ?? 0.5) - Math.max(0.04, o.gap ?? 0.04) * n - 0.6) return false; if (l.count && t < (l.count.delay ?? 0) + (l.count.dur ?? 1.2) + 0.1) return false; if (l.box?.grow && t < 2.5) return false; }
+  const OUT = new Set(["x", "y", "z", "scale", "sx", "sy", "rot", "rx", "ry", "skew", "opacity", "along", "in", "out", "loop"]);
+  const ok = (v: unknown): boolean => !v || typeof v !== "object" ? true : Array.isArray(v) ? v.length && typeof v[0] === "object" && v[0] && "t" in v[0] ? tk >= (v[v.length - 1] as Key).t || tk <= (v[0] as Key).t : v.every(ok) : Object.values(v).every(ok);
+  if (l.type === "shape" && l.morph) return false; return Object.entries(l).every(([k, v]) => OUT.has(k) || ok(v));
+}
+const artLive = (l: Extract<Layer, { type: "art" }>): boolean => !!ART[l.kind]?.live || Array.isArray(l.lit) || Array.isArray(l.p1);
+const bleedOf = (l: Extract<Layer, { type: "art" }>, p: Project, b: { w: number }): number => (ART[l.kind]?.bleed ?? 0) * (b.w / Math.max(1, artBox({ ...l, w: undefined }, p).w)) * (Math.min(p.w, p.h) / 1080);
 
 /* ---------- 描画本体 ---------- */
 export interface RenderOpts { scale?: number; blur?: number; shutter?: number; transparent?: boolean; hide?: string; captions?: boolean }
@@ -210,6 +296,8 @@ export class Renderer {
   readonly g: GL;
   private batch: HTMLCanvasElement; private bx: CanvasRenderingContext2D; private dirty = false;
   private tmp: HTMLCanvasElement; private tx: CanvasRenderingContext2D;
+  /** 遠近のある板を描く紙（大きさは板ごとに変わる） */
+  private px: CanvasRenderingContext2D;
   private s = 1; W = 0; H = 0;
   private hide?: string;
 
@@ -218,6 +306,7 @@ export class Renderer {
     const mk = () => { const c = document.createElement("canvas"); return [c, c.getContext("2d", { willReadFrequently: false })!] as const; };
     [this.batch, this.bx] = mk();
     [this.tmp, this.tx] = mk();
+    this.px = mk()[1];
   }
   private size(w: number, h: number): void {
     if (this.W === w && this.H === h) return;
@@ -311,7 +400,7 @@ export class Renderer {
 
   private layers(c: Ctx1, out: Target): Target {
     const mattes = new Set(c.layers.map((l) => l.matte).filter(Boolean) as string[]);
-    for (const l of c.layers) {
+    for (const l of isStage(c.scene) ? byDepth(c) : c.layers) {
       if (l.hidden || l.id === this.hide || mattes.has(l.id)) continue;
       const [a, b] = layerSpan(l, c.dur);
       const open = l.end == null || l.end >= c.dur - 1e-6;
@@ -324,33 +413,44 @@ export class Renderer {
   }
 
   private one(c: Ctx1, l: Layer, t: number, life: number, out: Target): Target {
-    const { p, env, tAbs } = c, g = this.g, tk = keyTime(l, t);
+    const { p, env, tAbs } = c, g = this.g, tk = keyTime(l, t), W = this.W, H = this.H;
     const m = modOf(p, l, t, life, tAbs, env);
-    const alpha = clamp(val(l.opacity, tk, 1) * m.a);
-    const cam = c.scene?.cam, dep = l.depth ?? 1;
-    if (cam?.dof !== undefined && dep !== 0) m.blur += Math.abs(dep - val(cam.focus, c.tc ?? c.tl, 1)) * Math.max(0, val(cam.dof, c.tc ?? c.tl, 0)) * Math.min(p.w, p.h) * 0.02;
+    let alpha = clamp(val(l.opacity, tk, 1) * m.a);
+    const sc = c.scene, cam = sc?.cam, dep = l.depth ?? 1, tc = c.tc ?? c.tl;
     if (alpha <= 0.001) return out;
     const fx = (l.fx ?? []).filter((f) => f.on !== false);
     if (l.type === "adjust") {
       this.flush(out);
       g.time = tAbs;
-      let q = g.target(this.W, this.H);
+      let q = g.target(W, H);
       g.draw("fx:copy", q, { A: out.tex, al: 1 });
       for (const f of fx) q = applyFx(g, q, f, p.palette, t, this.s);
-      const r = g.target(this.W, this.H);
+      const r = g.target(W, H);
       g.draw("fx:copy", r, { A: out.tex, al: 1 - alpha });
       g.draw("fx:copy", r, { A: q.tex, al: alpha }, "add");
       g.free(out, q);
       return r;
     }
-    const rx = val(l.rx, tk, 0) + m.rx, ry = val(l.ry, tk, 0) + m.ry;
-    const blend = l.blend ?? "normal";
-    const needGPU = fx.length > 0 || l.type === "gen" || Math.abs(rx) > 0.05 || Math.abs(ry) > 0.05 || !!l.matte || blend !== "normal" || m.blur > 0.4;
+    const stage = isStage(sc) && dep !== 0, box = boxOf(p, l, t), pl = place(c, l, t, life, m, box); if (!pl) return out;
+    // カメラのすぐ前を通り過ぎる物は、ぶつかる前に薄くする
+    if (stage && !l.lie) { const q = pl.w * Math.max(1e-3, val(cam?.focus, tc, 1)); if (q < 0.34) { alpha *= clamp((q - 0.1) / 0.24); if (alpha <= 0.001) return out; } }
+    if (cam?.dof !== undefined && dep !== 0 && !l.lie) {
+      const f = val(cam.focus, tc, 1), k = Math.max(0, val(cam.dof, tc, 0)) * Math.min(p.w, p.h) * 0.02;
+      m.blur += (stage ? Math.min(2.2, Math.abs(1 / Math.max(0.2, pl.w) - f)) * 1.3 : Math.abs(dep - f)) * k;
+    }
+    const rx = stage ? 0 : val(l.rx, tk, 0) + m.rx, ry = stage ? 0 : val(l.ry, tk, 0) + m.ry;
+    const blend = l.blend ?? "normal", mood = dep === 0 ? null : this.mood(c, l, pl);
+    for (const q of l.cast ? (Array.isArray(l.cast) ? l.cast : [l.cast]) : []) this.shade(c, l, t, life, m, q, pl, box, alpha, out);
+    const needGPU = fx.length > 0 || l.type === "gen" || !!pl.H || !!mood?.lamps.length || Math.abs(rx) > 0.05 || Math.abs(ry) > 0.05 || !!l.matte || blend !== "normal" || m.blur > 0.4;
+    if (stage && !fx.length && !l.matte && (blend === "normal" || blend === "add") && l.type !== "gen" && (l.type === "art" || l.type === "image" || pl.H || m.blur > 0.4 || mood) && !(l.type === "text" && !pl.H && m.blur <= 0.4 && !(mood && (mood.a > 0.004 || mood.lamps.length)))) { this.sprite(c, l, t, life, m, pl, box, alpha, mood, out, blend === "add"); return out; }
     if (!needGPU) {
-      this.bx.save();
-      this.bx.globalAlpha = alpha;
-      this.paint(this.bx, c, l, t, life, m);
-      this.bx.restore();
+      if (mood && mood.a > 0.004) {
+        // 霞だけなら、別の紙に描いて色を重ね、そのまま写す
+        const x = this.tx, mg = l.type === "art" ? 420 : l.type === "text" ? box.h * 0.3 : 60, qs = [[-mg, -mg], [box.w + mg, -mg], [-mg, box.h + mg], [box.w + mg, box.h + mg]].map(([a, b]) => pl.M.transformPoint({ x: a!, y: b! })), X0 = Math.max(0, Math.floor(Math.min(...qs.map((v) => v.x)) * this.s)), Y0 = Math.max(0, Math.floor(Math.min(...qs.map((v) => v.y)) * this.s)), X1 = Math.min(W, Math.ceil(Math.max(...qs.map((v) => v.x)) * this.s)), Y1 = Math.min(H, Math.ceil(Math.max(...qs.map((v) => v.y)) * this.s)), w = X1 - X0, h = Y1 - Y0; if (w <= 0 || h <= 0) return out;
+        x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(X0, Y0, w, h); x.save(); x.beginPath(); x.rect(X0, Y0, w, h); x.clip(); this.paint(x, c, l, t, life, m, pl.M, pl.cam); x.restore();
+        x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-atop"; x.globalAlpha = mood.a; x.fillStyle = css(mood.col); x.fillRect(X0, Y0, w, h); x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
+        this.bx.setTransform(1, 0, 0, 1, 0, 0); this.bx.globalAlpha = alpha; this.bx.drawImage(this.tmp, X0, Y0, w, h, X0, Y0, w, h); this.bx.globalAlpha = 1;
+      } else { this.bx.save(); this.bx.globalAlpha = alpha; this.paint(this.bx, c, l, t, life, m, pl.M, pl.cam); this.bx.restore(); }
       this.dirty = true;
       return out;
     }
@@ -358,30 +458,86 @@ export class Renderer {
     g.time = tAbs;
     let q = this.raster(c, l, t, life, m, fx, "layer");
     if (Math.abs(rx) > 0.05 || Math.abs(ry) > 0.05) {
-      const box = boxOf(p, l, t), M = worldMatrix(c, l, t, life, m, box);
-      const ce = M.transformPoint({ x: (l.ax ?? 0.5) * box.w, y: (l.ay ?? 0.5) * box.h });
-      const r = g.target(this.W, this.H);
+      const ce = pl.M.transformPoint({ x: (l.ax ?? 0.5) * box.w, y: anchorY(l) * box.h });
+      const r = g.target(W, H);
       g.draw("quad:copy", r, { A: q.tex, al: 1, M: this.tilt(ce.x * this.s, ce.y * this.s, rx * D, ry * D) }, "none", true);
       g.free(q); q = r;
     }
-    if (m.blur > 0.4) { const b = gaussian(g, q.tex, this.W, this.H, m.blur * this.s); const r = g.target(this.W, this.H); g.draw("fx:copy", r, { A: b.tex, al: 1 }); g.free(q, b); q = r; }
+    if (m.blur > 0.4) { const b = gaussian(g, q.tex, W, H, m.blur * this.s); const r = g.target(W, H); g.draw("fx:copy", r, { A: b.tex, al: 1 }); g.free(q, b); q = r; }
     for (const f of fx) if (f.type !== "echo") q = applyFx(g, q, f, p.palette, t, this.s);
+    if (mood && (mood.a > 0.004 || mood.far || mood.lamps.length)) q = this.tinge(q, mood);
     if (l.matte) {
       const ml = c.layers.find((x) => x.id === l.matte);
       if (ml) {
         const [ma, mb] = layerSpan(ml, c.dur), mt = c.tl - ma;
         const mm = modOf(p, ml, mt, mb - ma, tAbs, env);
-        const k = c.tl >= ma ? this.raster(c, ml, mt, mb - ma, mm, [], "matte") : g.target(this.W, this.H);
-        const r = g.target(this.W, this.H);
+        const k = c.tl >= ma ? this.raster(c, ml, mt, mb - ma, mm, [], "matte") : g.target(W, H);
+        const r = g.target(W, H);
         g.draw("fx:mask", r, { A: q.tex, B: k.tex, inv: l.matteInvert ? 1 : 0 });
         g.free(q, k); q = r;
       }
     }
     if (blend === "normal" || blend === "add") { g.draw("fx:copy", out, { A: q.tex, al: alpha }, blend === "add" ? "add" : "over"); g.free(q); return out; }
-    const r = g.target(this.W, this.H);
+    const r = g.target(W, H);
     g.draw("fx:blend", r, { A: out.tex, B: q.tex, al: alpha, mode: { int: BLEND[blend] } });
     g.free(out, q);
     return r;
+  }
+
+  private keep = new WeakMap<Layer, { key: string; at: object }>();
+  /** 板を1枚の絵にして、ぼけ・霞・灯りごと1回で貼る。中身が動かない間は GPU の絵を使い回す */
+  private sprite(c: Ctx1, l: Layer, t: number, life: number, m: Mod, pl: Place, b: { w: number; h: number }, alpha: number, mood: Mood | null, out: Target, add: boolean): void {
+    const g = this.g, { p } = c, tk = keyTime(l, t), M = pl.M, H: H3 = pl.H ?? [M.a, M.c, M.e, M.b, M.d, M.f, 0, 0, 1], k0 = Math.max(0.02, pl.H ? pl.k : Math.hypot(M.a, M.b)) * this.s; let x = 0, y = 0, w = b.w, h = b.h, q: { tex: WebGLTexture; w: number; h: number } | null = null;
+    if (l.type === "art") {
+      const cv = renderArt(l, p, tk, b, k0); if (!cv) return; const e = bleedOf(l, p, b); x = y = -e; w += e * 2; h += e * 2; q = g.keep(cv, () => cv, artLive(l) || m.trim < 1);
+    } else if (l.type === "actor" || l.type === "solid") {
+      const mg = 4, W0 = Math.max(2, Math.ceil(Math.min(3000, (w + mg * 2) * Math.min(k0, 3)))), kk = W0 / (w + mg * 2), HH = Math.max(2, Math.ceil((h + mg * 2) * kk)); if (HH > 4096 || W0 * HH > 5e6) { const r = this.raster(c, l, t, life, m, [], "layer"); if (m.blur > 0.4) { const z = gaussian(g, r.tex, this.W, this.H, m.blur * this.s); g.draw("fx:copy", r, { A: z.tex, al: 1 }); g.free(z); } const f = mood ? this.tinge(r, mood) : r; g.draw("fx:copy", out, { A: f.tex, al: alpha }, add ? "add" : "over"); g.free(f); return; }
+      const cx = this.sheet(W0, HH); cx.save(); this.paint(cx, c, l, t, life, m, new DOMMatrix([kk / this.s, 0, 0, kk / this.s, (mg * kk) / this.s, (mg * kk) / this.s]), pl.cam); cx.restore(); x = y = -mg; w = W0 / kk; h = HH / kk; q = { tex: g.upload("plane", this.px.canvas as HTMLCanvasElement, true), w: W0, h: HH };
+    } else {
+      const still = stillAt(l, t, life, m), mg = l.type === "text" ? Math.max(b.h, 40) * 0.25 : Math.max(8, Math.min(b.w, b.h) * 0.06), st = 1.35, ks = still ? st ** Math.ceil(Math.log(k0 * 1.04) / Math.log(st)) : k0; w += mg * 2; h += mg * 2; const k = Math.min(ks, 4096 / w, 4096 / h, Math.sqrt(7e6 / (w * h))), W0 = Math.max(2, Math.ceil(w * k)), HH = Math.max(2, Math.ceil(h * k)), key = `${W0}x${HH}|${this.pid(p)}`;
+      const draw = (): HTMLCanvasElement => { const cx = this.sheet(W0, HH); cx.save(); this.paint(cx, c, l, t, life, m, new DOMMatrix([k / this.s, 0, 0, k / this.s, (mg * k) / this.s, (mg * k) / this.s])); cx.restore(); return this.px.canvas as HTMLCanvasElement; };
+      if (still) { let e = this.keep.get(l); const nu = !e || e.key !== key; if (nu) this.keep.set(l, (e = { key, at: e?.at ?? {} })); q = g.keep(e!.at, draw, nu); } else q = { tex: g.upload("plane", draw(), true), w: W0, h: HH };
+      x = y = -mg; w = W0 / k; h = HH / k;
+    }
+    if (!q) return; this.flush(out); g.time = c.tAbs; const L = [0, 1, 2, 3].map((i) => mood?.lamps[i]);
+    g.draw("quad:sprite", out, { A: q.tex, al: alpha, bl: m.blur > 0.4 ? (m.blur * this.s * 1.7 * q.w) / Math.max(1, w * k0) : 0, ts: [q.w, q.h], M: this.quad(H, p, x, y, w, h), col: mood ? gl3(mood.col) : [0, 0, 0], amt: mood?.a ?? 0, iw: mood?.far ? [mood.far[0]! / this.s, mood.far[1]! / this.s, mood.far[2]!] : [0, 0, 0], rg: mood?.range ?? [0, 0, 0], ...Object.fromEntries(L.flatMap((z, i) => [[`l${i}`, z ? [z.x, this.H - z.y, z.r, z.a] : [0, 0, 1, 0]], [`k${i}`, z ? z.col : [0, 0, 0]]])) }, add ? "add" : "over", true);
+  }
+  private sheet(W: number, H: number): CanvasRenderingContext2D { const x = this.px, C = x.canvas; if (C.width !== W || C.height !== H) { C.width = W; C.height = H; } x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); return x; }
+  private pids = new WeakMap<object, number>(); private pn = 0;
+  /** 配色と書体が同じ間だけ、作った絵を使い回すための番号 */
+  private pid(p: Project): string { const f = (o: object) => { let n = this.pids.get(o); if (!n) this.pids.set(o, (n = ++this.pn)); return n; }; return `${f(p.palette)}.${f(p.fonts)}.${fontState.epoch}`; }
+
+  /** この層が受ける霞の濃さと、灯りの位置・強さ */
+  private mood(c: Ctx1, l: Layer, pl: Place): Mood | null {
+    const s = c.scene, k = l.haze ?? 1, H = pl.H; if (!s || k <= 0 || (!s.air && !s.lamps?.length)) return null;
+    const t = c.tc ?? c.tl, w = isStage(s) ? pl.w : 1 / Math.max(0.05, l.depth ?? 1), A = s.air, f = A?.from ?? 1, q = clamp((w - f) / Math.max(0.05, (A?.to ?? 4) - f)), st = isStage(s), e = st ? eyeAt(c) : null;
+    const D3 = H ? H[0] * (H[4] * H[8] - H[5] * H[7]) - H[1] * (H[3] * H[8] - H[5] * H[6]) + H[2] * (H[3] * H[7] - H[4] * H[6]) : 0;
+    return { ...(A && H && Math.abs(D3) > 1e-12 ? { far: [(H[3] * H[7] - H[4] * H[6]) / D3, (H[1] * H[6] - H[0] * H[7]) / D3, (H[0] * H[4] - H[1] * H[3]) / D3], range: [f, A.to ?? 4, val(A.amt, t, 0.8) * k] } : {}), a: A ? clamp(val(A.amt, t, 0.8) * (1 - (1 - q) ** 1.8) * k) : 0, col: resolve(A?.color ?? "$bg", c.p.palette), lamps: (s.lamps ?? []).slice(0, 4).map((L) => {
+      const z = val(L.z, t, 0), X = val(L.x, t, c.p.w / 2), Y = val(L.y, t, c.p.h / 2), v = e ? cast3(c.p, e, X, Y, z, 1) : [X, Y, 1], W = Math.max(0.1, v[2]!), r = (val(L.r, t, Math.min(c.p.w, c.p.h) * 0.5) * (e?.zoom ?? 1)) / W, dz = e ? (w - W) * e.F : 0;
+      return { x: (v[0]! / W) * this.s, y: (v[1]! / W) * this.s, r: Math.max(1, r * this.s), a: (Math.max(0, val(L.amt, t, 0.6)) * k) / (1 + (dz / Math.max(1, r)) ** 2), col: gl3(resolve(L.color ?? "$c", c.p.palette)) };
+    }).filter((x) => x.a > 0.045) };
+  }
+  private tinge(q: Target, m: Mood): Target {
+    const g = this.g, r = g.target(this.W, this.H), L = [0, 1, 2, 3].map((i) => m.lamps[i]);
+    g.draw("fx:mood", r, { A: q.tex, col: gl3(m.col), amt: m.a, iw: m.far ? [m.far[0]! / this.s, m.far[1]! / this.s, m.far[2]!] : [0, 0, 0], rg: m.range ?? [0, 0, 0], ...Object.fromEntries(L.flatMap((x, i) => [[`l${i}`, x ? [x.x, this.H - x.y, x.r, x.a] : [0, 0, 1, 0]], [`k${i}`, x ? x.col : [0, 0, 0]]])) });
+    g.free(q); return r;
+  }
+  /** 床に落ちる影・映り込み・足もとの丸い影 */
+  private shade(c: Ctx1, l: Layer, t: number, life: number, m: Mod, q: CastFx, pl: Place, b: { w: number; h: number }, alpha: number, out: Target): void {
+    if (l.type === "gen" || l.type === "adjust" || l.lie) return; const { p } = c, g = this.g, x = this.tx, W = this.W, H = this.H, s = this.s; let M = pl.M;
+    // 斜めの板は、足もとの所でまっすぐな板とみなす
+    if (pl.H) { const ax = (l.ax ?? 0.5) * b.w, ay = b.h, q0 = mulH(pl.H, ax, ay), qx = mulH(pl.H, ax + 1, ay), qy = mulH(pl.H, ax, ay - 1), f = (v: number[]): [number, number] => [v[0]! / Math.max(0.05, v[2]!), v[1]! / Math.max(0.05, v[2]!)], [ox, oy] = f(q0), [xx, xy] = f(qx), [yx, yy] = f(qy), a = xx - ox, bb = xy - oy, cc = ox - yx, d = oy - yy; M = new DOMMatrix([a, bb, cc, d, ox - a * ax - cc * ay, oy - bb * ax - d * ay]); }
+    const k = Math.hypot(M.a, M.b), ce = M.transformPoint({ x: (l.ax ?? 0.5) * b.w, y: (l.type === "actor" ? ACT_FOOT : 1) * b.h }), fx = ce.x, fy = ce.y + (q.y ?? 0) * k, a = (q.alpha ?? (q.type === "reflect" ? 0.35 : 0.42)) * alpha, col = resolve(q.color ?? "#05060c", p.palette);
+    if (q.type === "contact") {
+      const w = (l.type === "actor" ? val(l.size, keyTime(l, t), 600) * 0.2 : b.w * 0.5) * k * (q.len ?? 1) * s, B = this.bx; B.save(); B.setTransform(1, 0, 0, 0.2, 0, 0); const G = B.createRadialGradient(fx * s, (fy * s) / 0.2, 0, fx * s, (fy * s) / 0.2, w); for (const [o, v] of [[0, 1], [0.45, 0.62], [1, 0]] as const) G.addColorStop(o, css([col[0], col[1], col[2], a * v])); B.fillStyle = G; B.fillRect(fx * s - w, (fy * s) / 0.2 - w, w * 2, w * 2); B.restore(); this.dirty = true; return;
+    }
+    const L = q.type === "reflect" ? q.len ?? 1 : q.len ?? 0.4, sk = q.skew ?? 0; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.save();
+    // 足もとの線を軸に、上下を返して縮め、横へ流す
+    this.paint(x, c, l, t, life, m, new DOMMatrix([1, 0, -sk * Math.sign(L || 1), -L, sk * Math.sign(L || 1) * fy, fy + L * fy]).multiply(M), pl.cam); x.restore();
+    x.setTransform(1, 0, 0, 1, 0, 0); if (q.type === "shadow") { x.globalCompositeOperation = "source-in"; x.fillStyle = css([col[0], col[1], col[2], 1]); x.fillRect(0, 0, W, H); }
+    // 足もとから離れるほど薄く
+    const top = (l.type === "actor" ? val(l.size, keyTime(l, t), 600) : b.h) * k * Math.abs(L), G = x.createLinearGradient(0, fy * s, 0, (fy + Math.sign(L || 1) * top) * s); G.addColorStop(0, "rgba(0,0,0,1)"); G.addColorStop(1, q.type === "reflect" ? "rgba(0,0,0,0)" : "rgba(0,0,0,0.25)"); x.globalCompositeOperation = "destination-in"; x.fillStyle = G; x.fillRect(0, 0, W, H); x.globalCompositeOperation = "source-over";
+    this.flush(out); const r = (q.blur ?? (q.type === "reflect" ? 3 : 7)) * s, T = g.upload("cast", this.tmp); if (r > 0.4) { const B = gaussian(g, T, W, H, r); g.draw("fx:copy", out, { A: B.tex, al: a }, "over"); g.free(B); } else g.draw("fx:copy", out, { A: T, al: a }, "over");
   }
 
   /** レイヤー1枚を画面と同じ大きさの絵にする */
@@ -395,23 +551,35 @@ export class Renderer {
       const al = i ? fxParam(echo!, "fade", t) ** i : 1;
       const mm = i ? modOf(c.p, l, te, life, c.tAbs, c.env) : m;
       if (i) mm.s *= fxParam(echo!, "shrink", t) ** i;
-      const cc = i ? { ...c, tl: c.tl - (t - te) } : c;
-      if (l.type === "gen") this.gen(cc, l, te, life, mm, q, al);
+      const cc = i ? { ...c, tl: c.tl - (t - te) } : c, b = boxOf(c.p, l, te), pl = place(cc, l, te, life, mm, b); if (!pl) continue;
+      if (l.type === "gen") this.gen(cc, l, te, mm, q, al, pl);
+      else if (pl.H) this.plane(cc, l, te, life, mm, q, al, pl, b);
       else {
         const x = this.tx;
         x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.W, this.H);
         x.save();
-        this.paint(x, cc, l, te, life, mm);
+        this.paint(x, cc, l, te, life, mm, pl.M, pl.cam);
         x.restore();
         g.draw("fx:copy", q, { A: g.upload(slot, this.tmp), al }, "over");
       }
     }
     return q;
   }
+  /** 遠近のついた板。箱の大きさの紙に描いてから、四角形として貼る */
+  private plane(c: Ctx1, l: Layer, t: number, life: number, m: Mod, q: Target, al: number, pl: Place, b: { w: number; h: number }): void {
+    const mg = l.type === "text" ? Math.max(b.h, 40) * 0.25 : Math.max(8, Math.min(b.w, b.h) * 0.06), w = b.w + mg * 2, h = b.h + mg * 2, k = Math.min(pl.k * this.s, 4096 / w, 4096 / h, Math.sqrt(7e6 / (w * h))), W = Math.max(2, Math.ceil(w * k)), H = Math.max(2, Math.ceil(h * k)), C = this.px.canvas, x = this.px;
+    if (C.width !== W || C.height !== H) { C.width = W; C.height = H; } x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.save(); this.paint(x, c, l, t, life, m, new DOMMatrix([k / this.s, 0, 0, k / this.s, (mg * k) / this.s, (mg * k) / this.s])); x.restore();
+    this.g.draw("quad:copy", q, { A: this.g.upload("plane", C as HTMLCanvasElement, true), al, M: this.quad(pl.H!, c.p, -mg, -mg, W / k, H / k) }, "over", true);
+  }
+  /** 0〜1 の四角 → 箱の中の範囲 → 画面、の 4×4 行列 */
+  private quad(H: H3, p: Project, x: number, y: number, w: number, h: number): number[] {
+    const f = (u: number, v: number, o: number) => { const X = H[0] * u + H[1] * v + H[2] * o, Y = H[3] * u + H[4] * v + H[5] * o, Z = H[6] * u + H[7] * v + H[8] * o; return [(2 * X) / p.w - Z, Z - (2 * Y) / p.h, 0, Z]; };
+    return [...f(w, 0, 0), ...f(0, h, 0), 0, 0, 1, 0, ...f(x, y, 1)];
+  }
 
-  private gen(c: Ctx1, l: Extract<Layer, { type: "gen" }>, t: number, life: number, m: Mod, q: Target, al: number): void {
-    const { p } = c, g = this.g, b = boxOf(p, l, t), M = worldMatrix(c, l, t, life, m, b), s = this.s;
-    const k = Math.min(1.5, Math.max(0.1, Math.hypot(M.a, M.b)));
+  private gen(c: Ctx1, l: Extract<Layer, { type: "gen" }>, t: number, m: Mod, q: Target, al: number, pl: Place): void {
+    const { p } = c, g = this.g, b = boxOf(p, l, t), M = pl.M, s = this.s;
+    const k = pl.H ? Math.min(2, Math.max(0.2, pl.k)) : Math.min(1.5, Math.max(0.1, Math.hypot(M.a, M.b)));
     const w = Math.min(4096, b.w * s * k), h = Math.min(4096, b.h * s * k);
     const f = g.target(w, h);
     const cs = l.colors?.length ? l.colors : ["$bg", "$a", "$b", "$c"];
@@ -422,7 +590,8 @@ export class Renderer {
     g.time = save; g.seed = sd;
     // クリップ・拭き取りがある時は 2D の型で抜く
     const X = new DOMMatrix([2 / p.w, 0, 0, -2 / p.h, -1, 1]).multiply(M).multiply(new DOMMatrix().scaleSelf(b.w, b.h));
-    const mat = [X.a, X.b, 0, 0, X.c, X.d, 0, 0, 0, 0, 1, 0, X.e, X.f, 0, 1];
+    const mat = pl.H ? this.quad(pl.H, p, 0, 0, b.w, b.h) : [X.a, X.b, 0, 0, X.c, X.d, 0, 0, 0, 0, 1, 0, X.e, X.f, 0, 1];
+    if (pl.H) { g.mip(f.tex, true); g.draw("quad:copy", q, { A: f.tex, al, M: mat }, "over", true); g.mip(f.tex, false); g.free(f); return; }
     if (l.clip || m.wipe) {
       const r = g.target(this.W, this.H);
       g.draw("quad:copy", r, { A: f.tex, al, M: mat }, "over", true);
@@ -465,8 +634,8 @@ export class Renderer {
     }
   }
 
-  private paint(x: CanvasRenderingContext2D, c: Ctx1, l: Layer, t: number, life: number, m: Mod): void {
-    const { p, env, tAbs } = c, b = boxOf(p, l, t), M = worldMatrix(c, l, t, life, m, b);
+  private paint(x: CanvasRenderingContext2D, c: Ctx1, l: Layer, t: number, life: number, m: Mod, M: DOMMatrix, cam: [number, number] = [0, 0]): void {
+    const { p, env, tAbs } = c, b = boxOf(p, l, t);
     x.setTransform(this.s, 0, 0, this.s, 0, 0);
     x.transform(M.a, M.b, M.c, M.d, M.e, M.f);
     this.clipTo(x, l, t, m, b);
@@ -476,6 +645,7 @@ export class Renderer {
       case "shape": drawShape(x, m.trim < 1 ? { ...l, trim: { ...l.trim, to: m.trim * val(l.trim?.to, tk, 1) } } : l, p.palette, tk); break;
       case "image": drawImageLayer(x, l, p.palette, p.fonts, env, t, life); break;
       case "particles": drawParticles(x, l, p.palette, t, p.w, p.h); break;
+      case "swarm": drawSwarm(x, l, p, t, life, env, tAbs); break;
       case "chart": drawChart(x, l, p.palette, p.fonts, t); break;
       case "viz": drawViz(x, l, p.palette, env, tAbs); break;
       case "solid": {
@@ -483,6 +653,13 @@ export class Renderer {
         const img = renderSolid(l, p, tk, b.w, b.h, Math.min(2, k));
         if (img) { x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, b.w, b.h); }
         break;
+      }
+      case "art": { const img = renderArt(l, p, tk, b, Math.hypot(M.a, M.b) * this.s); if (img) { x.imageSmoothingQuality = "high"; const e = bleedOf(l, p, b); x.drawImage(img, -e, -e, b.w + e * 2, b.h + e * 2); } break; }
+      case "actor": {
+        // 大写しでは箱が画面よりずっと大きくなるので、見えている所だけを描く
+        const I = M.inverse(), cs = [[0, 0], [x.canvas.width / this.s, 0], [0, x.canvas.height / this.s], [x.canvas.width / this.s, x.canvas.height / this.s]].map(([X, Y]) => I.transformPoint({ x: X, y: Y })), x0 = Math.max(0, Math.min(...cs.map((q) => q.x))), y0 = Math.max(0, Math.min(...cs.map((q) => q.y))), x1 = Math.min(b.w, Math.max(...cs.map((q) => q.x))), y1 = Math.min(b.h, Math.max(...cs.map((q) => q.y))); if (!(x1 - x0 > 0.5 && y1 - y0 > 0.5)) break;
+        const k = Math.min(3, Math.hypot(M.a, M.b) * this.s, 4096 / (x1 - x0), 4096 / (y1 - y0)), img = renderActor(l, p, tk, b, [x0, y0, x1 - x0, y1 - y0], k, { tAbs, cam, beat: (u) => { const q = env.beat(u); return q.index + clamp(q.since / Math.max(0.05, q.len)); } });
+        if (img) { x.imageSmoothingQuality = "high"; x.drawImage(img, x0, y0, x1 - x0, y1 - y0); } break;
       }
     }
   }

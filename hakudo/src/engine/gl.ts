@@ -79,14 +79,32 @@ export class GL {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
-  upload(key: string, src: HTMLCanvasElement): WebGLTexture {
+  private aniso: { e: EXT_texture_filter_anisotropic; n: number } | null | undefined;
+  /** 斜めの板が遠くでざらつかないように、縮めた絵を用意する。戻す時は off */
+  mip(tex: WebGLTexture, on: boolean): void {
+    const gl = this.gl; if (this.aniso === undefined) { const e = gl.getExtension("EXT_texture_filter_anisotropic"); this.aniso = e ? { e, n: Math.min(8, gl.getParameter(e.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) } : null; }
+    gl.bindTexture(gl.TEXTURE_2D, tex); if (on) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, on ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.e.TEXTURE_MAX_ANISOTROPY_EXT, on ? this.aniso.n : 1);
+  }
+  upload(key: string, src: HTMLCanvasElement, mip = false): WebGLTexture {
     const gl = this.gl;
     let e = this.canvasTex.get(key);
     if (!e) { e = { tex: gl.createTexture()!, w: 0, h: 0 }; this.canvasTex.set(key, e); gl.bindTexture(gl.TEXTURE_2D, e.tex); this.params(); }
     gl.bindTexture(gl.TEXTURE_2D, e.tex);
     if (e.w === src.width && e.h === src.height) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
     else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); e.w = src.width; e.h = src.height; }
+    if (mip) this.mip(e.tex, true);
     return e.tex;
+  }
+
+  private held = new Map<object, { tex: WebGLTexture; px: number }>(); private heldPx = 0;
+  /** 中身が変わらない絵を GPU に置いたままにする。key が同じ間は送り直さない */
+  keep(key: object, src: () => HTMLCanvasElement | null, fresh = false): { tex: WebGLTexture; w: number; h: number } | null {
+    const gl = this.gl; let e = this.held.get(key) as { tex: WebGLTexture; px: number; w: number; h: number } | undefined;
+    if (e && !fresh) { this.held.delete(key); this.held.set(key, e); return e; }
+    const c = src(); if (!c) return null; if (!e) { e = { tex: gl.createTexture()!, px: 0, w: 0, h: 0 }; gl.bindTexture(gl.TEXTURE_2D, e.tex); this.params(); } else { this.held.delete(key); gl.bindTexture(gl.TEXTURE_2D, e.tex); }
+    if (e.w === c.width && e.h === c.height) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    this.heldPx += c.width * c.height - e.px; e.px = c.width * c.height; e.w = c.width; e.h = c.height; this.mip(e.tex, true); this.held.set(key, e);
+    while (this.heldPx > 7e7 && this.held.size > 1) { const [k, v] = this.held.entries().next().value!; this.held.delete(k); this.heldPx -= v.px; gl.deleteTexture(v.tex); } return e;
   }
 
   /** mix: "over"=上に重ねる "add"=足す "none"=上書き */

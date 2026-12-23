@@ -11,7 +11,7 @@ import { duration, edit, findLayer, onTime, P, sceneStarts, seal, time, U, ui, u
 import { Btn, Icon, Menu, useSize, type MenuItem } from "./ui";
 
 const RH = 26;
-const COL: Record<Layer["type"], string> = { text: "#5b8fd9", shape: "#c98a3c", image: "#5aa36b", gen: "#6d7480", particles: "#a86fa0", chart: "#3f9d9d", viz: "#b8a13a", solid: "#c26459", adjust: "#8a8a8a" };
+const COL: Record<Layer["type"], string> = { text: "#5b8fd9", shape: "#c98a3c", image: "#5aa36b", gen: "#6d7480", particles: "#a86fa0", swarm: "#b56bb0", chart: "#3f9d9d", viz: "#b8a13a", solid: "#c26459", actor: "#d07a9a", art: "#6f9c5a", adjust: "#8a8a8a" };
 /** キーフレームのある項目を集める */
 export function keyed(l: Layer): { path: string; keys: Key[] }[] {
   const out: { path: string; keys: Key[] }[] = [], o = l as unknown as Record<string, unknown>;

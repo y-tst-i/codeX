@@ -45,11 +45,13 @@ export interface Style {
   s: { title: string; move: string; pop: string; data: string; trans: string[]; end: string; hit: string };
 }
 export interface Recipe {
-  id: string; label: string; group: "はじめ" | "言葉" | "数字" | "図解" | "写真・商品" | "雰囲気" | "おわり"; desc: string;
+  id: string; label: string; group: "はじめ" | "言葉" | "数字" | "図解" | "写真・商品" | "雰囲気" | "物語" | "おわり"; desc: string;
   slots: Slot[]; beats: number;
   build: (c: C, k: Ground, s: Record<string, never>) => Layer[] | { layers: Layer[]; scene?: Partial<Scene> };
   /** 地の種類を指定したい時 */
   ground?: number;
+  /** 画面いっぱいに絵を描く型。作風の地と隅の飾りを置かない */
+  bare?: boolean;
 }
 
 /* ---------- 動きの部品 ---------- */

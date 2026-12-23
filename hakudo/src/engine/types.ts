@@ -68,10 +68,11 @@ export interface Fx { type: FxType; on?: boolean; [param: string]: Num | string 
 export type FxType =
   | "blur" | "dirBlur" | "zoomBlur" | "glow" | "shadow" | "rgbShift" | "glitch" | "grain" | "halftone" | "riso"
   | "roughen" | "displace" | "wave" | "pixelate" | "adjust" | "duotone" | "tint" | "vignette" | "scanlines"
-  | "posterize" | "lens" | "sweep" | "paper" | "outline" | "mirror" | "echo" | "goo";
+  | "posterize" | "lens" | "sweep" | "paper" | "outline" | "mirror" | "echo" | "goo" | "reflect" | "rays" | "film" | "paint";
 
 export interface Clip { type: "rect" | "ellipse"; x: Num; y: Num; w: Num; h: Num; r?: Num; invert?: boolean }
 
+export interface CastFx { type: "shadow" | "reflect" | "contact"; /** 伸びる長さ（元の高さの倍率）。負で奥へ */ len?: number; /** 横への流れ */ skew?: number; alpha?: number; blur?: number; color?: Color; /** 基準の高さのずれ（px） */ y?: number }
 export interface LayerBase {
   id: string;
   name?: string;
@@ -91,6 +92,19 @@ export interface LayerBase {
   opacity?: Num;
   /** カメラへの効き方。0=固定（字幕など） 0.12=遠景 0.35=中景 1=標準 1.6=前景 */
   depth?: number;
+  /**
+   * 舞台の奥行き（px）。0=ピントの面、正=奥、負=手前。どれか1つでも書くと、その場面は本物の遠近で描かれ、
+   * 奥の物から順に重なる。書いていない物は depth から奥行きを決める（depth 0 は画面に貼り付いたまま）
+   */
+  z?: Num;
+  /** 板の置き方。floor=床に寝かせる（下の辺が手前） ceil=天井 left・right=左右の壁 */
+  lie?: "floor" | "ceil" | "left" | "right";
+  /** true なら x・y・大きさをピント面での実寸とみなす。z で奥へ置くほど、自然に小さく・水平線の近くに見える（舞台の道具や人物向き） */
+  world?: boolean;
+  /** 影・映り込み。shadow=床に伸びる影 reflect=床に映る contact=足もとの丸い影 */
+  cast?: CastFx | CastFx[];
+  /** 場面の霞・灯りの受けやすさ（1 が標準、0 で受けない） */
+  haze?: number;
   blend?: Blend;
   in?: Move; out?: Move; loop?: Loop;
   fx?: Fx[];
@@ -214,6 +228,18 @@ export interface ParticleLayer extends LayerBase {
   colors?: Color[]; n?: number; size?: number; speed?: number; w?: number; h?: number; seed?: number;
 }
 
+/** 粒の行き先。文字・形・写真（src）のどれか。ink=true の写真は、明るさを粒の大きさで表す */
+export interface SwarmTo { text?: string; font?: string; weight?: number; shape?: ShapeKind; n?: number; inner?: number; src?: string; ink?: boolean; color?: Color }
+/** 粒の群れ。散らばった粒が集まって形になり、順に組み替わる */
+export interface SwarmLayer extends LayerBase {
+  type: "swarm"; to: SwarmTo[];
+  w?: number; h?: number; n?: number; colors?: Color[]; seed?: number;
+  /** 集まり始める時刻・集まるまでの長さ・形を保つ長さ（秒） */
+  at?: number; dur?: number; hold?: number;
+  dot?: "round" | "square" | "line";
+  /** 終わりに散る */ scatter?: boolean; /** 拍でふくらむ強さ */ beat?: number; /** 形になった後に光がひとなでする（既定はする） */ sweep?: boolean;
+}
+
 export interface ChartRow { label: string; value: number; hi?: boolean; v2?: number; parts?: number[]; x?: number; y?: number; from?: number; to?: number }
 export interface ChartLayer extends LayerBase {
   type: "chart";
@@ -245,10 +271,62 @@ export interface SolidLayer extends LayerBase {
   light?: "studio" | "soft" | "rim" | "top" | "sunset"; shadow3?: boolean; fov?: number;
 }
 
+/** 人物。x,y は足もと、size は身長（px）。体は本物の人の形で、動きは骨のデータで付く */
+export interface ActorLayer extends LayerBase {
+  type: "actor";
+  who?: string;
+  /** 動き。踊りは曲の拍に合う */
+  act?: string;
+  /** 途中で動きを変える。t はこのレイヤーの頭からの秒、blend はつなぎの長さ */
+  acts?: { t: number; act: string; blend?: number }[];
+  size?: Num;
+  /** 体の向き（度）。0=正面 90=右向き -90=左向き 180=後ろ姿。省くと、歩く物は進む方を向く */
+  face?: Num;
+  /** 見下ろす(+)・見上げる(−)角度 */
+  tilt?: Num;
+  /** 頭だけの向き */
+  headY?: Num; headX?: Num;
+  /** flat=色分けと陰影 grain=粒の陰（版画・絵本風） shade=影絵（逆光） line=線画 clay=粘土 */
+  look?: "flat" | "shade" | "line" | "clay" | "grain";
+  /** 表情。省くと動きに合わせる（踊りは joy、話す時は talk、眠りは closed） */
+  feel?: "calm" | "smile" | "joy" | "sad" | "surprise" | "closed" | "talk" | "sing" | "none";
+  /** 頭の大きさ（1=実際の比率、標準 1.1。1.3 でかわいらしく） */
+  head?: number;
+  color?: Color;
+  colors?: { skin?: Color; hair?: Color; top?: Color; bottom?: Color; shoes?: Color; inner?: Color; acc?: Color };
+  /** 光の来る向き（度。0=右 90=上 180=左 270=下）、光の色、影の色、縁の光の強さ */
+  light?: Num; lit?: Color; dark?: Color; rim?: number;
+  /** 光の高さ（度）。小さいほど横から、負なら後ろから当たる */
+  lightZ?: number;
+  line?: { color: Color; w: number };
+  speed?: number; phase?: number;
+  prop?: "none" | "phone" | "umbrella" | "bag" | "mic" | "cup" | "lantern" | "book" | "flower" | "sign";
+  propColor?: Color;
+  /** 足の運びを移動の速さに合わせる（既定は合わせる） */
+  pace?: boolean;
+  /** 大勢。n 人を幅 w・奥行き d（どちらも身長が単位）に散らす */
+  crowd?: { n: number; w?: number; d?: number; seed?: number; who?: string[]; acts?: string[]; gap?: number };
+}
+
+/** 景色・建物・室内・小物の絵。色は時間帯 time で決まる */
+export interface ArtLayer extends LayerBase {
+  type: "art";
+  kind: string;
+  w?: number; h?: number;
+  time?: string;
+  seed?: number;
+  /** 明かり 0〜1。キーで灯す・消す */
+  lit?: Num;
+  /** 部品ごとの数・種類・位置（一覧に説明） */
+  n?: number; p1?: Num; p2?: number;
+  text?: string;
+  colors?: Color[];
+}
+
 export interface AdjustLayer extends LayerBase { type: "adjust" }
 
 export type Layer =
-  | TextLayer | ShapeLayer | ImageLayer | GenLayer | ParticleLayer | ChartLayer | VizLayer | SolidLayer | AdjustLayer;
+  | TextLayer | ShapeLayer | ImageLayer | GenLayer | ParticleLayer | SwarmLayer | ChartLayer | VizLayer | SolidLayer | ActorLayer | ArtLayer | AdjustLayer;
 export type LayerType = Layer["type"];
 
 export type TransType =
@@ -279,7 +357,15 @@ export interface Camera {
   /** 主役（depth 1）の大きさを変えずに、奥を大きく手前を小さくする */
   dolly?: Num;
   shake?: { at: number; amt: number; dur?: number }[];
+  /** 舞台のカメラ。z=前へ進む距離（px）、yaw=右へ回り込む角度、pitch=上から見下ろす角度（負で見上げ）、lens=レンズ（mm。24 広角〜85 望遠、標準40） */
+  z?: Num; yaw?: Num; pitch?: Num; lens?: Num;
+  /** 水平線（目の高さ）の画面での位置 0〜1（標準 0.5）。小さいほど見下ろし、大きいほど見上げの構図。縦の線は傾かない */
+  horizon?: Num;
 }
+/** 空気の霞。奥の物ほど color に近づく。from・to はピント面を1とした遠さ */
+export interface Air { color?: Color; amt?: Num; from?: number; to?: number }
+/** 場面の灯り。近くの物を color に染める */
+export interface Lamp { x: Num; y: Num; z?: Num; color?: Color; amt?: Num; r?: Num }
 
 /** 型を組んだ時の条件。あとで組み直す時、手で直した所だけを見分けて残すために使う */
 export interface BuiltAt { w: number; h: number; dur: number; bpm: number; style: string; i: number }
@@ -294,6 +380,7 @@ export interface Scene {
   layers: Layer[];
   trans?: Transition;
   cam?: Camera;
+  air?: Air; lamps?: Lamp[];
   fx?: Fx[];
   note?: string;
   /** 読み上げる文。1行が1つの声になる。「名前：セリフ」と書くと、その名前の声で読む */
