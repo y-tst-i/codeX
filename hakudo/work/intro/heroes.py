@@ -9,25 +9,30 @@ def still(l):
     for k in ('in','out','tin','tout'): l.pop(k,None)
     return l
 # 冬の大感謝祭：題のあと、言葉が拍ごとに変わる。間に空の画面を作らない（切り替えの帯を外し、地の色を毎回変える）
-p=comp('h_sale',{"style":"pop","bpm":120,"song":None,"scenes":[{"recipe":"title","beats":4,"slots":{"kicker":"3日間だけ","title":"冬の\n大感謝祭","sub":"ぜんぶ、この冬いちばんの値段。","hero":"0","v":"0"}},{"recipe":"words","beats":4,"slots":{"items":["毛布も","靴下も","湯たんぽも","全部！"]}}]})
-a,b=p['scenes']; a['dur']=1.7
+p=comp('h_sale',{"style":"pop","bpm":120,"song":None,"scenes":[{"recipe":"title","beats":4,"slots":{"kicker":"3日間だけ","title":"冬の\n大感謝祭","sub":"ぜんぶ、この冬いちばんの値段。","hero":"0","v":"0"}},{"recipe":"words","beats":4,"slots":{"items":["毛布も、\n靴下も。","ぜんぶ、\n特価！"]}}]})
+a,b=p['scenes']; a['dur']=1.8
 for l in a['layers']:
     if l['type']=='text': l['x']+=78
 q=[l for l in a['layers'] if l.get('shape')=='burst'][-1]
 a['layers'].append({"id":"bt","type":"text","text":"全品\n特価","x":q['x'],"y":q['y'],"size":q['w']*0.27,"lh":1.02,"align":"center","font":"$head","weight":900,"color":"#ffffff","rot":-8,"stroke":{"color":"$fg","w":q['w']*0.03},"in":{"type":"stamp","dur":0.3,"delay":0.2},"loop":{"type":"beat","amt":1}})
-b.pop('trans',None); fills=iter(("$a","$b","#ff9500","$a")); edge=next(l["stroke"] for l in b["layers"] if l["type"]=="text" and l.get("stroke"))
+b.pop('trans',None); fills=iter(("$a","$b")); edge=next(l["stroke"] for l in b["layers"] if l["type"]=="text" and l.get("stroke"))
 for l in b['layers']:
     if l.get('shape')=='rect': l['fill']=next(fills)
     if l['type']=='text': l['color']='#ffffff'; l['stroke']=edge; l.pop('tin',None); l['scale']=[{"t":0,"v":1.7,"e":"outExpo"},{"t":0.22,"v":1}]   # 1コマ目から言葉がある
 save('h_sale',p)
-p=comp('h_yado',{"style":"mincho","bpm":120,"song":None,"scenes":[{"recipe":"title","beats":4,"slots":{"kicker":"山あいの、\n小さな宿。","title":"湯けむりの宿","sub":"","hero":"0","v":"0"}},{"recipe":"number","beats":4,"slots":{"label":"一泊二食つき","value":18000,"unit":"円","note":"からご用意しています"}}]}); p['scenes'][0]['dur']=2.15
+p=comp('h_yado',{"style":"mincho","bpm":120,"song":None,"scenes":[{"recipe":"title","beats":4,"slots":{"kicker":"山あいの、\n小さな宿。","title":"湯けむりの宿","sub":"","hero":"0","v":"0"}},{"recipe":"number","beats":4,"slots":{"label":"一泊二食つき","value":18000,"unit":"円","note":"からご用意しています"}}]}); p['scenes'][0]['dur']=2.3
 for l in p['scenes'][0]['layers']:
     if l['type']=='text': l.pop('tout',None); l.pop('out',None)
     if l.get('text')=='湯けむりの宿': l['x']-=70
 for l in p['scenes'][1]['layers']:   # 数字と「円」が端で切れない大きさに
     if l['type']=='text' and isinstance(l['x'],(int,float)): l['x']=960+(l['x']-960)*0.92; l['size']*=0.92
-save('h_yado',p)
-p=comp('h_launch',{"style":"studio","bpm":120,"song":None,"scenes":[{"recipe":"title3d","ground":3,"beats":4,"slots":{"kicker":"2027年 春 発売","title":"HIKARI","sub":"光で起こす、目覚まし時計。","mat":"gloss"}},{"recipe":"number","ground":0,"beats":4,"slots":{"label":"明るくなるまで","value":30,"unit":"分","note":"日の出と同じ速さで"}}]}); p['scenes'][0]['dur']=1.75; save('h_launch',p)
+def soon(s):   # 数字は、すぐに決まって止まる
+    for l in s['layers']:
+        if l.get('count'): l['count'].update({'from':round(l['count']['to']*0.8),'dur':0.3,'delay':0})
+        elif l['type']=='text' and l.get('tin'): l['tin']={**l['tin'],'delay':min(0.15,l['tin'].get('delay',0)),'dur':0.25}
+        if l.get('in'): l['in']={**l['in'],'delay':min(0.2,l['in'].get('delay',0))}
+soon(p['scenes'][1]); save('h_yado',p)
+p=comp('h_launch',{"style":"studio","bpm":120,"song":None,"scenes":[{"recipe":"title3d","ground":3,"beats":4,"slots":{"kicker":"2027年 春 発売","title":"HIKARI","sub":"光で起こす、目覚まし時計。","mat":"gloss"}},{"recipe":"number","ground":0,"beats":4,"slots":{"label":"明るくなるまで","value":30,"unit":"分","note":"日の出と同じ速さで"}}]}); p['scenes'][0]['dur']=1.35; soon(p['scenes'][1]); save('h_launch',p)
 # 駅前のパン屋：題 → 朝7時 → 店の名前。湯気の立つ食パンの同じ1枚が、3つの場面を通して残る
 full=comp('bread0',{"style":"riso","bpm":120,"song":None,"scenes":[{"recipe":"title","beats":8,"ground":0,"slots":{"kicker":"4月11日（日）オープン","title":"駅前に、\n*パン屋*ができます。","sub":"改札を出て、歩いて2分。","hero":"none","v":"0"}}]}); sc=full['scenes'][0]
 for l in sc['layers']:
@@ -48,10 +53,10 @@ def hop(t0,t1,x,y,z,h,r,spin=0,d=0.0):
     return o+[(t,x,y,z,spin*n if spin else (r if n%2 else -r),"linear")]
 TX,TY,TZ=1452,632,0.93; END=D1+D2+D3
 # 題の間は右に置き、拍で一度弾む → 青い画面の真ん中へ → 店名の画面では小さくなって3枚の真ん中になる
-KEY=[(0,TX,TY,TZ,-6,"hold"),(0.32,TX,TY,TZ,-6,"outQuad"),(0.46,TX,TY-46,TZ*1.06,3,"inQuad"),(0.6,TX,TY,TZ,-6,"hold"),(0.84,TX,TY,TZ,-6,(0.5,0,0.2,1)),(1.3,960,560,1.0,8,"linear")]+hop(1.6,2.35,960,560,1.0,90,8)[:-1]+[(2.42,960,560,1.0,0,(0.5,0,0.2,1)),(2.85,960,720,0.64,0,"linear")]+hop(3.1,END+0.3,960,720,0.64,150,8,spin=-90)
+KEY=[(0,TX,TY,TZ,-6,"hold"),(0.32,TX,TY,TZ,-6,"outQuad"),(0.46,TX,TY-46,TZ*1.06,3,"inQuad"),(0.6,TX,TY,TZ,-6,"hold"),(0.84,TX,TY,TZ,-6,(0.5,0,0.2,1)),(1.3,960,560,1.0,8,"linear")]+hop(1.6,2.35,960,560,1.0,90,8)[:-1]+[(2.42,960,560,1.0,0,(0.5,0,0.2,1)),(2.85,960,720,0.64,0,"linear")]+hop(3.1,END+0.3,960,730,0.64,80,8)
 KEY=sorted({round(k[0],3):k for k in KEY}.values(),key=lambda k:k[0])
 def side(x,d,spin):   # 同じ1枚の後ろから、左右へ分かれて出る。t は店名の画面の頭から
-    return [(0,960,720,0.64,0,"hold"),(0.12,960,720,0.64,0,(0.2,0.8,0.2,1)),(0.5,x,720,0.64,0,"linear")]+hop(0.55,D3+0.3,x,720,0.64,150,8,spin=spin,d=d)
+    return [(0,960,720,0.64,0,"hold"),(0.12,960,720,0.64,0,(0.2,0.8,0.2,1)),(0.5,x,720,0.64,0,"linear")]+hop(0.55,D3+0.3,x,730,0.64,80,8*spin/90,d=d)
 ST="M50 100 C22 84 78 66 50 48 C24 32 76 16 50 0"
 def steam(x,y,h,d,**o): return {"type":"shape","shape":"path","d":ST,"vb":[100,100],"x":x,"y":y,"w":h*0.62,"h":h,"fill":None,"stroke":{"color":"$b","w":27},**o}
 SM=[(TX-128,232,150,0.0),(TX,206,176,0.1),(TX+128,232,150,0.2)]
@@ -68,4 +73,7 @@ tx=[l for l in sc['layers'] if l['type']=='text']
 for n,ls in dict(pc_bread=toast([(0,TX,TY,TZ,-6,"hold")]),pc_steam=[steam(*q) for q in SM],pc_text=[still(tx[1])],pc_small=[still(tx[0]),still(tx[2])]).items():
     for l in ls: l.pop('loop',None)
     save(n,{**{**base,"finish":[]},"name":n,"overlays":[],"scenes":[{"id":"s","dur":2,"bg":"#00000000","layers":ls}]})
+# 3つの例も、頼んだ言葉の粒から組み上がる。出そろった所の絵から、地を抜いた物を粒の行き先にする
+for h in ('h_sale','h_yado','h_launch'):
+    p=json.load(open(f'{O}/{h}.json')); s=p['scenes'][0]; s['bg']='#00000000'; s['fx']=[]; s['layers']=[l for l in s['layers'] if l['type'] not in ('gen','adjust','particles') and not (l['type']=='shape' and isinstance(l.get('w'),(int,float)) and l['w']>1800)]; save('pc_'+h[2:],{**p,'finish':[],'scenes':[s]})
 save('paper',{**base,"name":"paper","scenes":[{"id":"s","dur":2,"bg":"$bg","layers":[]}]})

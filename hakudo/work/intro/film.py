@@ -5,9 +5,10 @@ O,SONG=sys.argv[1:3]; BG='#0b0909'
 PAL=dict(bg=BG,fg='#ffffff',a='#f0432c',b='#2548c4',c='#ffce2b',d='#8a857c'); FT=dict(head='Zen Kaku Gothic New',body='Zen Kaku Gothic New',num='Manrope',headWeight=900,bodyWeight=700)
 SEND,FILM,PEAK=2.5,3.9,8.0; FLY,STOP,SUCK,WORD,NAME,TOTAL=15.5,20.0,21.1,22.0,22.75,25.4; CUT=15.3; SEAM=4.4
 FULL=F*0.955   # 角の丸みが見えない寄り方
-#      言葉                   主役        欄が出る 打ち始め 打ち終り 飛び込む 着く  離れる
-ASKS=[("冬の感謝祭を告知して",'h_sale',8.1,8.2,8.72,9.08,9.5,11.0),("山あいの宿を紹介して",'h_yado',10.75,10.86,11.38,11.86,12.25,13.5),("目覚まし時計を発表して",'h_launch',13.15,13.26,13.8,14.16,14.5,FLY)]
-START=dict(h_sale=8.3,h_yado=10.6,h_launch=13.3)
+#      言葉                   主役        欄が出る 打ち始め 打ち終り 送る   着く  離れる
+ASKS=[("冬の感謝祭を告知して",'h_sale',8.1,8.2,8.66,8.86,9.5,11.0),("山あいの宿を紹介して",'h_yado',10.98,11.06,11.46,11.62,12.25,13.5),("目覚まし時計を発表して",'h_launch',13.46,13.54,13.86,13.98,14.5,FLY)]
+OFF=dict(h_sale=0.7,h_yado=1.5,h_launch=0.7); BORN=0.1   # 粒が形になった時（着く0.1秒前）に、動画の出そろった所へ切り替える
+START={a[1]:a[6]-BORN-OFF[a[1]] for a in ASKS}
 sfx=[]; fx=lambda t,s,v,**o: sfx.append({"id":f"x{len(sfx)}","t":round(max(0,t),3),"sound":s,"vol":v,**o})
 card=lambda src,x,y,z,ph=0.0,**o: {"type":"image","src":src,"from":round(ph,2),"x":x,"y":y,"z":z,"w":(wh(src[1:]) if src[1:2] in 'ab' and src[2:3]=='_' else (1920,1080))[0],"h":1080,"r":44,"world":True,**o}
 # ---------- 入力欄：最初から最後まで同じ形・同じ大きさ ----------
@@ -79,14 +80,12 @@ while len(L)<170 and tries<160000:
     x,y=(VIEW[g][0]+R.uniform(-1,1)*4300,VIEW[g][1]+R.uniform(-1,1)*2700) if g is not None else (1500+R.uniform(-1,1)*11000,-900+R.uniform(-1,1)*7000)
     z=R.uniform(-900,3600) if g is not None else R.uniform(-1800,5200); sh=R.choice([(1920,1080)]*5+[(608,1080)]*4+[(1080,1080)])
     if not clear(x,y,z,*sh) or (sh==(1080,1080) and any(q[2:]=='single' and math.hypot(X-x,Y-y)<7500 for q,(X,Y) in pl)): continue
-    n=choose((x,y),pl,sh,span=3200,bright=True,ban=[h[2:] for h,q in H.items() if h!='bread' and math.dist(q[:2],(x,y))<7000]+[q[2:] for q,w in pl if math.dist(w,(x,y))<3500])
+    n=choose((x,y),pl,sh,span=3200,bright=True,ban=['award','report','saas']+[h[2:] for h,q in H.items() if h!='bread' and math.dist(q[:2],(x,y))<7000]+[q[2:] for q,w in pl if math.dist(w,(x,y))<3500])
     if n is None: continue
     USED[n]-=0.4; per[g if g is not None else 0]+=g is not None; pl.append((n,(x,y))); boxes.append((x,y,z,*sh)); L.append(card(('m' if g is not None else 's')+n,x,y,z,LIVE[n][R.randrange(min(6,len(LIVE[n])))][1],ry=round(R.uniform(-12,12),1),rot=round(R.uniform(-3,3),1)))
 for (h,(x,y,z)) in H.items():
     if h=='bread': L.append(card(asset('bread',"img/bread.mp4"),x,y,z,PEAK-FILM,id='h_bread'))
-    else: s=P3(START[h]); L.append(card(asset(h,f"img/{h}.mp4"),x,y,z,0,id=h,speed=[K(0,0,'hold'),K(s,1)]))
-for i,(s,h,ti,t0,t1,dive,land,leave) in enumerate(ASKS):   # 合う札を、赤いふちで知らせる
-    x,y,z=H[h]; a=P3(t1)-0.03; L.append({"id":f"ring{i}","type":"shape","shape":"rect","x":x,"y":y,"z":z-8,"w":1990,"h":1150,"r":70,"fill":None,"stroke":{"color":"$a","w":24},"world":True,"start":round(a,3),"end":round(P3(land)-0.1,3),"scale":[K(0,1.35,'outBack'),K(0.22,1)],"opacity":[K(0,0),K(0.08,1)]})
+    else: s=P3(START[h]+OFF[h]); L.append(card(asset(h,f"img/{h}.mp4"),x,y,z,OFF[h],id=h,start=round(s,3)))   # 頼む前は、そこに何もない
 zero=tr((0,0)); Dv=CUT-PEAK; C3=orbit(Dv,tr(*kx),tr(*ky),tr(*kz),tr(*kd),tr(*kw),zero,tr(*kr))
 PZ=tr(*kz)
 def seen(l):
@@ -101,10 +100,21 @@ def trim(l):
     if not l['src'][0] in 'sm' or l['src'][1]!='_' and l['src'][2]!='_': return l
     w=seen(l); return w and {**l,"start":round(w[0],3),"end":round(w[1],3),"from":round((l['from']+w[0])%LEN[l['src'][1:]],3)}
 L=[q for q in (trim(l) if l.get('src') else l for l in L) if q]; print('同時に見える札',max(sum(l.get('start',0)<=t<l.get('end',99) for l in L) for t in np.arange(0,Dv,0.1)),'/',len(L))
-s3={"id":"s3","name":"飛び込む","dur":Dv,"bg":"$bg","cam":{"lens":40,**C3,"shake":[{"at":P3(a[6]),"amt":4+i,"dur":0.25} for i,a in enumerate(ASKS)]},"layers":[small(l) for l in [glow([K(0,0,'outCubic'),K(0.6,0.6)]),*L]]}
+s3={"id":"s3","name":"飛び込む","dur":Dv,"bg":"$bg","cam":{"lens":40,**C3,"shake":[{"at":P3(a[6]),"amt":1.2,"dur":0.25} for i,a in enumerate(ASKS)]},"layers":[small(l) for l in [glow([K(0,0,'outCubic'),K(0.6,0.6)]),*L]]}
 ov=[]
+INK=dict(h_sale='#ffe100',h_yado='#e4e5e1',h_launch='#ff6a2e')
+def born(i,s,h,a,b):
+    # 送ると、入力欄が画面いっぱいに広がり、言葉が粒になって、その上に動画が組み上がる
+    e=(0.6,0,0.15,1); d=b-0.12-a; k=lambda u,v: [K(0,u,e),K(d,v)]; w=b-BORN-a
+    ov.extend([{"id":f"g{i}","type":"shape","shape":"rect","x":960,"y":k(930,540),"w":k(BW,1960),"h":k(BH,1110),"r":k(BH/2,0),"fill":"#ffffff","start":a,"end":b+0.04,"opacity":[K(0,1,'hold'),K(w,1),K(w+0.13,0)]},
+     {"id":f"gc{i}","type":"shape","shape":"rect","x":960,"y":k(930,540),"w":k(BW,1960),"h":k(BH,1110),"r":k(BH/2,0),"fill":INK[h],"start":a,"end":b+0.04,"opacity":[K(0,0),K(d*0.3,0,'inOut'),K(d,1,'hold'),K(w,1),K(w+0.13,0)]}])
+    n=asset(f"line{i+1}",f"img/pc_line{i+1}.png"); LINES[n]={"id":"t","type":"text","text":s,"x":TX,"y":930,"ax":0,"ay":0.5,"align":"left","size":SZ,"font":"$head","weight":900,"color":"#141211","tsume":0}; q=asset("pc_"+h[2:],f"img/pc_{h[2:]}.png"); D=w+0.02; pre=D+0.1
+    for sd in (3,11,17): ov.append({"id":f"sw{i}_{sd}","type":"swarm","to":[{"src":n,"ink":True,"color":"#141211"},{"src":q}],"x":960,"y":540,"w":1920,"h":1080,"n":6000,"colors":["#141211"],"start":round(a-pre,3),"end":b+0.25,"at":0,"dur":round(D,3),"hold":round(pre-D,3),"seed":sd,"sweep":False,"opacity":[K(0,0,'hold'),K(pre-0.01,1,'hold'),K(pre+w,1,'inOut'),K(pre+w+0.14,0)]})
+    ov.append({"id":f"or{i}","type":"shape","shape":"ellipse","x":BX+BW/2-BH/2,"y":930,"w":114,"h":114,"fill":None,"stroke":{"color":"$a","w":10},"start":a,"end":a+0.4,"scale":[K(0,1,'outCubic'),K(0.4,3.4)],"opacity":[K(0,1),K(0.4,0)]})
+    fx(a+0.05,"magic",0.3)
+LINES={}
 for i,(s,h,ti,t0,t1,dive,land,leave) in enumerate(ASKS):
-    g=(t1-t0)/len(s); ov+=bar(i+1,s,[(ti,1270,'outExpo'),(ti+0.3,930,'hold'),(land-0.2,930,(0.6,0,0.9,0.4)),(land+0.02,1280)],t0,g,start=ti,end=land+0.04,press=dive)
+    g=(t1-t0)/len(s); ov+=bar(i+1,s,[(ti,1270,'outExpo'),(ti+0.3,930,'hold')],t0,g,start=ti,end=dive,press=dive-0.02); born(i,s,h,dive,land)
     for n in range(len(s)): fx(t0+g*n,"type_key",0.42,rate=1.0+0.04*(n%3))
     fx(dive-0.02,"click",0.6); fx(dive,"whoosh_fast",0.8); fx(dive+0.05,"riser_snatch",0.3); fx(land-0.02,("boom_short","impact_punch","impact_punch")[i],(0.75,0.75,0.85)[i])
     if i<2: fx(leave,"whoosh_airy",0.7)
@@ -157,6 +167,12 @@ S9="一言で、動画になる。"; G9=0.05; ov+=bar(9,S9,[(bt,540,'hold'),(WOR
 ov+=[{"id":"wave","type":"shape","shape":"rect","x":960,"y":540,"w":BW,"h":BH,"r":BH/2,"fill":None,"stroke":{"color":"#ff7a4d","w":10},"start":WORD-0.05,"end":WORD+0.6,"scale":[K(0,1,"outExpo"),K(0.6,1.4)],"opacity":[K(0,0.9,'outCubic'),K(0.6,0)]},
  {"id":"mk","type":"shape","shape":"path","d":"M2 1h18v10l-7.5 7V25h-3v-7L2 11z","vb":[22,26],"x":528,"y":410,"w":122,"h":144,"fill":"$a","start":NAME,"in":{"type":"drop","dur":0.35}},
  {"id":"nm","type":"text","text":"HAKUDO","x":624,"y":412,"ax":0,"ay":0.5,"align":"left","size":196,"font":"Manrope","weight":800,"color":"$fg","ls":0.01,"start":NAME,"tin":{"type":"maskUp","by":"char","dur":0.42,"gap":0.03}}]
+ov.append({"id":"what","type":"text","text":"チャットで頼むだけの、動画制作ツール","x":960,"y":838,"size":60,"font":"$head","weight":700,"color":"#f1e6dc","align":"center","ls":0.04,"start":NAME+0.75,"tin":{"type":"rise","by":"char","dur":0.4,"gap":0.018}})
+# 渦の間は、中央に短い言葉を置く。拍で切り替わる
+for j,(w,a,b) in enumerate((("お店も、",16.5,17.5),("宿も、",17.5,18.5),("新商品も。",18.5,19.72))):
+    ov+=[{"id":f"sh{j}","type":"shape","shape":"ellipse","x":960,"y":540,"w":1900,"h":900,"fill":{"type":"radial","stops":[[0,"#0b0909/0.8"],[0.3,"#0b0909/0.55"],[0.66,"#0b0909/0"],[1,"#0b0909/0"]]},"start":a,"end":b,"opacity":[K(0,1 if j else 0),K(0.12,1,'hold'),K(b-a-0.14,1),K(b-a,1 if j<2 else 0)]},
+     {"id":f"say{j}","type":"text","text":w,"x":960+34,"y":540,"size":270,"font":"$head","weight":900,"color":"#ffffff","align":"center","start":a,"end":b,"scale":[K(0,1.5,'outExpo'),K(0.25,1,'linear'),K(b-a,1.07)],"opacity":[K(0,0),K(0.06,1,'hold'),K(b-a-(0.14 if j==2 else 0.05),1),K(b-a,0)],"fx":[{"type":"shadow","r":60,"y":0,"color":"#000000/0.9"}]}]
+    fx(a-0.02,"thump_soft",0.6)
 fx(FLY-0.42,"suck_in",0.75); fx(FLY-0.02,"impact_deep",1.0); fx(FLY-0.02,"boom_wide",1.0); fx(FLY-0.02,"braam_hit",0.45); fx(FLY,"whoosh_deep",0.9); fx(FLY+0.02,"crash_bright",0.6)
 for j in range(17): fx(FLY+0.3+0.25*j,("whoosh_pass","whoosh_fast","whoosh_heavy")[j%3],0.4 if j%2 else 0.58,rate=round(0.9+0.06*(j%4),2))
 fx(STOP-0.9,"riser_snatch",0.6); fx(STOP-0.02,"boom_heavy",0.95); fx(STOP-0.02,"impact_classic",0.6); fx(bt,"pop_soft",0.6); fx(SUCK-0.1,"rise_reverse",0.6); fx(SUCK+0.1,"suck_in",0.9)
@@ -172,5 +188,5 @@ for s in (s3,s4):
         if l.get("src") and l["src"] not in A: asset(l["src"],f'img/{l["src"]}.mp4')
 for s in (s1,s2,s3,s4): assert len(s["layers"])<=120,(s["name"],len(s["layers"]))
 P={"hakudo":1,"name":"HAKUDO 紹介","w":1920,"h":1080,"fps":30,"palette":PAL,"fonts":FT,"scenes":[s1,s2,s3,s4],"overlays":ov,"finish":[],"audio":{"bpm":120,"beat0":0,"bgm":{"src":"music","vol":1,"fit":False,"fadeOut":0.3},"sfx":sfx,"voice":[]},"assets":[{"id":a,"file":f} for a,f in A.items()]}
-json.dump(P,open(f'{O}/film.json','w'),ensure_ascii=False); json.dump({**{q:P[q] for q in ("hakudo","w","h","fps","palette","fonts")},"name":"line","scenes":[{"id":"l","dur":2,"bg":"#00000000","layers":[line]}]},open(f'{O}/pc_line.json','w'),ensure_ascii=False)
+json.dump(P,open(f'{O}/film.json','w'),ensure_ascii=False); [json.dump({**{q:P[q] for q in ("hakudo","w","h","fps","palette","fonts")},"name":n,"scenes":[{"id":"l","dur":2,"bg":"#00000000","layers":[l]}]},open(f'{O}/pc_{n}.json','w'),ensure_ascii=False) for n,l in {"line":line,**LINES}.items()]
 print('止まる直前の札',[c['n'] for c in cs if (c['near'] or 0)>T1_-0.75]); print('飛び込む',len(s3["layers"]),'枚　渦',len(V),'枚　長さ',round(sum(s['dur'] for s in P['scenes']),2),'秒　いちばん外',round(rmax))
