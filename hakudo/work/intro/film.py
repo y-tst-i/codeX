@@ -7,7 +7,7 @@ SEND,FILM,PEAK=2.5,3.9,8.0; FLY,STOP,SUCK,WORD,NAME,TOTAL=15.5,20.0,21.1,22.0,22
 FULL=F*0.955   # 角の丸みが見えない寄り方
 #      言葉                   主役        欄が出る 打ち始め 打ち終り 飛び込む 着く  離れる
 ASKS=[("冬の感謝祭を告知して",'h_sale',8.1,8.2,8.72,9.08,9.5,11.0),("山あいの宿を紹介して",'h_yado',10.75,10.86,11.38,11.86,12.25,13.5),("目覚まし時計を発表して",'h_launch',13.15,13.26,13.8,14.16,14.5,FLY)]
-START=dict(h_sale=8.6,h_yado=10.95,h_launch=13.35)
+START=dict(h_sale=8.3,h_yado=10.6,h_launch=13.3)
 sfx=[]; fx=lambda t,s,v,**o: sfx.append({"id":f"x{len(sfx)}","t":round(max(0,t),3),"sound":s,"vol":v,**o})
 card=lambda src,x,y,z,ph=0.0,**o: {"type":"image","src":src,"from":round(ph,2),"x":x,"y":y,"z":z,"w":(wh(src[1:]) if src[1:2] in 'ab' and src[2:3]=='_' else (1920,1080))[0],"h":1080,"r":44,"world":True,**o}
 # ---------- 入力欄：最初から最後まで同じ形・同じ大きさ ----------
@@ -20,8 +20,8 @@ def bar(i,s,y,t0,g,start=None,end=None,press=None,scale=None,shadow=0.55,SZ=SZ):
     te=t0+g*len(s); cx=[K(0,TX+4,'hold')]+[K(t0-a+g*n,TX+SZ*(n+1)+6,'hold') for n in range(len(s))]
     blink=[K(0,1,'hold')]; q=te+0.55
     while q<(end or TOTAL): blink+=[K(q-a,0,'hold'),K(q+0.45-a,1,'hold')]; q+=0.95
-    L.append({"id":f"c{i}","type":"shape","shape":"rect","x":cx,"y":sh(a),"ax":0,"w":6,"h":72,"r":3,"fill":"$a","opacity":blink,**span,**({"start":max(a,t0-0.25)} if scale else {})})
-    if scale: L[-1]["x"]=[{**k,"t":round(max(0,k["t"]-(max(a,t0-0.25)-a)),3)} for k in cx]; L[-1]["y"]=sh(max(a,t0-0.25)); L[-1]["opacity"]=[{**k,"t":round(max(0,k["t"]-(max(a,t0-0.25)-a)),3)} for k in blink]
+    L.append({"id":f"c{i}","type":"shape","shape":"rect","x":cx,"y":sh(a),"ax":0,"w":6,"h":72,"r":3,"fill":"$a","opacity":blink,**span,**({"start":a+0.3} if scale else {})})
+    if scale: L[-1]["x"]=[{**k,"t":round(max(0,k["t"]-(a+0.3-a)),3)} for k in cx]; L[-1]["y"]=sh(a+0.3); L[-1]["opacity"]=[{**k,"t":round(max(0,k["t"]-(a+0.3-a)),3)} for k in blink]
     p=[K(0,1,'hold')]
     if press: p+=[K(press-0.1-a,1,'outCubic'),K(press-a,0.78,'outBack'),K(press+0.25-a,1)]
     bx=BX+BW/2-BH/2; zz={"scale":p} if not scale else z
@@ -38,7 +38,7 @@ line={**{k:v for k,v in b0[1].items() if k not in ('tin','start','end')},"y":540
 FW,FH=1920*1.04,1080*1.04; asset("bread","img/bread.mp4"); asset("line","img/pc_line.png"); asset("paper","img/paper.png")
 film=lambda **o:{"type":"image","src":"bread","loopVideo":False,"x":960,"y":540,"w":FW,"h":FH,**o}
 D=1.62; sw=[]
-for n,sd,m in (("pc_circle",3,6000),("pc_circle",13,5200),("pc_star",5,5200),("pc_text",7,6000),("pc_small",9,4200)):
+for n,sd,m in (("pc_bread",3,6000),("pc_bread",13,6000),("pc_bread",23,4000),("pc_steam",5,2200),("pc_text",7,6000),("pc_small",9,4200)):
     asset(n,f"img/{n}.png"); sw.append({"id":f"sw{sd}","type":"swarm","to":[{"src":"line","ink":True,"color":"#141211"},{"src":n}],"x":960,"y":540,"w":1920,"h":1080,"n":m,"colors":["#141211"],"at":0,"dur":D,"hold":round(SEND-D,3),"seed":sd,"sweep":False,"opacity":[K(0,0,'hold'),K(SEND-0.01,1,'hold'),K(FILM+0.12,1,'inOut'),K(FILM+0.4,0)]})
 s1={"id":"s1","name":"頼む","dur":SEAM,"bg":"#f5f0e4","cam":{"zoom":[K(0,2.55,'inOut'),K(0.95,2.3,(0.5,0,0.3,1)),K(2.2,1.36,'inOut'),K(FILM,1,'hold')],"x":[K(0,-262,'inOut'),K(0.95,-190,(0.5,0,0.3,1)),K(2.2,0,'hold')]},"layers":[{"type":"image","src":"paper","x":960,"y":540,"w":1920,"h":1080},film(id="f1",start=FILM,**{"from":0},opacity=[K(0,0,'inOut'),K(0.38,1)]),*b0,*sw]}
 s2={"id":"s2","name":"パン屋の動画","dur":PEAK-SEAM,"bg":"#f5f0e4","layers":[film(id="f2",**{"from":round(SEAM-FILM,3)})]}
@@ -121,7 +121,7 @@ k_=(FAR-FULL)/zs[-1]; dist=lambda t: FULL*0.97+0.03*FULL*min(1,max(0,t-T0_)/0.2)
 Dend=dist(TS)
 # 手前をかすめる札（飛んでいる間、約0.1秒ごとに1枚）と、遠くを流れる札。止まった時の大きさ順に、ひまわりの種の並びで置くと、かたまらずに渦になる
 near=[]; t=T0_+0.12
-while t<T1_-0.02: near.append(t); t+=0.105 if t>T0_+0.7 else 0.085
+while t<T1_-0.02: near.append(t); t+=0.105 if t>T0_+0.9 else 0.062
 SH=[(1920,1080)]*3+[(608,1080)]+[(1920,1080)]*2+[(608,1080)]+[(1920,1080)]*3+[(608,1080)]
 cs=[dict(near=t,d=Dend-dist(min(t,T1_+0.1))+1.22*F) for t in near]; m=52
 cs+=[dict(near=None,d=float(13500*(FAR*0.99/13500)**(j/(m-1)))) for j in range(m)]

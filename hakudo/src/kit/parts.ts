@@ -1,5 +1,5 @@
 import type { Layer, TextLayer } from "../engine/types";
-import { flat, keys, str, txt, type Box, type C, type Ground, type Slot } from "./core";
+import { flat, keys, str, txt, type Box, type C, type Ground, type Slot, type Style } from "./core";
 
 /* 型を組む時に共通で使う小道具 */
 export const t = (k: string, label: string, def: string, hint?: string): Slot => ({ k, label, kind: "text", def, hint });
@@ -13,6 +13,8 @@ export const VAR = (n: number): Slot => ch("v", "並べ方", "0", Array.from({ l
 export const HERO: Slot = ch("hero", "飾りの絵", "0", [["0", "1つ目"], ["1", "2つ目"], ["2", "3つ目"], ["3", "4つ目"], ["none", "なし"]]);
 
 export const isV = (c: C) => c.S.id === "mincho";
+/** 飾りの絵が何の絵か。使わない時は空 */
+export const heroName = (S: Style, v: unknown): string => (v === "none" ? "" : S.heroes[(Number(v) || 0) % S.heroes.length]!);
 export const heroOf = (c: C, k: Ground, b: Box, v: unknown): Layer[] => (v === "none" ? [] : c.S.hero(c, k, b, Number(v) || 0));
 /** 短い間に出し切る動きに縮める */
 export const quick = (a: TextLayer["tin"], d: number): TextLayer["tin"] => (a ? { ...a, dur: Math.min(a.dur ?? 0.6, d * 0.4), gap: Math.min(a.gap ?? 0.03, d * 0.04) } : a);

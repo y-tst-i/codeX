@@ -10,6 +10,7 @@ const gen = (c: C, g: string, colors: string[], o = {}): Layer => c.L("gen", { g
 /* ================= 国際様式 ================= */
 const swiss: Style = {
   id: "swiss", label: "国際様式", desc: "赤・黒・白と大きな文字。格子に沿った、迷いのない組み方。企業紹介、作品集、展示の告知に。",
+  heroes: ["四分円と丸の組み合わせ（模様）", "四分円・丸・三角の組み合わせ（模様）", "三角・横線・四分円の組み合わせ（模様）", "横線と四分円の組み合わせ（模様）"],
   palette: { bg: "#f3f3f1", fg: "#0e0e10", a: "#e4002b", b: "#0e0e10", c: "#ffffff", d: "#b9bab6" }, fonts: { head: "Zen Kaku Gothic New", body: "Zen Kaku Gothic New", num: "Archivo", headWeight: 900, bodyWeight: 500 },
   alts: [{ name: "青", palette: { bg: "#f1f3f5", fg: "#0c1020", a: "#1240ff", b: "#0c1020", c: "#ffffff", d: "#b4bac4" } }, { name: "橙", palette: { bg: "#f5f4f0", fg: "#141210", a: "#ff5200", b: "#141210", c: "#ffffff", d: "#c0bcb4" } }, { name: "緑", palette: { bg: "#f0f3ef", fg: "#0d1410", a: "#00803e", b: "#0d1410", c: "#ffffff", d: "#b2bab4" } }],
   ace: "clean", bpm: 124, finish: [], trans: [{ type: "push", dir: "u", dur: 0.55, ease: "inOutExpo", lead: 0.5 }, { type: "cut" }, { type: "wipe", dir: "l", dur: 0.5, ease: "inOutExpo", lead: 0.5 }, { type: "cut" }],
@@ -50,6 +51,7 @@ const RANGE = "M0 100C10 99 14 86 22 74C28 65 31 61 36 68C41 75 44 60 50 42C54 3
 /* ================= 活版・明朝 ================= */
 const mincho: Style = {
   id: "mincho", label: "活版・縦組み", desc: "明朝の縦組みと余白。藍と朱だけの静かな画面。宿、和菓子、工芸、式典に。",
+  heroes: ["大きな日と、かすむ山", "波と、小さな日", "墨で描いた輪と花びら", "青海波を詰めた丸（模様）"],
   palette: { bg: "#e2e5e2", fg: "#1b2230", a: "#2c4a74", b: "#8d9f6d", c: "#e3c0c4", d: "#b93a2b" }, fonts: { head: "Shippori Mincho B1", body: "Shippori Mincho B1", num: "Bodoni Moda", headWeight: 700, bodyWeight: 500 },
   alts: [{ name: "松葉", palette: { bg: "#e4e6dd", fg: "#1c241e", a: "#3c5a44", b: "#b59a55", c: "#d9d3b4", d: "#b4442c" } }, { name: "夜", palette: { bg: "#171c28", fg: "#e6e6df", a: "#8fa8cf", b: "#a8a27a", c: "#4a3f52", d: "#d3563f" } }, { name: "桜", palette: { bg: "#efe3e4", fg: "#2c2030", a: "#8a4c66", b: "#9aa77f", c: "#e5b3bd", d: "#b23a3a" } }],
   ace: "elegant", bpm: 80, finish: [{ type: "paper", amt: 0.55 }, { type: "roughen", amt: 0.7, size: 6 }], trans: [{ type: "ink", dur: 1.4, ease: "inOut", lead: 0.4 }, { type: "fade", dur: 1.1, ease: "inOut", lead: 0.5 }, { type: "softWipe", dir: "l", dur: 1.4, ease: "inOut", lead: 0.5 }],
@@ -86,6 +88,7 @@ const mincho: Style = {
 /* ================= 孔版（リソグラフ） ================= */
 const riso: Style = {
   id: "riso", label: "リソグラフ", desc: "2色の版がずれて重なる印刷の質感。催し、店、雑誌、飲食の告知に。",
+  heroes: ["重なる2色の丸と、波・星（模様）", "大きな花", "湯気の立つ椀", "色紙を重ねた丸（模様）"],
   palette: { bg: "#f5f0e4", fg: "#1f3a9e", a: "#ff4d6b", b: "#2548c4", c: "#ffce2b", d: "#0fa37f" }, fonts: { head: "Dela Gothic One", body: "Zen Maru Gothic", num: "Bowlby One", headWeight: 400, bodyWeight: 700 },
   alts: [{ name: "緑と橙", palette: { bg: "#f4f0e2", fg: "#0b5d4a", a: "#ff6a2b", b: "#0b7a5e", c: "#ffd84a", d: "#3a55c9" } }, { name: "紫と黄", palette: { bg: "#f6f1e6", fg: "#4a2a84", a: "#ff7a3c", b: "#6a3fb8", c: "#ffd11f", d: "#1c9c8c" } }],
   ace: "pop", bpm: 100, finish: [{ type: "riso", amt: 0.8, shift: 3.4, grain: 0.9 }], trans: [{ type: "print", dir: "l", dur: 0.8, ease: "inOut", lead: 0.5 }, { type: "cut" }, { type: "bands", dir: "l", dur: 0.8, lead: 0.5 }],
@@ -133,6 +136,7 @@ const riso: Style = {
 /* ================= 映画 ================= */
 const cinema: Style = {
   id: "cinema", label: "映画の予告", desc: "闇・煙・細い光と、字間を広く取った明朝。予告、記念映像、会の冒頭に。",
+  heroes: ["日食", "金の細い輪と、舞うちり", "光をうけて溶ける玉（模様）"],
   palette: { bg: "#0b0c0f", fg: "#ece8df", a: "#d8964a", b: "#1f4650", c: "#6d2f22", d: "#8d9698" }, fonts: { head: "Zen Old Mincho", body: "Zen Old Mincho", num: "Bodoni Moda", headWeight: 700, bodyWeight: 500 },
   alts: [{ name: "冷たい", palette: { bg: "#090c12", fg: "#e6ebf0", a: "#9fc3d8", b: "#1a3350", c: "#2a2f45", d: "#7f8c98" } }, { name: "赤", palette: { bg: "#0e0909", fg: "#f0e6e0", a: "#d6402e", b: "#3a1414", c: "#5a2418", d: "#8f8580" } }],
   ace: "cinema", bpm: 90, finish: [{ type: "lens", amt: 0.03, ca: 0.012 }, { type: "vignette", amt: 0.55, size: 0.5 }, { type: "grain", amt: 0.42, size: 1.8 }], trans: [{ type: "dip", color: "#000000", dur: 0.9, ease: "linear", lead: 0.5 }, { type: "leak", dur: 1, ease: "linear", lead: 0.5, colors: ["$a", "$c"] }, { type: "fade", dur: 0.9, lead: 0.5 }],
@@ -169,6 +173,7 @@ const cinema: Style = {
 /* ================= ポップ商店 ================= */
 const pop: Style = {
   id: "pop", label: "ポップ商店", desc: "黄色と赤、太い文字と集中線。セール、発売、キャンペーンに。",
+  heroes: ["ギザギザの札（中は空。tune で言葉を足す）", "買い物袋", "値札（中は空）"],
   palette: { bg: "#ffdd00", fg: "#17130f", a: "#e6002d", b: "#0046ff", c: "#ffffff", d: "#00a651" }, fonts: { head: "Dela Gothic One", body: "M PLUS 1p", num: "Bowlby One", headWeight: 400, bodyWeight: 800 },
   alts: [{ name: "桃と水色", palette: { bg: "#ff8fb8", fg: "#1c1230", a: "#1f3bff", b: "#00b7c7", c: "#ffffff", d: "#ffe14a" } }, { name: "橙と紺", palette: { bg: "#ff8a00", fg: "#101a3a", a: "#e3002b", b: "#101a3a", c: "#ffffff", d: "#ffe14a" } }],
   ace: "sale", bpm: 150, finish: [], trans: [{ type: "diagonal", dur: 0.6, lead: 0.6, colors: ["$a", "$c"] }, { type: "cut" }, { type: "bands", dir: "l", dur: 0.6, lead: 0.6, colors: ["$a", "$b", "$c"] }, { type: "cut" }],
@@ -209,6 +214,7 @@ const pop: Style = {
 /* ================= 計器 ================= */
 const tech: Style = {
   id: "tech", label: "計器・図面", desc: "明るい灰に方眼と等幅の数字。サービス紹介、技術、データの説明に。",
+  heroes: ["数字の動く計器", "積み上がるブロック", "重なる4枚の層"],
   palette: { bg: "#e5e8e6", fg: "#0d1a19", a: "#ff4b14", b: "#0a6b60", c: "#c6cdc9", d: "#83918d" }, fonts: { head: "IBM Plex Sans JP", body: "IBM Plex Sans JP", num: "IBM Plex Mono", headWeight: 700, bodyWeight: 500 },
   alts: [{ name: "黄", palette: { bg: "#eceae0", fg: "#17170f", a: "#d9a800", b: "#44543a", c: "#d2cfc0", d: "#908d7c" } }, { name: "夜", palette: { bg: "#101616", fg: "#e4eae7", a: "#ff6a2e", b: "#4cc0ab", c: "#26312f", d: "#7b8a86" } }, { name: "青図", palette: { bg: "#1d4f9e", fg: "#f1f6fb", a: "#ffd23f", b: "#9cc5f2", c: "#2f62b3", d: "#a9c3e6" } }],
   ace: "tech", bpm: 128, finish: [], trans: [{ type: "tiles", dur: 0.7, lead: 0.5 }, { type: "slide", dir: "l", dur: 0.6, ease: "inOutExpo", lead: 0.5 }, { type: "blinds", dir: "l", dur: 0.6, lead: 0.5 }, { type: "cut" }],
@@ -250,6 +256,7 @@ const tech: Style = {
 /* ================= 切り紙 ================= */
 const kami: Style = {
   id: "kami", label: "切り紙", desc: "色紙を重ねた丸い形とやわらかい影。解説、子ども向け、暮らしの案内に。",
+  heroes: ["土から出た芽", "家", "時計", "ふきだしとハート"],
   palette: { bg: "#a8d6dc", fg: "#1f333c", a: "#ee5f38", b: "#27787a", c: "#ffcf57", d: "#ffffff" }, fonts: { head: "Zen Maru Gothic", body: "Zen Maru Gothic", num: "Figtree", headWeight: 900, bodyWeight: 700 },
   alts: [{ name: "夕方", palette: { bg: "#f6b98f", fg: "#3a2436", a: "#c93f55", b: "#5b4a86", c: "#ffe08a", d: "#ffffff" } }, { name: "森", palette: { bg: "#cfe0a8", fg: "#21362a", a: "#e2762f", b: "#2f6b48", c: "#f7d65a", d: "#ffffff" } }],
   ace: "warm", bpm: 108, finish: [{ type: "paper", amt: 0.7, size: 1.1 }], trans: [{ type: "slide", dir: "u", dur: 0.7, ease: "inOutQuint", lead: 0.5 }, { type: "iris", dur: 0.75, color: "$c", lead: 0.5 }, { type: "slide", dir: "l", dur: 0.7, ease: "inOutQuint", lead: 0.5 }],
@@ -297,6 +304,7 @@ const kami: Style = {
 /* ================= 立体スタジオ ================= */
 const studio: Style = {
   id: "studio", label: "立体スタジオ", desc: "光の回る立体物を主役にした、製品発表の画面。新商品、アプリ、ブランドに。",
+  heroes: ["立体のカプセル", "立体の輪", "浮かぶいろいろな立体（模様）", "溶ける玉（模様）"],
   palette: { bg: "#d6dae0", fg: "#11141b", a: "#2447ff", b: "#ff6430", c: "#f5f6f8", d: "#a5aebb" }, fonts: { head: "Noto Sans JP", body: "Noto Sans JP", num: "Outfit", headWeight: 900, bodyWeight: 500 },
   alts: [{ name: "珊瑚", palette: { bg: "#ecd9d2", fg: "#241412", a: "#f0452e", b: "#1c6a72", c: "#fbf5f2", d: "#c9a79c" } }, { name: "若葉", palette: { bg: "#d5e0d4", fg: "#10201a", a: "#0f8a50", b: "#ffb000", c: "#f4f8f2", d: "#a2b6a6" } }, { name: "黒", palette: { bg: "#17191d", fg: "#f2f3f5", a: "#ff5a2a", b: "#3f74ff", c: "#2b2f36", d: "#7a818c" } }],
   ace: "launch", bpm: 120, finish: [{ type: "grain", amt: 0.1 }], trans: [{ type: "zoom", dur: 0.7, ease: "inOut", lead: 0.5 }, { type: "cut" }, { type: "slide", dir: "l", dur: 0.65, ease: "inOutExpo", lead: 0.5 }, { type: "flash", dur: 0.5, lead: 0.3 }],
@@ -328,6 +336,7 @@ const studio: Style = {
 /* ================= 音盤 ================= */
 const onban: Style = {
   id: "onban", label: "音盤", desc: "拍で切り替わる濃い色面と円盤。曲の紹介、ライブ、歌詞、配信の番組に。",
+  heroes: ["ジャケットとレコード", "再生ボタンと音の輪", "動く丸と四分円（模様）"],
   palette: { bg: "#111112", fg: "#f5f3ec", a: "#ff3b1f", b: "#ffc400", c: "#00a47c", d: "#3f5bff" }, fonts: { head: "M PLUS 1p", body: "M PLUS 1p", num: "Unbounded", headWeight: 900, bodyWeight: 700 },
   alts: [{ name: "青と桃", palette: { bg: "#0e1024", fg: "#f7f3f5", a: "#ff5c8a", b: "#5ad1ff", c: "#ffd34d", d: "#5a46ff" } }, { name: "茶と緑", palette: { bg: "#1c1410", fg: "#f6efe2", a: "#e8752a", b: "#efd9a0", c: "#4f8a5b", d: "#a23b2c" } }],
   ace: "breaks", bpm: 140, finish: [{ type: "grain", amt: 0.22, size: 1.5 }], trans: [{ type: "cut" }, { type: "iris", dur: 0.45, color: "$b", lead: 0.5 }, { type: "cut" }, { type: "whip", dir: "l", dur: 0.5, ease: "inOut", lead: 0.5 }],
@@ -366,6 +375,7 @@ const onban: Style = {
 /* ================= 路線図 ================= */
 const rosen: Style = {
   id: "rosen", label: "路線図", desc: "太い線が駅をつないで進む。会社の歩み、手順、旅、地域の案内に。",
+  heroes: ["路線図", "路線図（別の引き方）"],
   palette: { bg: "#f6f7f7", fg: "#191d22", a: "#e4002e", b: "#0077c8", c: "#f5a000", d: "#009e58" }, fonts: { head: "BIZ UDPGothic", body: "BIZ UDPGothic", num: "Figtree", headWeight: 700, bodyWeight: 400 },
   alts: [{ name: "夜行", palette: { bg: "#14181f", fg: "#f1f3f5", a: "#ff4d5e", b: "#38a5ff", c: "#ffbf3a", d: "#2ecb83" } }, { name: "渋め", palette: { bg: "#eeebe3", fg: "#2a2723", a: "#a33327", b: "#2f5f74", c: "#c98a24", d: "#55773f" } }],
   ace: "clean", bpm: 108, finish: [], trans: [{ type: "push", dir: "l", dur: 0.7, ease: "inOutQuint", lead: 0.5 }, { type: "push", dir: "u", dur: 0.7, ease: "inOutQuint", lead: 0.5 }],

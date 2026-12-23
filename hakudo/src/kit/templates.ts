@@ -38,12 +38,12 @@ export const TEMPLATES: Template[] = [
     s("logo", 3.4, 0, { name: "山ノ端", tag: "ご予約は一年前から", hero: "2" })
   ]),
   t("ichi", "催しの告知", "市・展示・ワークショップ・店", "riso", Q, "riso", [
-    s("title", 6, 0, { kicker: "駅前広場", title: "秋の朝市", sub: "焼きたてと、とれたてと。", hero: "0", v: "1" }),
+    s("title", 6, 0, { kicker: "駅前広場", title: "秋の朝市", sub: "焼きたてと、とれたてと。", hero: "1", v: "1" }),
     s("words", 4, 0, { items: ["パン", "野菜", "花", "珈琲"] }, { trans: "cut" }),
     s("cards", 9, 1, { title: "今年の目玉", items: ["焼きたて：7つの店が並びます", "とれたて：朝5時の畑から", "手づくり：器とかごの市"] }),
     s("statement", 5, 2, { text: "*歩いて*、\n選んで、\nその場で食べる。", hero: "2", v: "1" }),
-    s("info", 9, 3, { title: "秋の朝市", items: ["日時：10月12日（日）7:00〜11:00", "場所：駅前広場", "入場：無料"], hero: "3" }),
-    s("logo", 4.6, 0, { name: "秋の朝市", tag: "雨の日は、屋根の下で。", hero: "1" }, { trans: "cut" })
+    s("info", 9, 3, { title: "秋の朝市", items: ["日時：10月12日（日）7:00〜11:00", "場所：駅前広場", "入場：無料"], hero: "none" }),
+    s("logo", 4.6, 0, { name: "秋の朝市", tag: "雨の日は、屋根の下で。", hero: "2" }, { trans: "cut" })
   ]),
   t("sale", "セール・特売", "店・通販・キャンペーン", "pop", T, "sale", [
     s("countdown", 4, 0, { from: 3, end: "開店" }),
@@ -104,12 +104,12 @@ export const TEMPLATES: Template[] = [
     s("logo", 4.4, 1, { name: "ありがとうございました", tag: "質問は、この後の時間に。", hero: "none" }, { trans: "cut" })
   ], { alt: 0, cover: 2 }),
   t("recruit", "人を募集する", "求人・仲間あつめ・参加の呼びかけ", "riso", T, "riso", [
-    s("statement", 6, 3, { kicker: "募集中", text: "いっしょに\n*つくる人*、\nいませんか。", hero: "0", v: "1" }),
+    s("statement", 6, 3, { kicker: "募集中", text: "いっしょに\n*つくる人*、\nいませんか。", hero: "none", v: "0" }),
     s("words", 4, 0, { items: ["木を", "けずる", "組む", "仕上げる"] }, { trans: "cut" }),
     s("list", 9, 0, { title: "こんな人に", items: ["手を動かすのが好き", "はじめてでも大丈夫", "週3日から働ける"] }),
     s("number", 6, 1, { label: "いま、いる人は", value: 14, unit: "人", note: "平均34歳の小さな工房です" }),
-    s("info", 8, 2, { title: "見学会", items: ["日時：毎週土曜 10:00から", "場所：工房の2階", "持ち物：なし"], hero: "1" }),
-    s("logo", 4.6, 3, { name: "木組み工房", tag: "まずは、見に来てください。", hero: "3" })
+    s("info", 8, 2, { title: "見学会", items: ["日時：毎週土曜 10:00から", "場所：工房の2階", "持ち物：なし"], hero: "none" }),
+    s("logo", 4.6, 3, { name: "木組み工房", tag: "まずは、見に来てください。", hero: "none" })
   ], { alt: 0 }),
   t("lyrics", "歌詞・詩の動画", "歌詞動画・詩・ことば", "onban", W, "music", [
     s("title", 8, 0, { kicker: "歌詞動画", title: "夜の角", sub: "", hero: "2", v: "0" }),

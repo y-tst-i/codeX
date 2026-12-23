@@ -7,10 +7,10 @@ import { TEMPLATES } from "../kit/templates";
 import { moveLayers, moveStory } from "./moves";
 
 const KIND: Record<Slot["kind"], string> = { text: "短い文", long: "文（\\n で改行）", items: "文の配列", num: "数", pairs: "{label,value,hi?} の配列", image: "素材の id。無ければ書かない", choice: "選択", bool: "true/false" };
-const slot = (s: Slot): string => `${s.k}＝${s.label}（${s.kind === "choice" ? (s.options ?? []).map(([k, v]) => `"${k}" ${v}`).join(" / ") : KIND[s.kind]}${s.max ? `・最大${s.max}` : ""}${s.hint ? `・${s.hint}` : ""}）${s.kind === "image" || s.kind === "choice" ? "" : ` 例 ${JSON.stringify(s.def)}`}`;
+const slot = (s: Slot): string => s.k === "hero" ? `hero＝${s.label}（"0"〜"3" か "none"。何の絵かは作風ごとに違うので、「作風」の欄で題材とつながる物を選ぶ。無ければ "none"）` : `${s.k}＝${s.label}（${s.kind === "choice" ? (s.options ?? []).map(([k, v]) => `"${k}" ${v}`).join(" / ") : KIND[s.kind]}${s.max ? `・最大${s.max}` : ""}${s.hint ? `・${s.hint}` : ""}）${s.kind === "image" || s.kind === "choice" ? "" : ` 例 ${JSON.stringify(s.def)}`}`;
 /** 型の一覧。Claude に渡す説明書でもある */
 export const recipeDoc = (): string => RECIPES.map((r) => `### ${r.id}｜${r.label}（${r.group}・標準${r.beats}拍）\n${r.desc}\n${r.slots.map((s) => "- " + slot(s)).join("\n")}`).join("\n\n");
-export const styleDoc = (): string => STYLES.map((s) => `- ${s.id}｜${s.label}：${s.desc} 標準テンポ${s.bpm}。配色 -1＝標準、${s.alts.map((a, i) => `${i}＝${a.name}`).join("、")}`).join("\n");
+export const styleDoc = (): string => STYLES.map((s) => `- ${s.id}｜${s.label}：${s.desc} 標準テンポ${s.bpm}。配色 -1＝標準、${s.alts.map((a, i) => `${i}＝${a.name}`).join("、")}。飾りの絵 hero：${s.heroes.map((h, i) => `"${i}"＝${h}`).join("、")}`).join("\n");
 export const songDoc = (): string => SONGS.map((s) => `- ${s.id}｜${s.name}：${s.mood}、1分に${Math.round(s.bpm)}拍、${Math.round(s.dur)}秒（長い動画ではくり返す）`).join("\n");
 const example = (): string => { const t = TEMPLATES.find((x) => x.id === "launch")!; return JSON.stringify({ name: "朝の新しい道具", style: t.style, alt: -1, w: 1920, h: 1080, song: "launch", scenes: t.scenes.slice(0, 4).map((s) => ({ recipe: s.recipe, beats: s.beats, ground: s.ground, slots: s.slots, ...(s.trans ? { trans: s.trans } : {}) })) }); };
 
@@ -27,6 +27,7 @@ export const CRAFT = `## 監督として先に決めること（返事には書�
 - 場面は6〜9個。同じ型を続けて使わない。大きな文字の場面と、図・写真・数字の場面を交互に置いて緩急をつける。
 - 長さは拍で決める。読む文字が多い場面は8〜12拍、短い言葉の連打は4拍、最後のロゴは4〜8拍。文字は「出てから消えるまでに声に出して1.5回読める」長さにする。
 - 転換は多くを "cut" か省略（作風のおまかせ）にし、山場だけ zoom・flash・whip などを指定する。
+- 飾りの絵（hero）は、題材とつながる物だけを使う。パン屋なら湯気や食べ物、宿なら山や湯。「なぜこの絵か」を一言で言えない物と「（模様）」は使わず、"none" にするか、題材そのものの絵を tune か layers で描く（作風そのものが形の組み合わせの時だけは、模様でもよい）。
 - 図解（group が「図解」の型）は、関係や流れを1枚で分からせたい時に使う。1本に1〜2場面まで。
 - 頼まれていない事実・数字・人の声は作らない。分からない数字は、頼んだ人が差し替えられるよう「○○」と書く。`;
 export const STORY_SHAPE = `## 返す形（JSON だけ。説明や \`\`\` は付けない）

@@ -7,7 +7,7 @@ python3 $W/cards.py $O/tpl $O
 ls $O/[ab]_*.json | xargs -P 4 -I{} sh -c 'b=$(basename {} .json); s=0.6667; case $b in ?_comic|?_howto|?_kosaku|?_night|?_recruit|?_sale|?_yado) s=0.5334;; ?_single) s=0.6;; esac; $R {} $O/img/l$b.mp4 --crf 15 --scale $s --jobs 1 >/dev/null 2>&1 || echo NG $b
 ffmpeg -v error -y -i $O/img/l$b.mp4 -vf "scale=trunc(iw*0.75/2)*2:trunc(ih*0.75/2)*2" -crf 16 -pix_fmt yuv420p $O/img/m$b.mp4; ffmpeg -v error -y -i $O/img/l$b.mp4 -vf "scale=trunc(iw*0.375/2)*2:trunc(ih*0.375/2)*2" -crf 16 -pix_fmt yuv420p $O/img/s$b.mp4'
 # 2. 画面いっぱいで見せる4本と、粒の元
-python3 $W/heroes.py $O; for k in pc_circle pc_star pc_text pc_small paper; do $R $O/$k.json $O/img/$k.png --at 1 --alpha >/dev/null; done
+python3 $W/heroes.py $O; for k in pc_bread pc_steam pc_text pc_small paper; do $R $O/$k.json $O/img/$k.png --at 1 --alpha >/dev/null; done
 for k in bread h_sale h_yado h_launch; do $R $O/$k.json $O/img/$k.mp4 --crf 13 --jobs 4 >/dev/null 2>&1; done
 # 3. 曲の元（内蔵の「朝焼けの発表会」）
 echo '{"name":"曲","style":"studio","song":"launch","scenes":[{"recipe":"mood","beats":44,"slots":{"text":"."}}]}' > $O/song_s.json; $R $O/song_s.json $O/song.json >/dev/null

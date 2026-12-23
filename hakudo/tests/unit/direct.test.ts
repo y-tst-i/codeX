@@ -8,8 +8,9 @@ import { ACE_MOODS, aceBrief, aceSheet } from "../../src/audio/ace";
 import type { Analysis } from "../../src/audio/analyze";
 import { duration, sceneStarts } from "../../src/engine/render";
 import type { Project } from "../../src/engine/types";
-import { blanks, review } from "../../src/kit/direct";
+import { blanks, heroes, review } from "../../src/kit/direct";
 import { withSong } from "../../src/kit/song";
+import { STYLES } from "../../src/kit/styles";
 
 const make = (scenes: unknown[], o: object = {}) => { const s = readStory({ name: "x", style: "kami", song: null, bpm: 100, scenes, ...o }), r = storyProject(s.story); return { p: r.project, notes: [...s.notes, ...r.notes] }; };
 const T = (text: string, o: object = {}) => ({ recipe: "statement", beats: 8, slots: { kicker: "", text, note: "" }, ...o });
@@ -36,6 +37,14 @@ describe("組んだ後の手直し（tune）", () => {
 describe("演出の点検", () => {
   it("気になる所を挙げる", () => { const r = review(make([{ recipe: "logo", beats: 4, slots: { name: "店", tag: "", url: "" } }, T("とても長い文を短い時間で読ませようとしている場面なので読み終わらないはずです。", { beats: 2 }), T("あ"), T("い")]).p).join("\n"); expect(r).toContain("最初の場面"); expect(r).toContain("文字が多め"); expect(r).toContain("同じ型"); expect(r).toContain("文字だけの場面"); });
   it("見本の台本では何も言わない", () => { for (const f of ["bakery", "walk"]) { const s = readStory(JSON.parse(readFileSync(`skill/examples/${f}.json`, "utf8"))), r = storyProject(s.story); expect([...s.notes, ...r.notes], f).toEqual([]); expect(review(r.project), f).toEqual([]); } });
+  it("飾りの絵の名前は、描かれる絵の数と順番に合っている", () => {
+    const shape = (style: string, v: string) => JSON.stringify(make([{ recipe: "title", beats: 8, slots: { kicker: "", title: "あ", sub: "", hero: v, v: "0" } }], { style }).p.scenes[0]!.layers, (k, x: unknown) => (k === "id" ? undefined : x));
+    for (const S of STYLES) { const n = S.heroes.length, all = ["0", "1", "2", "3"].map((v) => shape(S.id, v)); expect(new Set(all).size, S.id).toBe(n); for (let v = n; v < 4; v++) expect(all[v], `${S.id} ${v}`).toBe(all[v % n]); }
+  });
+  it("題材を表さない模様の飾りを挙げる", () => {
+    const h = (style: string, hero: string) => make([{ recipe: "title", beats: 8, slots: { kicker: "", title: "パン屋", sub: "", hero, v: "0" } }], { style }).p;
+    expect(review(h("riso", "0")).join()).toContain("題材を表さない模様"); for (const v of ["2", "none"]) expect(review(h("riso", v)).join(), v).not.toContain("模様"); expect(review(h("swiss", "0")).join()).not.toContain("模様"); expect(heroes(h("riso", "2"))).toEqual([{ i: 0, name: "湯気の立つ椀" }]); expect(heroes(h("riso", "none"))).toEqual([]);
+  });
   it("差し替える所を拾う", () => expect(blanks(make([T("○○ベーカリー"), T("い", { say: "電話は、○○まで" })]).p).length).toBe(2));
   it("最後の場面は、出たままで終わる", () => { const p = make([T("あ"), T("い")]).p; expect(p.scenes[1]!.layers.some((l) => l.out || (l.type === "text" && l.tout))).toBe(false); });
 });

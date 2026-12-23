@@ -15,6 +15,7 @@ const draw = (d: number, dur = 0.8): S => ({ trim: { to: to(0, 1, d, dur, "inOut
 /* ================= 製品発表 ================= */
 const keynote: Style = {
   id: "keynote", label: "製品発表", desc: "黒い舞台にやわらかい光。ガラスの札と、光を受ける立体。新製品やアプリの発表に。",
+  heroes: ["黒く光る輪（模様）", "ガラスの画面3枚とグラフ", "浮かぶ色つきの立体（模様）", "光のふちの惑星"],
   palette: { bg: "#07080c", fg: "#f4f6fb", a: "#6c9bff", b: "#b77bff", c: "#ff8a5c", d: "#35d6c0" }, fonts: { head: "LINE Seed JP", body: "LINE Seed JP", num: "Outfit", headWeight: 800, bodyWeight: 400 },
   alts: [{ name: "白い部屋", palette: { bg: "#f3f4f7", fg: "#0c0e14", a: "#2f64f5", b: "#7a4df0", c: "#f0643a", d: "#0f9e8e" } }, { name: "琥珀", palette: { bg: "#0c0907", fg: "#fbf4ea", a: "#ffb057", b: "#ff6b4a", c: "#ffd98a", d: "#8fc7b6" } }, { name: "翠", palette: { bg: "#050b0a", fg: "#effaf5", a: "#4fe0a6", b: "#3fb0ff", c: "#d7ff7a", d: "#9a8cff" } }],
   ace: "launch", bpm: 120, finish: [{ type: "vignette", amt: 0.28, size: 0.7 }, { type: "grain", amt: 0.12, size: 1.2 }], trans: [{ type: "zoom", dur: 0.8, ease: "inOutQuint", lead: 0.5 }, { type: "fade", dur: 0.5, lead: 0.5 }, { type: "slide", dir: "u", dur: 0.7, ease: "inOutExpo", lead: 0.5 }, { type: "softWipe", dir: "l", dur: 0.8, ease: "inOut", lead: 0.5 }],
@@ -48,6 +49,7 @@ const keynote: Style = {
 const cray = (c: C, b: Box, d: string, col: Color, w: number, at: number, dur = 0.6): Layer[] => [P100(c, b, d, { stroke: { color: col, w, cap: "round" }, ...draw(at, dur) }), P100(c, [b[0] + w * 0.22, b[1] - w * 0.2, b[2], b[3]], d, { stroke: { color: `${col}/0.55`, w: w * 0.7, cap: "round" }, ...draw(at + 0.08, dur) })];
 const crayon: Style = {
   id: "crayon", label: "クレヨン", desc: "画用紙に描いた絵が、1秒8コマでかたかた動く。子ども、手作り、地域の催しに。",
+  heroes: ["笑うお日さま", "家と木", "虹", "ヨット"],
   palette: { bg: "#fbf5e6", fg: "#3a3230", a: "#e4553d", b: "#3f86c8", c: "#f7bf3e", d: "#5da66a" }, fonts: { head: "Yusei Magic", body: "Klee One", num: "Yusei Magic", headWeight: 400, bodyWeight: 600 },
   alts: [{ name: "黒板", palette: { bg: "#2f4a40", fg: "#f6f3e4", a: "#ffd45e", b: "#8fd0e8", c: "#f59a8b", d: "#b9dd8c" } }, { name: "夕方", palette: { bg: "#fde3cf", fg: "#4a2c3a", a: "#d8434e", b: "#6a5fb0", c: "#ffae3d", d: "#3c9a8f" } }],
   ace: "warm", bpm: 100, step: 8, finish: [{ type: "paper", amt: 0.7 }, { type: "roughen", amt: 1.1, size: 4 }], trans: [{ type: "page", dir: "l", dur: 0.9, ease: "inOut", lead: 0.5 }, { type: "wipe", dir: "l", dur: 0.5, lead: 0.5 }, { type: "cut" }, { type: "iris", dur: 0.7, shape: "star", color: "$c", lead: 0.5 }],
@@ -80,6 +82,7 @@ const crayon: Style = {
 const GOLD: Fill = { type: "linear", angle: 70, stops: [[0, "#f6dfa0"], [0.38, "$a"], [0.62, "#8f6a28"], [1, "#ecca7e"]] };
 const deco: Style = {
   id: "deco", label: "金の装飾", desc: "黒と金の幾何模様。放射と段々の縁取り。式典、受賞、高級店、記念日に。",
+  heroes: ["日の出", "尖った塔の並ぶ建物", "菱形の飾り（模様）"],
   palette: { bg: "#0e1012", fg: "#f4ead2", a: "#d3a94f", b: "#17463c", c: "#6b1f2c", d: "#8d8570" }, fonts: { head: "Kaisei Tokumin", body: "Zen Old Mincho", num: "Limelight", headWeight: 800, bodyWeight: 700 },
   alts: [{ name: "象牙", palette: { bg: "#f3ead6", fg: "#1c1a16", a: "#a87a24", b: "#1d5648", c: "#7b2433", d: "#b8ab8c" } }, { name: "深い青", palette: { bg: "#0b1530", fg: "#f3ecda", a: "#d8b25a", b: "#1f3f78", c: "#5b2447", d: "#8791a8" } }],
   ace: "elegant", bpm: 96, finish: [{ type: "vignette", amt: 0.4, size: 0.62 }, { type: "grain", amt: 0.2, size: 1.4 }], trans: [{ type: "split", dir: "l", dur: 0.9, ease: "inOutQuint", lead: 0.5 }, { type: "iris", shape: "diamond", dur: 0.9, color: "$a", lead: 0.5 }, { type: "blinds", dir: "l", dur: 0.8, lead: 0.5 }, { type: "fade", dur: 0.6, lead: 0.5 }],
@@ -124,6 +127,7 @@ export function sprite(c: C, id: keyof typeof SPRITES | string, x: number, y: nu
 }
 const pixel: Style = {
   id: "pixel", label: "ドット絵", desc: "昔のゲーム画面。粗いドットの絵と文字送り。ゲーム、配信、若い人向けの告知に。",
+  heroes: ["ネコ", "ロケット", "ハート（赤い地ではネコ）", "コイン"],
   palette: { bg: "#1b1c3d", fg: "#f8f4e3", a: "#ff5b76", b: "#3fbdf2", c: "#ffd13f", d: "#57d67a" }, fonts: { head: "DotGothic16", body: "DotGothic16", num: "Press Start 2P", headWeight: 400, bodyWeight: 400 },
   alts: [{ name: "緑の画面", palette: { bg: "#0f2a1d", fg: "#c9e89a", a: "#8fce5a", b: "#5aa06a", c: "#e6f5b8", d: "#3c7a4e" } }, { name: "夕焼け", palette: { bg: "#3a1c4a", fg: "#fff0dc", a: "#ff7a4d", b: "#c76be0", c: "#ffc94d", d: "#5fd0c0" } }],
   ace: "pop", bpm: 140, step: 12, finish: [{ type: "scanlines", amt: 0.16 }], trans: [{ type: "mosaic", dur: 0.7, lead: 0.5 }, { type: "cut" }, { type: "tiles", dur: 0.6, lead: 0.5 }, { type: "glitch", dur: 0.4, lead: 0.5 }],
@@ -148,6 +152,7 @@ const pixel: Style = {
 const tube = (c: C, o: S & { shape: ShapeLayer["shape"] }, col: Color, w: number, d: number): Layer[] => { const fl = keys([0, 0, "hold"], [d, 1, "hold"], [d + 0.06, 0.15, "hold"], [d + 0.13, 1, "hold"], [d + 0.2, 0.35, "hold"], [d + 0.27, 1]); return [c.L("shape", { ...o, fill: null, stroke: { color: "#ffffff/0.1", w: w * 1.2, cap: "round" } } as never), c.L("shape", { ...o, fill: null, stroke: { color: col, w: w * 1.5, cap: "round" }, opacity: fl, fx: [{ type: "glow", amt: 1.7, r: 46, thr: 0, tk: 0.4, color: col }] } as never), c.L("shape", { ...o, fill: null, stroke: { color: "#ffffff", w: w * 0.55, cap: "round" }, opacity: fl } as never)]; };
 const neon: Style = {
   id: "neon", label: "夜のネオン", desc: "暗い壁に、またたいて点くネオン管。夜の催し、音楽、飲食店に。",
+  heroes: ["稲妻", "湯気の立つ椀と箸", "星", "矢の刺さったハート"],
   palette: { bg: "#0d0a18", fg: "#fff4fb", a: "#ff3f98", b: "#25cdfb", c: "#ffd84a", d: "#8a5cff" }, fonts: { head: "M PLUS Rounded 1c", body: "M PLUS Rounded 1c", num: "Tilt Neon", headWeight: 700, bodyWeight: 500 },
   alts: [{ name: "緑と青", palette: { bg: "#07120f", fg: "#f0fff8", a: "#38f2a0", b: "#3aa0ff", c: "#f7ff5c", d: "#12c4c4" } }, { name: "橙と紫", palette: { bg: "#140a14", fg: "#fff5ea", a: "#ff7a2f", b: "#c55bff", c: "#ffd15c", d: "#ff4b6e" } }],
   ace: "groove", bpm: 108, finish: [{ type: "glow", amt: 0.35, r: 30, thr: 0.62, tk: 0.3 }, { type: "vignette", amt: 0.5, size: 0.55 }, { type: "grain", amt: 0.18, size: 1.3 }], trans: [{ type: "flash", dur: 0.5, color: "$a", lead: 0.4 }, { type: "glitch", dur: 0.45, lead: 0.5 }, { type: "hole", dur: 1, color: "$b", ease: "inOut", lead: 0.5 }, { type: "cut" }],
@@ -177,6 +182,7 @@ const neon: Style = {
 const CURL = (n: number): string => { const w = 100 / n; let d = "M-4 100V42"; for (let i = -0.4; i < n + 0.4; i++) { const x = i * w; d += `C${x + w * 0.05} 30 ${x + w * 0.2} 4 ${x + w * 0.52} 4C${x + w * 0.86} 4 ${x + w * 0.9} 30 ${x + w * 0.66} 32C${x + w * 0.52} 33 ${x + w * 0.5} 20 ${x + w * 0.62} 18C${x + w * 0.4} 14 ${x + w * 0.36} 46 ${x + w * 0.66} 50C${x + w * 0.84} 52 ${x + w * 0.96} 50 ${x + w} 42`; } return d + "V100Z"; };
 const ukiyo: Style = {
   id: "ukiyo", label: "木版", desc: "藍のぼかしと朱、太い墨の線。波と山と日輪。祭り、日本の食、旅の案内に。",
+  heroes: ["山と波と日", "日と鶴と波", "扇"],
   palette: { bg: "#efe3c8", fg: "#1c2740", a: "#c8402c", b: "#255287", c: "#e5b352", d: "#7f9f86" }, fonts: { head: "Yuji Syuku", body: "Shippori Mincho B1", num: "Shippori Mincho B1", headWeight: 400, bodyWeight: 700 },
   alts: [{ name: "夜の海", palette: { bg: "#1b2f52", fg: "#f3e8cf", a: "#e2583d", b: "#4f86b8", c: "#e9c06a", d: "#7fa6a0" } }, { name: "若草", palette: { bg: "#eee8c6", fg: "#223025", a: "#c4492f", b: "#4b7a5a", c: "#d9ab4a", d: "#93a86b" } }],
   ace: "elegant", bpm: 88, finish: [{ type: "paper", amt: 0.75 }, { type: "roughen", amt: 0.8, size: 5 }], trans: [{ type: "softWipe", dir: "l", dur: 1, ease: "inOut", lead: 0.5 }, { type: "ink", dur: 1.1, ease: "inOut", lead: 0.5 }, { type: "slide", dir: "u", dur: 0.8, ease: "inOutQuint", lead: 0.5 }],
@@ -204,6 +210,7 @@ const ukiyo: Style = {
 /* ================= 漫画 ================= */
 const manga: Style = {
   id: "manga", label: "漫画", desc: "白黒に網点と集中線、飛び出す書き文字。勢いのある告知、ゲーム、部活に。",
+  heroes: ["書き文字「ドン！」", "ふきだし「！？」", "稲妻", "書き文字「OK！」"],
   palette: { bg: "#ffffff", fg: "#0c0c0e", a: "#ff2d3c", b: "#0c0c0e", c: "#ffffff", d: "#b9bbc0" }, fonts: { head: "RocknRoll One", body: "Noto Sans JP", num: "Bangers", headWeight: 400, bodyWeight: 700 },
   alts: [{ name: "黄と黒", palette: { bg: "#ffd900", fg: "#0c0c0e", a: "#ff2d3c", b: "#0c0c0e", c: "#ffffff", d: "#d9a800" } }, { name: "青", palette: { bg: "#ffffff", fg: "#0b1230", a: "#1f6bff", b: "#0b1230", c: "#ffffff", d: "#b5bfd6" } }],
   ace: "breaks", bpm: 150, finish: [{ type: "grain", amt: 0.1, size: 1.2 }], trans: [{ type: "diagonal", dur: 0.45, ease: "inOutExpo", lead: 0.5 }, { type: "flash", dur: 0.35, color: "#ffffff", lead: 0.3 }, { type: "cut" }, { type: "shatter", dur: 1, ease: "linear", lead: 0.25 }],
@@ -232,6 +239,7 @@ const manga: Style = {
 /* ================= 青図 ================= */
 const blueprint: Style = {
   id: "blueprint", label: "青図", desc: "紺の紙に白い線で図面を引く。寸法線と注記。建築、ものづくり、仕組みの説明に。",
+  heroes: ["家の図面", "歯車の図面", "椅子の図面"],
   palette: { bg: "#17408a", fg: "#eef5ff", a: "#ffd45e", b: "#8fc2ff", c: "#1f4f9f", d: "#a9c6ee" }, fonts: { head: "Zen Kaku Gothic New", body: "Klee One", num: "Share Tech Mono", headWeight: 700, bodyWeight: 600 },
   alts: [{ name: "白い紙", palette: { bg: "#f4f6f4", fg: "#1c3f7a", a: "#d8432e", b: "#4d7fc0", c: "#e2e9f0", d: "#8ba6cc" } }, { name: "方眼の緑", palette: { bg: "#1c4a3c", fg: "#edf8ef", a: "#ffd45e", b: "#8fd6b0", c: "#245a49", d: "#a6cdb8" } }],
   ace: "tech", bpm: 112, finish: [{ type: "paper", amt: 0.4 }, { type: "grain", amt: 0.1, size: 1.3 }], trans: [{ type: "wipe", dir: "l", dur: 0.7, ease: "inOut", lead: 0.5 }, { type: "slide", dir: "u", dur: 0.7, ease: "inOutQuint", lead: 0.5 }, { type: "fade", dur: 0.4, lead: 0.5 }, { type: "page", dur: 0.9, ease: "inOut", lead: 0.5 }],

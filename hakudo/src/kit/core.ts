@@ -25,6 +25,8 @@ export interface Style {
   head: (c: C, k: Ground) => Partial<TextLayer>;
   body?: (c: C, k: Ground) => Partial<TextLayer>;
   kick: (c: C, k: Ground, text: string, x: number, y: number, align: "left" | "center" | "right", size: number, delay: number) => Layer[];
+  /** 飾りの絵が、それぞれ何の絵か（hero の番号順）。題材を表さない形には「（模様）」を付ける */
+  heroes: string[];
   /** 主役になる飾り。箱の中に描く */
   hero: (c: C, k: Ground, b: Box, v: number) => Layer[];
   card: (c: C, k: Ground, b: Box, delay: number) => Layer[];
