@@ -5,7 +5,7 @@
 ![編集画面](docs/edit.jpg)
 
 - **1つの HTML ファイル**で動きます。入れる物はありません。作品と素材は自分のブラウザの中に保存されます。外とやり取りするのは、Claude に頼む時の文章と作品の内容、Google Fonts の書体だけです（声は、お使いのパソコンの AivisSpeech で作ります）。
-- **型66（うち図解22）・作風18・見本21・効果音117・曲9** が入っています。どれも仕事に使えて、表記もいりません（[NOTICES.md](NOTICES.md)）。
+- **型66（うち図解22）・作風18・見本21・効果音135（録音44・合成87・重ね4）・曲9** が入っています。どれも仕事に使えて、表記もいりません（[NOTICES.md](NOTICES.md)）。
 - 曲の拍に合わせて場面が切り替わり、動画の長さを変えると、**曲も自然につなぎ直されて、最後の一打で終わります**。
 
 ## 始め方
@@ -82,7 +82,23 @@ Claude のアーティファクトの中では、保存できる種類が決ま�
 
 ## Claude のチャットで使う
 
-`npm run build && npm run skill` で `dist/hakudo-skill.zip` ができます。Claude の「カスタマイズ → スキル」で追加すると（コード実行を有効にしておく）、「パン屋の開店告知の動画を作って」と頼むだけで、開いて直せる HTML が返ってきます。その HTML を HAKUDO の最初の画面に放り込めば、手元の HAKUDO でも続きを直せます。
+`npm run build && npm run skill` で `dist/hakudo-skill.zip` ができます。Claude の「カスタマイズ → スキル」で追加すると（コード実行を有効にしておく）、「パン屋の開店告知の動画を作って」と頼むだけで、監督（狙い・構成・見せ場）から文字・カメラ・色・曲の指示まで Claude が決めて仕上げ、開いて再生・書き出しできる HTML と、曲の指示書を返します。編集画面を触る必要はありません。感想を「もっと派手に」のように言葉で返せば直ります。
+
+### 曲と声まで任せる（最初の1回だけの準備）
+
+パソコンの Claude アプリで話すと、Claude がブラウザを動かして、ACE-Step v1.5 XL での曲作り・ダウンロード・動画への組み込みまで進めます。動画の計算は Claude 側で行うので、普通の仕事用のパソコンで足ります。
+
+1. Google Chrome に [Claude in Chrome](https://support.claude.com/en/articles/12012173-get-started-with-claude-in-chrome) を追加し、同じアカウントでログインします（有料プラン）。
+2. Claude アプリの設定で「コネクタ」を開き、Claude in Chrome をオンにします。会話ごとにオフから始まるので、動画を頼む会話の「コネクタ」でもオンにします。
+3. 設定の「Preferred browser（優先するブラウザ）」を Chrome にします。
+4. Chrome で [acemusic.ai](https://acemusic.ai) に一度ログインしておきます。
+5. 最初に曲を受け取る時、ダウンロードのフォルダを Claude に渡してよいか聞かれたら、許可します。
+
+その後は「○○の動画を作って」と頼み、曲のダウンロードの許可を1回押すだけです（ダウンロードの許可は、Claude の決まりで毎回聞かれます）。セリフのある動画は、AivisSpeech を開いておくと、声も同じように作って入ります。途中は、パソコンと Claude アプリを開いたままにしてください。
+
+準備が無い時は、内蔵の近い曲で仕上げ、曲の指示書を付けて渡します。その指示書を ACE-Step v1.5 XL に貼り、できた曲をチャットに送っても、同じように入ります。
+
+その HTML を HAKUDO の最初の画面に放り込めば、手元の HAKUDO でも続きを直せます。
 
 ## コマンドラインで使う
 
@@ -97,6 +113,24 @@ node skill/scripts/hakudo.mjs html skill/examples/bakery.json bakery.html
 ```bash
 node cli/render.mjs skill/examples/bakery.json bakery.mp4
 ```
+
+専用の曲を作って入れる時は、指示書を出し、できた曲を渡します。
+
+```bash
+node skill/scripts/hakudo.mjs song skill/examples/walk.json 曲の指示.txt
+```
+
+```bash
+node skill/scripts/hakudo.mjs music skill/examples/walk.json 曲1.mp3 曲2.mp3 with-song.json
+```
+
+何曲か渡すと、テンポ・長さ・途切れ・音割れを調べて、合う1曲を選びます。Hugging Face の無料のトークンを環境変数 `HF_TOKEN` に入れておくと、公式デモの ACE-Step v1.5 XL に、画面を開かずに頼むこともできます（無料枠の範囲）。
+
+```bash
+node skill/scripts/hakudo.mjs compose skill/examples/walk.json 曲.mp3
+```
+
+動きまで見直す時は `--sheet --per 4`（1段に1場面、時間順に4コマ）を使います。
 
 声を付ける時は、場面に `say` を書いて次のどちらかを使います。
 

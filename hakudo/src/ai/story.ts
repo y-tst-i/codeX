@@ -5,12 +5,12 @@ import { buildProject, buildScene, type SceneSpec } from "../kit/build";
 import { rebuildKeep, resizeProject, restyleProject, retempoProject } from "../kit/edit";
 import { follow } from "../kit/narrate";
 import { SONGS } from "../audio/library-index";
-import { OPENS, sanitize, TRANS } from "../engine/sanitize";
+import { OPENS, readMusic, sanitize, TRANS } from "../engine/sanitize";
 import { uid } from "../engine/rng";
-import type { Layer, Project, Scene, SfxCue, Transition } from "../engine/types";
+import type { Layer, Music, Project, Scene, SfxCue, Transition } from "../engine/types";
 
 export interface StoryScene extends SceneSpec { id?: string }
-export interface Story { name: string; style: string; alt: number; w: number; h: number; fps?: number; song: string | null; bpm?: number; scenes: StoryScene[] }
+export interface Story { name: string; style: string; alt: number; w: number; h: number; fps?: number; song: string | null; bpm?: number; music?: Music; scenes: StoryScene[] }
 
 /** 返事の文章から JSON を取り出す。前後の説明や ``` が付いていても読む。途中で切れていたら閉じて読む */
 export function pickJson(s: string): unknown {
@@ -51,6 +51,7 @@ function fill(id: string, slots: Slot[], given: Record<string, unknown>, partial
 export function readStory(x: unknown, base?: Partial<Story>): { story: Story; notes: string[] } {
   const o = (Array.isArray(x) ? { scenes: x } : x && typeof x === "object" ? ("story" in x ? (x as { story: unknown }).story : x) : {}) as Record<string, unknown>, notes: string[] = [];
   const style = STYLES.some((s) => s.id === o.style) ? (o.style as string) : (o.style !== undefined && notes.push(`作風「${String(o.style)}」はないので、近い物に替えました`), base?.style ?? "swiss");
+  if (typeof o.song === "string" && o.song !== "none" && !SONGS.some((s) => s.id === (o.song as string).replace(/^song:/, ""))) notes.push(`曲「${o.song}」はありません。使えるのは ${SONGS.map((s) => s.id).join("、")}`);
   const song = o.song === null || o.song === "none" ? null : typeof o.song === "string" ? (SONGS.some((s) => s.id === (o.song as string).replace(/^song:/, "")) ? o.song.replace(/^song:/, "") : base?.song ?? null) : base?.song === undefined ? null : base.song;
   const scenes = (Array.isArray(o.scenes) ? o.scenes : []).slice(0, 60).flatMap((s: unknown, i: number): StoryScene[] => {
     if (!s || typeof s !== "object") return []; const q = s as Record<string, unknown>, r = typeof q.recipe === "string" ? recipeOf(q.recipe) : undefined, layers = Array.isArray(q.layers) ? (q.layers as Layer[]) : undefined;
@@ -58,22 +59,27 @@ export function readStory(x: unknown, base?: Partial<Story>): { story: Story; no
     const blank = !!layers && !r && typeof q.id === "string" && !!base?.scenes?.some((x) => x.id === q.id && !x.recipe);
     if (!r && !layers?.length && !blank) { notes.push(`${i + 1}番目の場面の型「${String(q.recipe ?? "")}」はないので飛ばしました`); return []; }
     const given = (q.slots && typeof q.slots === "object" ? q.slots : {}) as Record<string, unknown>;
-    return [{ ...(typeof q.id === "string" ? { id: q.id } : {}), ...(r ? { recipe: r.id, slots: fill(r.id, r.slots, given, typeof q.id === "string", i, notes) } : {}), beats: q.dur !== undefined && q.beats === undefined ? undefined : num(q.beats, r?.beats ?? 8, 1, 128), ...(q.dur !== undefined && q.beats === undefined ? { dur: num(q.dur, 4, 0.3, 120) } : {}), ...(q.ground !== undefined ? { ground: Math.round(num(q.ground, i, 0, 9)) } : {}), trans: trans(q.trans), ...(typeof q.name === "string" ? { name: q.name } : {}), ...(typeof q.note === "string" ? { note: q.note } : {}), ...(q.say !== undefined ? { say: text(Array.isArray(q.say) ? q.say.join("\n") : q.say, 2000) } : {}), ...(layers ? { layers } : {}), ...(q.bg ? { bg: q.bg as Scene["bg"] } : {}), ...(q.cam ? { cam: q.cam as Scene["cam"] } : {}), ...(Array.isArray(q.fx) ? { fx: q.fx as Scene["fx"] } : {}) }];
+    return [{ ...(typeof q.id === "string" ? { id: q.id } : {}), ...(r ? { recipe: r.id, slots: fill(r.id, r.slots, given, typeof q.id === "string", i, notes) } : {}), beats: q.dur !== undefined && q.beats === undefined ? undefined : num(q.beats, r?.beats ?? 8, 1, 128), ...(q.dur !== undefined && q.beats === undefined ? { dur: num(q.dur, 4, 0.3, 120) } : {}), ...(q.ground !== undefined ? { ground: Math.round(num(q.ground, i, 0, 9)) } : {}), trans: trans(q.trans), ...(typeof q.name === "string" ? { name: q.name } : {}), ...(typeof q.note === "string" ? { note: q.note } : {}), ...(q.say !== undefined ? { say: text(Array.isArray(q.say) ? q.say.join("\n") : q.say, 2000) } : {}), ...(layers ? { layers } : {}), ...(q.tune && typeof q.tune === "object" && !Array.isArray(q.tune) ? { tune: q.tune as Record<string, unknown> } : {}), ...(q.bg ? { bg: q.bg as Scene["bg"] } : {}), ...(q.cam ? { cam: q.cam as Scene["cam"] } : {}), ...(Array.isArray(q.fx) ? { fx: q.fx as Scene["fx"] } : {}) }];
   });
   if (!scenes.length) throw new Error("台本に場面が1つもありませんでした");
   const even = (n: number) => Math.round(n / 2) * 2;
-  return { story: { name: text(o.name, 80) || base?.name || "新しい動画", style, alt: Math.round(num(o.alt, base?.alt ?? -1, -1, styleOf(style).alts.length - 1)), w: even(num(o.w, base?.w ?? 1920, 64, 7680)), h: even(num(o.h, base?.h ?? 1080, 64, 7680)), ...(o.fps ? { fps: num(o.fps, 30, 1, 120) } : {}), song, ...(o.bpm ? { bpm: num(o.bpm, 120, 40, 220) } : base?.bpm ? { bpm: base.bpm } : {}), scenes }, notes };
+  return { story: { name: text(o.name, 80) || base?.name || "新しい動画", style, alt: Math.round(num(o.alt, base?.alt ?? -1, -1, styleOf(style).alts.length - 1)), w: even(num(o.w, base?.w ?? 1920, 64, 7680)), h: even(num(o.h, base?.h ?? 1080, 64, 7680)), ...(o.fps ? { fps: num(o.fps, 30, 1, 120) } : {}), song, ...(o.bpm ? { bpm: num(o.bpm, 120, 40, 220) } : base?.bpm ? { bpm: base.bpm } : {}), ...(Object.keys(readMusic(o.music)).length ? { music: readMusic(o.music) } : base?.music ? { music: base.music } : {}), scenes }, notes };
 }
 /** 台本から作品を組み立てる */
 export function storyProject(s: Story, assets: Project["assets"] = []): { project: Project; notes: string[] } {
   const song = s.song ? SONGS.find((x) => x.id === s.song) : undefined, st = styleOf(s.style);
   const p = buildProject({ name: s.name, style: s.style, w: s.w, h: s.h, fps: s.fps, bpm: song?.bpm ?? s.bpm ?? st.bpm, scenes: s.scenes, ...(song ? { song: "song:" + song.id } : {}), ...(s.alt >= 0 ? { palette: st.alts[s.alt]?.palette } : {}) });
-  p.assets = assets; return sanitize(p);
+  p.assets = assets; if (s.music) p.audio.music = s.music; let r = sanitize(p); const notes = [...r.notes];
+  // 型で組んだ後の手直し。「_3」と書くと、その場面の3番目の物を指す
+  s.scenes.forEach((x, i) => { if (!x.tune || !r.project.scenes[i]) return; const sc = r.project.scenes[i]!, full = (id: unknown) => (typeof id === "string" && /^_\d+$/.test(id) ? sc.id + id : id), t = x.tune as Patch, set = (Array.isArray(t.set) ? t.set : []).map((u) => ({ ...u, id: full(u?.id) as string }));
+    for (const id of [...set.map((u) => u.id), ...(Array.isArray(t.remove) ? t.remove.map(full) : [])]) if (!sc.layers.some((l) => l.id === id)) notes.push(`${i + 1}番目の場面の手直し：「${String(id)}」はありません（scene で番号を見られます）`);
+    const { slots: _s, ...rest } = t; r = applyPatch(r.project, i, { ...rest, set, ...(Array.isArray(t.remove) ? { remove: t.remove.map(full) } : {}), ...(Array.isArray(t.order) ? { order: t.order.map(full) } : {}) }); notes.push(...r.notes); });
+  return { project: r.project, notes };
 }
 /** いまの作品を台本の形に戻す（書き直しを頼む時に渡す） */
 export function toStory(p: Project): Story {
   const b = 60 / p.audio.bpm, st = styleOf(p.style), alt = st.alts.findIndex((a) => JSON.stringify(a.palette) === JSON.stringify(p.palette));
-  return { name: p.name, style: st.id, alt, w: p.w, h: p.h, song: p.audio.bgm?.src.startsWith("song:") ? p.audio.bgm.src.slice(5) : null, bpm: p.audio.bpm, scenes: p.scenes.map((s) => { const { _ground, ...slots } = s.recipe?.slots ?? {}; return { id: s.id, beats: +(s.dur / b).toFixed(2), ...(s.recipe ? { recipe: s.recipe.id, slots, ground: Number(_ground) || 0 } : { name: s.name ?? "自由な場面", layers: [] }), ...(s.trans ? { trans: { type: s.trans.type, dur: s.trans.dur, lead: s.trans.lead } } : { trans: "cut" as const }), ...(s.note ? { note: s.note } : {}), ...(s.say ? { say: s.say } : {}) }; }) };
+  return { name: p.name, style: st.id, alt, w: p.w, h: p.h, song: p.audio.bgm?.src.startsWith("song:") ? p.audio.bgm.src.slice(5) : null, bpm: p.audio.bpm, ...(p.audio.music ? { music: p.audio.music } : {}), scenes: p.scenes.map((s) => { const { _ground, ...slots } = s.recipe?.slots ?? {}; return { id: s.id, beats: +(s.dur / b).toFixed(2), ...(s.recipe ? { recipe: s.recipe.id, slots, ground: Number(_ground) || 0 } : { name: s.name ?? "自由な場面", layers: [] }), ...(s.trans ? { trans: { type: s.trans.type, dur: s.trans.dur, lead: s.trans.lead } } : { trans: "cut" as const }), ...(s.note ? { note: s.note } : {}), ...(s.say ? { say: s.say } : {}) }; }) };
 }
 /** 書き直した台本を、いまの作品に重ねる。同じ id の場面は、手で直した所を残したまま中身だけ替える */
 export function applyStory(p0: Project, s: Story): Project {
@@ -92,7 +98,7 @@ export function applyStory(p0: Project, s: Story): Project {
       scenes.push(sc); cues.push(...(r?.sfx ?? p.audio.sfx.filter((c) => c.sc === o.id)));
     } else { const r = buildScene({ w: p.w, h: p.h, style: s.style, bpm: p.audio.bpm }, x, i, uid("s")); scenes.push(r.scene); cues.push(...r.sfx); }
   });
-  p = { ...p, scenes, audio: { ...p.audio } }; if (p.scenes[0]) delete p.scenes[0].trans; p.audio.sfx = cues; p.name = s.name;
+  p = { ...p, scenes, audio: { ...p.audio } }; if (p.scenes[0]) delete p.scenes[0].trans; p.audio.sfx = cues; if (s.music) p.audio.music = s.music; p.name = s.name;
   return sanitize(follow(p0, p)).project;
 }
 

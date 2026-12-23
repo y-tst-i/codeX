@@ -4,7 +4,7 @@ import { FONTS } from "./fonts";
 import { GEN, TR } from "./glsl";
 import { MORE_CHARTS } from "./charts";
 import { uid } from "./rng";
-import type { BuiltAt, Ease, Fx, Key, Layer, Move, Narr, Num, Palette, Project, Scene, TextAnim, Transition } from "./types";
+import type { BuiltAt, Ease, Fx, Key, Layer, Move, Narr, Num, Palette, Project, Scene, TextAnim, Transition, Music } from "./types";
 
 /**
  * 読み込んだ JSON を必ず描ける形に直す。AI が書いた物や手で直した物は、
@@ -230,6 +230,8 @@ export class Fixer {
   }
 }
 
+/** 曲の指示を読む。文字の長さと数の範囲をそろえる */
+export function readMusic(x: unknown): Music { const o = isObj(x) ? x : {}, t = (k: string, n: number) => (typeof o[k] === "string" && (o[k] as string).trim() ? { [k]: (o[k] as string).trim().slice(0, n) } : {}), b = Number(o.bpm); return { ...t("mood", 20), ...t("caption", 900), ...t("lyrics", 4000), ...t("key", 20), ...(b >= 40 && b <= 220 ? { bpm: Math.round(b) } : {}) }; }
 /** 数でない数（NaN・無限）を捨てて写す */
 function plain(x: unknown, d = 0): unknown { return Array.isArray(x) ? (d > 6 ? [] : x.slice(0, 500).map((v) => plain(v, d + 1)).filter((v) => v !== undefined)) : isObj(x) ? (d > 6 ? {} : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v, d + 1)]).filter((e) => e[1] !== undefined))) : typeof x === "number" ? (Number.isFinite(x) ? x : undefined) : typeof x === "function" || typeof x === "symbol" ? undefined : x; }
 export const DEFAULT_PALETTE: Palette = { bg: "#f2efe8", fg: "#16181c", a: "#e8432d", b: "#1f5fd0", c: "#f0b429", d: "#1d8a63" };
@@ -258,7 +260,7 @@ export function sanitize(x: unknown): { project: Project; notes: string[] } {
       bpm: num(au.bpm, 120, 30, 300), beat0: num(au.beat0, 0, 0, 600), ...(Array.isArray(au.beats) && au.beats.every((b) => typeof b === "number") ? { beats: au.beats as number[] } : {}),
       sfx: list("sfx").filter((c) => typeof c.sound === "string").slice(0, 400).map((c) => ({ id: f["id"](c.id, "c"), t: num(c.t, 0, 0, Math.max(1, total)), sound: c.sound as string, ...(typeof c.sc === "string" && scenes.some((q) => q.id === c.sc) ? { sc: c.sc } : {}), ...opt(c, "vol", 0, 4), ...opt(c, "pan", -1, 1), ...opt(c, "rate", 0.25, 4) })),
       voice: list("voice").filter((c) => typeof c.src === "string").map((c) => ({ id: f["id"](c.id, "v"), src: c.src as string, t: num(c.t, 0, 0, 3600), ...opt(c, "vol", 0, 4), ...opt(c, "from", 0, 3600), ...opt(c, "dur", 0, 3600), ...(typeof c.text === "string" ? { text: c.text } : {}), ...link(c), ...(typeof c.key === "string" ? { key: c.key } : {}) })),
-      ...(isObj(au.narr) ? { narr: narr(au.narr) } : {}), ...opt(au, "sfxVol", 0, 4), ...opt(au, "voiceVol", 0, 4), ...opt(au, "duck", 0, 1), ...opt(au, "lufs", -40, -6)
+      ...(isObj(au.narr) ? { narr: narr(au.narr) } : {}), ...(Object.keys(readMusic(au.music)).length ? { music: readMusic(au.music) } : {}), ...opt(au, "sfxVol", 0, 4), ...opt(au, "voiceVol", 0, 4), ...opt(au, "duck", 0, 1), ...opt(au, "lufs", -40, -6)
     },
     captions: (Array.isArray(x.captions) ? x.captions : []).filter(isObj).map((c) => ({ id: f["id"](c.id, "k"), t: num(c.t ?? c.start, 0, 0, 3600), end: num(c.end, 0, 0, 3600), text: String(c.text ?? ""), ...link(c), ...(typeof c.vo === "string" ? { vo: c.vo } : {}) })).filter((c) => c.text && c.end > c.t).sort((a, b) => a.t - b.t),
     capStyle: isObj(x.capStyle) ? (x.capStyle as Project["capStyle"]) : {}, assets

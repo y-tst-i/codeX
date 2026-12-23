@@ -315,6 +315,8 @@ export interface Caption { id: string; t: number; end: number; text: string; sc?
 export interface Cast { name: string; id: number; label: string; speed: number; inton: number; tempo: number; pitch: number }
 export interface Narr { cast: Cast[]; fit: "grow" | "fit" | "keep"; cap: boolean }
 
+/** 監督が動画に合わせて書いた曲の指示。書いた所だけが、曲調の標準と入れ替わる */
+export interface Music { mood?: string; caption?: string; lyrics?: string; key?: string; bpm?: number }
 export interface AudioSpec {
   bgm?: { src: string; name?: string; vol?: number; offset?: number; fadeIn?: number; fadeOut?: number;
     /** 動画の長さに合わせて、似た小節をつないで伸ばす・縮める */
@@ -329,6 +331,8 @@ export interface AudioSpec {
   sfxVol?: number; voiceVol?: number; duck?: number; lufs?: number;
   /** 吹き込みの設定 */
   narr?: Narr;
+  /** ACE-Step に渡す、この動画専用の曲の指示 */
+  music?: Music;
 }
 
 export interface CaptionStyle { on?: boolean; preset?: string; size?: number; y?: number; font?: string; color?: Color; em?: Color; box?: Color; stroke?: Color }
