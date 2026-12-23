@@ -46,14 +46,14 @@ const BASE: Recipe[] = [
     id: "words", label: "ひと言ずつ", group: "はじめ", desc: "短い言葉が拍ごとに画面いっぱいに切り替わる", beats: 8,
     slots: [items("items", "言葉", ["見る", "止まる", "気になる", "伝わる"], "1行に1つ。2〜6字がよく効く", 8)],
     build: (c, k, s) => {
-      const L = list(s.items), n = Math.max(1, L.length), d = c.dur / n, cols: [string, string][] = [[k.bg as string, k.fg], ["$a", "#ffffff"], ["$fg", "$bg"], ["$c", on("$c", "$fg", "$bg")], ["$b", on("$b", "#ffffff", "$fg", "$bg")]];
+      const L = list(s.items), n = Math.max(1, L.length), d = c.dur / n, one = (w: string): number => { const m = [...w.replace(/\*/g, "")].length; return m <= 7 && !w.includes("\n") ? ((c.w - c.M * (c.S.id === "pop" ? 3.4 : 2)) * 0.94) / m : Infinity; }, cols: [string, string][] = [[k.bg as string, k.fg], ["$a", "#ffffff"], ["$fg", "$bg"], ["$c", on("$c", "$fg", "$bg")], ["$b", on("$b", "#ffffff", "$fg", "$bg")]];
       return { layers: L.flatMap((w, i) => {
         const [bg, fg] = c.S.id === "cinema" ? [["#050608", "$fg"], ["$b", "$fg"], ["$c", "$fg"]][i % 3]! as [string, string] : isV(c) ? [["$bg", "$fg"], ["$a", "#f4f3ee"], ["$c", "$fg"]][i % 3]! as [string, string] : typeof k.bg === "string" ? cols[i % 5]! : cols[1]!, st = i * d, en = i === n - 1 ? null : st + d;
         c.sfx(st, i === n - 1 ? c.S.s.hit : c.S.s.title, i === n - 1 ? 1 : 0.75);
         const o = { start: st, ...(en === null ? {} : { end: en }) };
         return [box(c, full(c), bg, { ...o, depth: 0 }),
           ...(i % 2 && !isV(c) && c.S.id !== "cinema" ? [circ(c, c.w * (i % 4 === 1 ? 0.84 : 0.16), c.h * 0.5, c.U * 1.1, null, { ...o, stroke: { color: fg + (fg.includes("/") ? "" : "/0.16"), w: c.U * 0.08 }, in: { type: "scale", dur: 0.6 }, depth: 0.35 })] : []),
-          isV(c) ? txt(c, w, inset(area(c), c.U * 0.02), c.U * 0.24, { font: "$head", color: fg, align: "center", vertical: true, ...c.S.head(c, k), tout: undefined, tin: quick(c.S.head(c, k).tin, d), ...o }) : head(c, k, w, inset([0, 0, c.w, c.h], c.M * (c.S.id === "pop" ? 1.7 : 1)), c.U * 0.62, { align: "center", color: fg, ...(i % cols.length ? { em: { color: fg } } : {}), ...o, tout: undefined, tin: quick(c.S.head(c, k).tin, d), scale: keys([0, 1, "linear"], [d, 1.05]), ...(c.S.id === "pop" ? { stroke: { color: `on(${fg})`, w: c.U * 0.03 }, extrude: { color: `on(${fg})`, depth: c.U * 0.02, angle: 50 } } : {}) })];
+          isV(c) ? txt(c, w, inset(area(c), c.U * 0.02), c.U * 0.24, { font: "$head", color: fg, align: "center", vertical: true, ...c.S.head(c, k), tout: undefined, tin: quick(c.S.head(c, k).tin, d), ...o }) : head(c, k, w, inset([0, 0, c.w, c.h], c.M * (c.S.id === "pop" ? 1.7 : 1)), Math.min(c.U * 0.62, one(w)), { align: "center", color: fg, ...(i % cols.length ? { em: { color: fg } } : {}), ...o, tout: undefined, tin: quick(c.S.head(c, k).tin, d), scale: keys([0, 1, "linear"], [d, 1.05]), ...(c.S.id === "pop" ? { stroke: { color: `on(${fg})`, w: c.U * 0.03 }, extrude: { color: `on(${fg})`, depth: c.U * 0.02, angle: 50 } } : {}) })];
       }), scene: { cam: { shake: L.map((_, i) => ({ at: i * d, amt: isV(c) || c.S.id === "cinema" ? 0.15 : 0.5, dur: 0.3 })) } } };
     }
   },

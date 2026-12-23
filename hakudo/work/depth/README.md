@@ -1,6 +1,6 @@
 # 奥行きのカメラの見本
 
-`okuyuki.json`：同じ中身の5場面（題・札・箇条書き・グラフ・数字、29.5秒）。`bash work/depth/build.sh 出力先` で、奥行きあり（`okuyuki.mp4`）となし（`okuyuki_なし.mp4`）の2本を書き出す（先に `npm run build`）。
+`okuyuki.json`：同じ中身の6場面（題・札・箇条書き・グラフ・数字・締め、33.8秒。締めは段階4で足した）。`bash work/depth/build.sh 出力先` で、奥行きあり（`okuyuki.mp4`）となし（`okuyuki_なし.mp4`）の2本を書き出す（先に `npm run build`）。
 
 | 型 | カメラの動き |
 |---|---|

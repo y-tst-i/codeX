@@ -25,7 +25,6 @@ p=comp('h_yado',{"style":"mincho","bpm":120,"song":None,"scenes":[{"recipe":"tit
 for l in p['scenes'][0]['layers']:
     if l['type']=='text': l.pop('tout',None); l.pop('out',None)
     if l.get('text')=='湯けむりの宿': l['x']-=70
-    if l.get('text','').startswith('山あいの'): l['tin'].update(delay=0.1,dur=0.4,gap=0.03)   # 検査で「読めるのが0.5秒だけ」と出た字。早く出す
 for l in p['scenes'][1]['layers']:   # 数字と「円」が端で切れない大きさに
     if l['type']=='text' and isinstance(l['x'],(int,float)): l['x']=960+(l['x']-960)*0.92; l['size']*=0.92
 def soon(s):   # 数字は、すぐに決まって止まる

@@ -47,7 +47,7 @@ description: モーショングラフィックスの動画を、監督から仕�
    node scripts/hakudo.mjs music /tmp/story.json /tmp/song1.mp3 /tmp/with-song.json
    ```
 
-8. **並べて見て、直す**（Playwright と Chromium がある環境だけ）。検査の結果と、絵が3枚出る：場面の一覧、切り替わりの前後0.5秒ずつ、小さい白黒。「✗」を直し、direction.md の4の順に見る。続けて `references/review.md` のとおりに、作っていない目で1回だけ採点し、弱い所を悪い順に1〜3件直して、もう一度見る。直すのは元の台本（`/tmp/story.json`）で、直したら 7 をやり直す。
+8. **並べて見て、直す**（Playwright と Chromium がある環境だけ）。検査の結果と、絵が3枚出る：場面の一覧、切り替わりの前後1秒（0.1秒ごと）、小さい白黒。「✗」を直し、direction.md の4の順に見る。続けて `references/review.md` のとおりに、作っていない目で1回だけ採点し、弱い所を悪い順に1〜3件直して、もう一度見る。直すのは元の台本（`/tmp/story.json`）で、直したら 7 をやり直す。
 
    ```bash
    node scripts/render.mjs /tmp/with-song.json /tmp/review.png --review

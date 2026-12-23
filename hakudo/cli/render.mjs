@@ -64,7 +64,7 @@ try {
     } else {
       const F = await finds(); console.log(F.length ? "見る人が困る所（✗は必ず直す。▲はたぶん直す。△は気にとめる）\n" + F.join("\n") : "✓ 小ささ・短さ・重なり・はみ出し・色の沈み・切り替わりの空白、どれも指摘なし");
       save(output, await grid(info.scenes.flatMap((s, i) => { const n = Math.max(1, Math.round(s.dur / 3.6)), d = s.dur / n; return Array.from({ length: n }, (_, j) => ({ name: `[${i + 1}${n > 1 ? "-" + (j + 1) : ""}]`, at: Array.from({ length: 4 }, (_, q) => s.at + d * j + d * (0.12 + 0.28 * q)) })); }), land ? 372 : 230));
-      if (info.scenes.length > 1) save(side("切り替わり"), await grid(info.scenes.slice(1).map((s, i) => ({ name: `${i + 1}→${i + 2}`, at: span(s.at - 0.5, s.at + 0.5, 11) })), land ? 190 : 120));
+      if (info.scenes.length > 1) save(side("切り替わり"), await grid(info.scenes.slice(1).flatMap((s, i) => [{ name: `${i + 1}→${i + 2} 前`, at: span(s.at - 1, s.at - 0.1, 10) }, { name: `${i + 1}→${i + 2} 後`, at: span(s.at, s.at + 0.9, 10) }]), land ? 190 : 120));
       const A = info.scenes.flatMap((s) => { const n = Math.max(1, Math.round(s.dur / 3.6)); return Array.from({ length: n }, (_, j) => s.at + (s.dur * (j + 0.6)) / n); }), n = land ? 6 : 8; save(side("小さい白黒"), await grid(Array.from({ length: Math.ceil(A.length / n) }, (_, i) => ({ name: `[${i * n + 1}〜]`, at: A.slice(i * n, i * n + n) })), land ? 240 : 135, true));
     }
   }
