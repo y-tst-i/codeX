@@ -1,3 +1,4 @@
+import { SHOTS, type ShotType } from "../kit/shot";
 import { SONGS } from "../audio/library-index";
 import { TRANS } from "../engine/sanitize";
 import type { Slot } from "../kit/core";
@@ -31,10 +32,10 @@ export const CRAFT = `## 監督として先に決めること（返事には書�
 - 図解（group が「図解」の型）は、関係や流れを1枚で分からせたい時に使う。1本に1〜2場面まで。
 - 頼まれていない事実・数字・人の声は作らない。分からない数字は、頼んだ人が差し替えられるよう「○○」と書く。`;
 export const STORY_SHAPE = `## 返す形（JSON だけ。説明や \`\`\` は付けない）
-{"name":"作品名","style":"作風id","alt":-1,"w":1920,"h":1080,"song":"曲id または null","bpm":曲を使わない時だけ,"music":{"caption":"英語の曲調","lyrics":"[Instrumental]…","key":"C major"},"scenes":[{"recipe":"型id","beats":8,"ground":0,"slots":{…},"trans":"cut" または {"type":"zoom","dur":0.7,"lead":0.5} または省略,"link":[前の場面から残す物。任意],"say":"読み上げる文（声が要る時だけ）","note":"場面のねらい（任意）"}]}
+{"name":"作品名","style":"作風id","alt":-1,"w":1920,"h":1080,"song":"曲id または null","bpm":曲を使わない時だけ,"music":{"caption":"英語の曲調","lyrics":"[Instrumental]…","key":"C major"},"scenes":[{"recipe":"型id","beats":8,"ground":0,"slots":{…},"trans":"cut" または {"type":"zoom","dur":0.7,"lead":0.5} または省略,"star":見せ場の場面だけ,"shot":カメラの指示。任意,"link":[前の場面から残す物。任意],"say":"読み上げる文（声が要る時だけ）","note":"場面のねらい（任意）"}]}
 - music は、この動画専用の曲を後で作るための指示（ACE-Step v1.5 XL 用）。song には、それまでの仮の曲として近い物を選んでおく。caption は英語で、作風・感情・楽器・音の質感・曲の流れ（どこで静かに、どこで盛り上がるか）を40〜60語。楽器は3〜5種に絞り、静かな所も音は止めない（音数を減らす）。テンポ・キー・秒数は caption に書かない。lyrics は歌なしなら "[Instrumental]" の後に [Intro] [Build] [Climax] などの流れだけを書く。
 - ground は地の色の種類で 0〜4。続く場面で変えると画面に変化が出る。
-- trans は、前の場面からその場面への切り替わり方（最初の場面には要らない）。type：${TRANS.join(" ")}。iris と hole は "shape"（circle star heart diamond hex）で開く形を選べる
+- trans は、前の場面からその場面への切り替わり方（最初の場面には要らない）。type：${TRANS.join(" ")}。iris と hole は "shape"（circle star heart diamond hex）で開く形を選べる。dip（色をはさむ）を黒で使うと画面が一瞬真っ暗になるので、使うのは見せ場の直前だけ。重く・静かに替えたい時は fade か link を使う
 - link は、前の場面の物を消さずに残し、次の場面の一部にする「つなぎ」。1本に2〜4回、題材の絵・商品・大事な言葉に使う。3種類ある。
   - 運ぶ（move）：同じ物が残り、動いて次の場所に収まる。{"from":"pan","at":{"x":960,"y":560,"scale":0.7,"rot":0},"loop":{"type":"beat"}}。at を書くと、前の場面の物がそのまま写る（描き直さない）。scale は前の大きさの何倍か、loop はこの場面での動き。もう一度書いて "to":"pan2" と名前を変えると、1つが2つに分かれる
   - 変わる（morph）：丸・線・図形が、この場面の別の図形に変わる。{"from":"moon","to":"sun","kind":"morph"}
@@ -42,6 +43,10 @@ export const STORY_SHAPE = `## 返す形（JSON だけ。説明や \`\`\` は付
   - from と to に書く名前：自分で描いた物は、レイヤーに "tag":"pan" と名前を付ける（重ねて描いた図形には、全部に同じ名前）。型の物は title（いちばん大きい文字）number（数字）image（写真・画面）solid（立体）hero（飾りの絵）か、"_4" のような番号
   - 任意：dur（長さ。標準0.9）lead（切れ目より前の割合）arc（通り道のふくらみ。0でまっすぐ）spin（回る回数）。trans は省けば、残る物に合う切り替えになる
 - 次の型は、書かなくても奥行きのカメラが付く（手前・主役・奥の層に分かれ、斜めから入って正面で止まる。項目は1つずつ手前へ出る）：title statement number cards stats list steps chart。平らな図面のように見せたい場面だけ "deep":false を書く
+- "star" は見せ場の主役。見せ場の場面に必ず1つ書く：{"of":"絵の名前（tag）か title・number","what":"見る人が待っていた物を言葉で"}。中身・出来上がり・答えの数字を選ぶ（開けたら出てくる物、届いた物、変わった後の姿）。入れ物・ふた・光・湯気だけにしない。主役は画面の短い辺の半分くらいまで大きく、1秒以上見せる。描いた絵なら、主役の全部の図形に同じ "tag" を付ける
+- "shot" はカメラの指示。自分で描いた場面（layers や tune.add）には奥行きのカメラが付かないので、動きのある場面に書く。寄る場所・速さ・奥行きは、置いてある絵から決まり、最後は置いたとおりの全体の構図に戻る。文字は画面に貼り付いたままで切れない。"push" のように名前だけでもよい
+${Object.entries({ follow: "注ぐ・落ちる・運ぶ・歩く時に", push: "主役へ近づく。字が後から出る時は、出る直前にいちばん寄る", pull: "全体を明かす時に", orbit: "存在感を見せたい時に", rise: "始まり・静かな場面に" }).map(([k, v]) => `  - {"type":"${k}"${k === "follow" ? ',"path":["先に見る物の tag","次に見る物の tag"]' : ',"on":"見る物の tag"'}}：${SHOTS[k as ShotType]}。${v}`).join("\n")}
+  - 任意：at（着く時刻。秒の配列）amt（寄る倍率 1〜4）。わざと止めて見せる場面には、代わりに "still":"理由" を書く
 - "accent":true を書いた場面は、いちばん強い音の直前0.3秒だけ音が消え、重い音に短い高い音が重なり、曲が一瞬下がる。1本に1か所、いちばん見せたい場面だけ。静かな動画には使わない。細かく決めるなら {"t":秒,"gap":0.3,"duck":0.45}
 - say は、語りやセリフの声が要ると頼まれた時だけ書く。改行ごとに1つの声になり、「母：おはよう」のように書くとその人物の声になる。耳で聞いて分かる話し言葉で、1秒に6〜7文字が目安。画面の文字をそのまま読ませない。場面の長さは声に合わせて延びるので、beats は画面の読みやすさで決めてよい。
 - 文の中で *ことば* と囲むと、そこだけ強調色になる。1つの文に1か所まで。
@@ -65,7 +70,7 @@ along{d,p,turn}（SVG パス d に沿って動く。p は 0→1 のキー、turn
 - viz（音の波形）：kind(bars mirror wave circle dots blocks), w, h, n, color
 - adjust：下の全部に fx をかける
 場面：cam{x,y,zoom,rot,hand,beat,shake[{at,amt,dur}], dof(奥行きのぼけ 0〜1), focus(ピントの合う depth), dolly(めまいのような寄り)}、step(場面全体のコマ打ち。1秒のコマ数)
-奥行きのカメラ：cam に z(前へ進む px), yaw(横へ回り込む度), pitch(見下ろす度), lens(mm 標準40。小さいほど遠近が強い), horizon(水平線の高さ 0〜1) のどれかを書くと、その場面は本物の遠近で描かれる。レイヤーの z(px。正で奥、負で手前) で前後に離す。z だけなら、カメラが動く前の見た目は変わらない。lie("floor" "ceil" "left" "right") で床や壁に寝かせる。場面の air{color,amt,from,to} で奥をかすませる。文字を読ませる間は yaw・pitch を5度以内に収める
+奥行きのカメラ：cam に z(前へ進む px), yaw(横へ回り込む度), pitch(見下ろす度), lens(mm 標準40。小さいほど遠近が強い), horizon(水平線の高さ 0〜1) のどれかを書くと、その場面は本物の遠近で描かれる。レイヤーの z(px。正で奥、負で手前) で前後に離す。z だけなら、カメラが動く前の見た目は変わらない。lie("floor" "ceil" "left" "right") で床や壁に寝かせる。場面の air{color,amt,from,to} で奥をかすませる。文字を読ませる間は yaw・pitch を5度以内に収める。ふつうは自分で書かず、台本の "shot" に任せる
 fx：blur dirBlur zoomBlur glow shadow rgbShift glitch grain halftone riso roughen displace wave pixelate adjust duotone tint vignette scanlines posterize lens sweep paper outline mirror echo goo（amt が強さ）
 動き方：linear inOut outCubic outExpo inOutQuint outBack spring outElastic outBounce snap hold、または [x1,y1,x2,y2]
 後に書いたレイヤーほど手前に出る。

@@ -6,6 +6,7 @@ import { keys } from "./core";
 import { ornament, READ, shown } from "./inspect";
 import { deepen } from "./depth";
 import { RECIPES, recipeOf } from "./recipes";
+import type { ShotSpec } from "./shot";
 import { styleOf } from "./styles";
 
 export interface SceneSpec {
@@ -16,7 +17,7 @@ export interface SceneSpec {
   ground?: number;
   /** 奥行きのカメラ。対応する型は、書かなければ付く。false で平らなまま（depth.ts） */
   deep?: boolean;
-  trans?: Transition | "auto" | "cut"; /** 前の場面から残す物（kit/link.ts） */ link?: unknown; /** 見せ場の音の重ね方。true で、その場面のいちばん強い音の所に付く */ accent?: boolean | Accent; name?: string; note?: string; say?: string;
+  trans?: Transition | "auto" | "cut"; /** 前の場面から残す物（kit/link.ts） */ link?: unknown; /** 見せ場の音の重ね方。true で、その場面のいちばん強い音の所に付く */ accent?: boolean | Accent; /** 見せ場の主役（kit/watch.ts） */ star?: Scene["star"]; /** わざと止める理由 */ still?: string; /** カメラの指示（kit/shot.ts） */ shot?: ShotSpec; name?: string; note?: string; say?: string;
   /** 型に足す・型を使わずに直接置くレイヤー */
   layers?: Layer[]; tune?: Record<string, unknown>; bg?: Scene["bg"]; cam?: Scene["cam"]; fx?: Scene["fx"];
 }
@@ -43,7 +44,7 @@ export function buildScene(f: Frame, sp: SceneSpec, i: number, id = uid("s"), st
     layers: [...(D?.back ?? g.layers), ...(D?.body ?? res.layers), ...(sp.layers ?? []), ...(D?.trim ?? trim)],
     cam: sp.cam ?? { zoom: keys([0, 1, "linear"], [20, 1.16]), ...(st.id === "cinema" ? { hand: 0.35 } : {}), ...(res.scene?.cam ?? {}), ...(D?.cam ?? {}) },
     ...(D ? { air: D.air } : {}),
-    ...(st.step ? { step: st.step } : {}), ...(sp.fx ? { fx: sp.fx } : {}), ...(sp.note ? { note: sp.note } : {}), ...(sp.say ? { say: sp.say } : {}), ...(r ? { recipe: { id: r.id, slots: { ...slots, _ground: gi }, at: { w: f.w, h: f.h, dur, bpm: f.bpm, style: st.id, i, ...(D ? { deep: true } : {}) } } } : {})
+    ...(st.step ? { step: st.step } : {}), ...(sp.fx ? { fx: sp.fx } : {}), ...(sp.note ? { note: sp.note } : {}), ...(sp.star ? { star: sp.star } : {}), ...(sp.still ? { still: sp.still } : {}), ...(sp.say ? { say: sp.say } : {}), ...(r ? { recipe: { id: r.id, slots: { ...slots, _ground: gi }, at: { w: f.w, h: f.h, dur, bpm: f.bpm, style: st.id, i, ...(D ? { deep: true } : {}) } } } : {})
   };
   const tr = sp.trans === "auto" || (sp.trans === undefined && i > 0) ? st.trans[(i - 1 + st.trans.length) % st.trans.length] : sp.trans === "cut" ? undefined : sp.trans;
   if (tr && tr.type !== "cut" && i > 0) {

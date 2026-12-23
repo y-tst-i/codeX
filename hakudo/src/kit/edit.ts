@@ -48,7 +48,7 @@ export function rebuildKeep(p: Project, sc: Scene, i: number, over: Over = {}): 
   if (!at) return next;
   const W = over.w ?? p.w, H = over.h ?? p.h, conv = <T>(l: T): T => (W === at.w && H === at.h ? l : reframeLayer(l as unknown as Layer, at.w, at.h, W, H) as unknown as T);
   const s: Obj = { ...next.scene }, b = base.scene as unknown as Obj, m = sc as unknown as Obj;
-  for (const k of ["bg", "cam", "air", "fx", "name", "note", "say", "accent"]) if (!eq(b[k], m[k])) { if (m[k] === undefined) delete s[k]; else s[k] = m[k]; }
+  for (const k of ["bg", "cam", "air", "fx", "name", "note", "say", "accent", "star", "still"]) if (!eq(b[k], m[k])) { if (m[k] === undefined) delete s[k]; else s[k] = m[k]; }
   if (!over.style || over.style === at.style) { if (sc.trans) s.trans = sc.trans; else delete s.trans; }
   s.layers = merge3(base.scene.layers, sc.layers, next.scene.layers, conv, ...(turn ? [true] : []));
   return { scene: s as unknown as Scene, sfx: merge3(base.sfx, mineSfx, next.sfx, (x) => x) };

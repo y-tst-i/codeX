@@ -3,9 +3,10 @@ import { isStage, layerSpan, project, sceneStarts } from "../engine/render";
 import { animLength } from "../engine/text";
 import type { Env, Layer, Num, Project, Scene, TextAnim, TextLayer } from "../engine/types";
 import { recipeOf } from "./recipes";
+import { watch } from "./watch";
 
 /** 見つけた所。sev 3=直す 2=たぶん直す 1=気にとめる */
-export interface Find { kind: "small" | "short" | "overlap" | "out" | "edge" | "count" | "sink" | "empty" | "blank" | "black" | "freeze" | "loud" | "quiet" | "sync" | "len"; sev: 1 | 2 | 3; /** 作品の頭からの秒 */ t: number; i?: number; id?: string; text?: string; msg: string; fix: string }
+export interface Find { kind: "small" | "short" | "overlap" | "out" | "edge" | "count" | "sink" | "empty" | "blank" | "black" | "freeze" | "loud" | "quiet" | "sync" | "len" | "star" | "still" | "dark" | "hollow"; sev: 1 | 2 | 3; /** 作品の頭からの秒 */ t: number; i?: number; id?: string; text?: string; msg: string; fix: string }
 export type Pts = [number, number][];
 /** レイヤーの四隅を画面の px で返す（文字は、行間を除いた字の部分だけ）。画面のある環境では本物の文字の幅、無い環境では字の数からの見積もり */
 export type Geo = (p: Project, s: Scene, l: Layer, tl: number, tAbs: number) => Pts | null;
@@ -62,7 +63,7 @@ export function inspect(p: Project, geo: Geo = guess): Find[] {
     L.forEach((l, k) => { if (l.type !== "text" || faint(l) || l.tloop?.type === "wave" || l.curve) return; const x = plain(l), n = count(x); if (!n || ornament(s, l)) return; const [on, off] = shown(p, i, l); T.push({ l, k, on, off, s: x, n }); });
     for (const q of T) {
       const add = (kind: Find["kind"], sev: 1 | 2 | 3, t: number, msg: string, fix: string): void => { o.push({ kind, sev, t: +(st[i]! + t).toFixed(2), i, id: q.l.id, text: short(q.s), msg: `${name}の「${short(q.s)}」${msg}`, fix }); };
-      const len = q.off - q.on, need = Math.min(0.35 + q.n / READ, 6); /* 6字までのひと言は、0.15秒で読める */ if (len < (q.n <= 6 ? 0.15 : need * 0.55)) { if (!flow && q.n > 1) add("short", len < (q.n <= 6 ? 0.08 : need * 0.35) ? 3 : 2, Math.max(0, q.on), `は、そろって読めるのが${Math.max(0, len).toFixed(1)}秒だけです（${q.n}字なら${need.toFixed(1)}秒ほしい）`, "beats を増やすか、文を短くするか、出る順番を早める"); }
+      const len = q.off - q.on, need = Math.min(0.35 + q.n / READ, 6); /* 6字までのひと言は、0.15秒で読める */ if (len < (q.n <= 6 ? 0.15 : need * 0.55)) { if (!flow && q.n > 1 && !(/^[\d:.,%]+$/.test(q.s) && T.filter((z) => /^[\d:.,%]+$/.test(z.s)).length > 5)) /* 次々に入れ替わる数字は、1つずつ読ませる物ではない */ add("short", len < (q.n <= 6 ? 0.08 : need * 0.35) ? 3 : 2, Math.max(0, q.on), `は、そろって読めるのが${Math.max(0, len).toFixed(1)}秒だけです（${q.n}字なら${need.toFixed(1)}秒ほしい）`, "beats を増やすか、文を短くするか、出る順番を早める"); }
       const c = q.l.count; if (c) { const done = (q.l.start ?? 0) + (c.delay ?? 0) + (c.dur ?? 1.2), rest = q.off - done; if (rest < 0.4) add("count", rest < 0 ? 3 : 2, Math.min(done, s.dur), rest < 0 ? "は、数字が決まる前に切り替わります" : `は、数字が決まってから${rest.toFixed(1)}秒で切り替わります`, "数え上げを短くするか、beats を増やす"); }
       if (len <= 0) continue; const ts = len > 0.6 ? [q.on + 0.05, (q.on + q.off) / 2, q.off - 0.1] : [(q.on + q.off) / 2], size = val(q.l.size, ts[0]! - (q.l.start ?? 0), 80); let small = Infinity, out = 0, side = "", ot = 0, near = Infinity, nt = 0, hit = 0, by = "", ht = 0;
       for (const t of ts) {
@@ -76,11 +77,11 @@ export function inspect(p: Project, geo: Geo = guess): Find[] {
           const r = cross(g, zb) / Math.max(1, Math.min(area(g), txt ? area(zb) : Infinity)); if (r > hit) { hit = r; ht = t; by = txt ? `「${short(plain(z as TextLayer))}」` : (s.link ?? []).some((n) => n.to === z.tag || n.to === z.id) ? "前の場面から残した物" : z.type === "image" ? "写真" : z.type === "solid" ? "立体" : "図形"; } });
       }
       if (Number.isFinite(small)) { const r = small / U, lim = land ? 0.026 : 0.021; if (r < lim) add("small", r < lim * 0.7 ? 2 : 1, ts[0]!, `は小さすぎます（画面の短い辺の${(r * 100).toFixed(1)}%。スマホで見ると約${((small / p.w) * (land ? 65 : 65)).toFixed(1)}mm）`, "文字を大きくするか、無くてもよい文なら消す"); }
-      if (!flow && !(isKeyed(q.l.x) || isKeyed(q.l.y))) { if (out > U * 0.004) add("out", 3, ot, out === Infinity ? "は、画面の外にあります" : `が、画面の${side}に${Math.round(out)}px はみ出します`, "文を短くするか、位置を内側へ動かす"); else if (near < U * 0.022) add("edge", 1, nt, `が、画面の端に近すぎます（${Math.max(0, Math.round(near))}px）`, "端から5%ほど離す"); }
+      /* 絵に描き込んだ字（shot で絵と一緒に動く物）は、寄った時に画面から出てよい */ if (!flow && q.l.z !== 0 && !(isKeyed(q.l.x) || isKeyed(q.l.y))) { if (out > U * 0.004) add("out", 3, ot, out === Infinity ? "は、画面の外にあります" : `が、画面の${side}に${Math.round(out)}px はみ出します`, "文を短くするか、位置を内側へ動かす"); else if (near < U * 0.022) add("edge", 1, nt, `が、画面の端に近すぎます（${Math.max(0, Math.round(near))}px）`, "端から5%ほど離す"); }
       if (hit > 0.12) add("overlap", hit > 0.3 ? 3 : 2, ht, `に、${by}が重なります（${Math.round(Math.min(1, hit) * 100)}%）`, "どちらかを動かす。残した物なら link の at で置き場所を変える");
     }
   });
-  return tidy(o);
+  o.push(...watch(p, geo, st)); return tidy(o);
 }
 /** 同じ物の同じ指摘は、いちばん重い1つにまとめ、重い順・時間順に並べる */
 export function tidy(o: Find[]): Find[] {

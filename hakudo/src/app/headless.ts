@@ -4,13 +4,14 @@ import { ensureFonts, fontState } from "../engine/fonts";
 import { Media } from "../engine/media";
 import { fontNeeds } from "../engine/needs";
 import { layoutText } from "../engine/text";
-import { linkSpan, linksOf } from "../engine/link";
+import { linkSpan, linksOf, members } from "../engine/link";
 import { cueTimes, dipTimes, duration, layerQuad, Renderer, sceneStarts } from "../engine/render";
 import type { AssetMeta, Layer, Project } from "../engine/types";
 import { resizeProject } from "../kit/edit";
 import { sanitize } from "../engine/sanitize";
 import { readAny } from "../ai/any";
 import { faint, inspect, ornament, say, shown, tidy, type Find, type Geo } from "../kit/inspect";
+import { HOLLOW_FIX, starNote } from "../kit/watch";
 
 /** 画面なしで使う窓口。コマンドラインの書き出しや点検から呼ぶ */
 export class Headless {
@@ -53,11 +54,24 @@ export class Headless {
         if (v < (q.hero ? 26 : 48)) F.push({ kind: "sink", sev: v < (q.hero ? 14 : 30) ? 3 : 2, t: +at.toFixed(2), i, id: q.l.id, ...(text ? { text } : {}), msg: `${name}の${q.hero ? "主役の絵" : `「${text}」`}が、小さい白黒の画面では地に沈んで見えません（明るさの差 ${v.toFixed(0)}）`, fix: q.hero ? "地と明るさの違う色にするか、ふちを付ける" : "文字の色か、地の色（ground）を替える" });
       }
     }
+    // 1の2. 見せ場の主役を消した絵と比べて、光や別の物に隠れていないか
+    for (const [i, s] of p.scenes.entries()) {
+      const L = s.star ? members(s, s.star.of) : []; if (!L.length) continue; const ids = new Set(L.map((l) => l.id)), text = L.every((l) => l.type === "text"), need = text ? 0.01 : 0.045, a = Math.min(s.dur * 0.6, Math.max(s.dur * 0.3, (s.accent?.t ?? 0) + 0.4)), V: number[] = [];
+      for (let k = 0; k < 5; k++) { const at = st[i]! + a + ((s.dur * 0.94 - a) * k) / 4, A = await this.gray(p, at, 240), B = await this.gray({ ...p, scenes: p.scenes.map((x, j) => (j === i ? { ...x, layers: x.layers.map((l) => (ids.has(l.id) ? { ...l, opacity: 0 } : l)) } : x)) }, at, 240); let n = 0; for (let j = 0; j < A.g.length; j++) if (Math.abs(A.g[j]! - B.g[j]!) > 10) n++; V.push(n / A.g.length); }
+      const top = Math.max(...V); this.star = { i, share: +top.toFixed(3) }; if (V.filter((v) => v >= need).length < 3) F.push({ kind: "star", sev: 3, t: +(st[i]! + a).toFixed(2), i, id: "seen", msg: `${i + 1}番目（${s.name ?? "場面"}）の見せ場で、主役「${s.star!.what ?? s.star!.of}」が、光や別の物に隠れてほとんど見えません（見えているのは画面の${(top * 100).toFixed(1)}%）`, fix: "主役を大きくし、上に重なる光・湯気・ふたを薄くするか、どける" });
+    }
     // 2. 切り替わりの前後0.5秒で、絵がほとんど無くなる瞬間
     const edges = (q: { g: Float32Array; w: number; h: number }): number => { let n = 0; for (let y = 0; y < q.h - 1; y++) for (let x = 0; x < q.w - 1; x++) { const k = y * q.w + x; if (Math.abs(q.g[k]! - q.g[k + 1]!) + Math.abs(q.g[k]! - q.g[k + q.w]!) > 22) n++; } return n / (q.w * q.h); };
     for (let i = 1; i < p.scenes.length; i++) {
       const c = st[i]!, a = Math.max(0, c - 0.5), b = Math.min(duration(p) - 0.04, c + 0.7), E: [number, number][] = []; for (let t = a; t <= b; t += 1 / 15) E.push([t, edges(await this.gray(p, t, land ? 240 : 135))]);
       this.cuts.push([i, E.map(([, e]) => +(e * 100).toFixed(1))]); const low = E.filter(([, e]) => e < 0.01); if (low.length >= 6) F.push({ kind: "empty", sev: low.length >= 9 ? 3 : low.length >= 7 ? 2 : 1, t: +low[0]![0].toFixed(2), i, msg: `${i}番目から${i + 1}番目への切り替わりで、画面がほぼ空になります（約${(low.length / 15).toFixed(1)}秒）`, fix: "切り替わりを短くするか、link で前の物を残すか、次の場面の文字を早く出す" });
+    }
+    // 2の2. 切り替わった後、落ち着いた時に物がある真ん中が、まだ空いている時間
+    const core = (q: { g: Float32Array; w: number; h: number }): number => { let n = 0, m = 0; for (let y = Math.floor(q.h * 0.3); y < q.h * 0.7; y++) for (let x = Math.floor(q.w * 0.18); x < q.w * 0.82; x++) { const k = y * q.w + x; m++; if (Math.abs(q.g[k]! - q.g[k + 1]!) + Math.abs(q.g[k]! - q.g[k + q.w]!) > 22) n++; } return n / m; };
+    for (let i = 1; i < p.scenes.length; i++) {
+      const s = p.scenes[i]!, c = st[i]!; if (s.dur < 1.6) continue; const w = land ? 240 : 135, late: number[] = []; for (const u of [0.45, 0.6, 0.75, 0.9]) late.push(core(await this.gray(p, c + s.dur * u, w))); late.sort((x, y) => x - y); const full = (late[1]! + late[2]!) / 2; if (full < 0.02) continue;
+      let gap = 0; for (let t = 0.03; t < Math.min(1.5, s.dur * 0.45); t += 1 / 15) { if (core(await this.gray(p, c + t, w)) >= Math.min(0.02, full * 0.2)) break; gap = t; } this.gaps.push([i, +gap.toFixed(2)]);
+      if (gap > 0.36) F.push({ kind: "hollow", sev: gap > 0.75 ? 3 : 2, t: +c.toFixed(2), i, msg: `${i + 1}番目（${s.name ?? "場面"}）に切り替わってから${gap.toFixed(1)}秒、画面の真ん中に見る物がありません`, fix: HOLLOW_FIX });
     }
     // 3. つなぎの途中で、残した物だけが何も無い地にぽつんと残る瞬間
     for (let i = 1; i < p.scenes.length; i++) {
@@ -69,5 +83,7 @@ export class Headless {
   }
   /** 書き出した動画と突き合わせるための小さい絵（96×54 の明るさ） */
   async thumb(t: number): Promise<number[]> { const p = this.p!; await this.gray(p, t, Math.min(480, p.w)); const c = document.createElement("canvas"); c.width = 96; c.height = 54; const x = c.getContext("2d")!; x.imageSmoothingQuality = "high"; x.drawImage(this.cv, 0, 0, 96, 54); const d = x.getImageData(0, 0, 96, 54).data; return Array.from({ length: 96 * 54 }, (_, i) => Math.round(d[i * 4]! * 0.299 + d[i * 4 + 1]! * 0.587 + d[i * 4 + 2]! * 0.114)); }
+  star: { i: number; share: number } | null = null; gaps: [number, number][] = [];
+  note(): string { const q = starNote(this.p!); return q ? (q.ok ? "★ " : "✗ ") + q.text : ""; }
   seen: [number, string, number][] = []; cuts: [number, number[]][] = [];
 }

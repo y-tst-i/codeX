@@ -356,6 +356,10 @@ export interface Scene {
   air?: Air;
   fx?: Fx[];
   note?: string;
+  /** 見せ場の主役。of=絵の名前（tag）、what=見る人が待っていた物を言葉で */
+  star?: { of: string; what?: string };
+  /** わざと止めて見せる場面の、理由 */
+  still?: string;
   /** 読み上げる文。1行が1つの声になる。「名前：セリフ」と書くと、その名前の声で読む */
   say?: string;
   /** 作った型（差し替えに使う） */

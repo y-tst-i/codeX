@@ -139,7 +139,7 @@ const cinema: Style = {
   heroes: ["日食", "金の細い輪と、舞うちり", "光をうけて溶ける玉（模様）"],
   palette: { bg: "#0b0c0f", fg: "#ece8df", a: "#d8964a", b: "#1f4650", c: "#6d2f22", d: "#8d9698" }, fonts: { head: "Zen Old Mincho", body: "Zen Old Mincho", num: "Bodoni Moda", headWeight: 700, bodyWeight: 500 },
   alts: [{ name: "冷たい", palette: { bg: "#090c12", fg: "#e6ebf0", a: "#9fc3d8", b: "#1a3350", c: "#2a2f45", d: "#7f8c98" } }, { name: "赤", palette: { bg: "#0e0909", fg: "#f0e6e0", a: "#d6402e", b: "#3a1414", c: "#5a2418", d: "#8f8580" } }],
-  ace: "cinema", bpm: 90, finish: [{ type: "lens", amt: 0.03, ca: 0.012 }, { type: "vignette", amt: 0.55, size: 0.5 }, { type: "grain", amt: 0.42, size: 1.8 }], trans: [{ type: "dip", color: "#000000", dur: 0.9, ease: "linear", lead: 0.5 }, { type: "leak", dur: 1, ease: "linear", lead: 0.5, colors: ["$a", "$c"] }, { type: "fade", dur: 0.9, lead: 0.5 }],
+  ace: "cinema", bpm: 90, finish: [{ type: "lens", amt: 0.03, ca: 0.012 }, { type: "vignette", amt: 0.55, size: 0.5 }, { type: "grain", amt: 0.42, size: 1.8 }], trans: [{ type: "fade", dur: 0.6, ease: "inOut", lead: 0.5 }, { type: "leak", dur: 1, ease: "linear", lead: 0.5, colors: ["$a", "$c"] }, { type: "fade", dur: 0.9, lead: 0.5 }],
   ground: (c, v) => pick([
     { bg: "$bg", layers: [gen(c, "smoke", ["#050608", "$b", "$bg", "$a"], { speed: 0.55, opacity: 0.62, scale0: 1.5, seed: 3 + c.i })], fg: "$fg", ac: "$a", sub: "$fg/0.8", dark: true },
     { bg: "$bg", layers: [gen(c, "leak", ["#000000", "$c", "$b", "$a"], { speed: 0.35, opacity: 0.5, seed: 9 + c.i }), c.L("particles", { kind: "dust", colors: ["$a", "$fg"], n: 70, size: c.U * 0.012, depth: 1.5, x: c.w / 2, y: c.h / 2 })], fg: "$fg", ac: "$a", sub: "$fg/0.8", dark: true },
