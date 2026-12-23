@@ -1,6 +1,6 @@
 # 札の中で動く、短い作品を書き出す元を作る。使い方: python3 clips.py 出力先
 import json, sys, subprocess, os, copy
-O=sys.argv[1]; HK=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')
+O=sys.argv[1]; HK=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../..')
 def run(*a): subprocess.run(['node',*a],cwd=HK,check=True,stdout=subprocess.DEVNULL)
 def comp(name,story):
     json.dump(story,open(f'{O}/{name}_s.json','w'),ensure_ascii=False); run('cli/render.mjs',f'{O}/{name}_s.json',f'{O}/{name}_p.json'); return json.load(open(f'{O}/{name}_p.json'))

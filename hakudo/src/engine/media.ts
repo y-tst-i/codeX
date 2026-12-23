@@ -129,7 +129,7 @@ export class Media {
   private vmax = 1920;
   /** 動画素材を読む細かさ（長辺の画素）。編集中は 1920 まで、4K で書き出す時は元の細かさまで上げる */
   setVideoMax(n: number): void { const v = Math.max(1920, Math.round(n)); if (v === this.vmax) return; this.vmax = v; for (const x of this.vids.values()) void x.it?.return(undefined); this.vids.clear(); }
-  /** 時刻 t を描くのに要る動画のコマを用意する */
+  /** 時刻 t を描くのに要る動画のコマを用意する（残像は t の前後も重ねるので、場面の境目では隣の場面の分も） */
   async prepare(p: Project, t: number): Promise<void> {
     const jobs: Promise<void>[] = [], st = sceneStarts(p), total = p.scenes.reduce((s, x) => s + x.dur, 0);
     const visit = (ls: Layer[], tl: number, dur: number) => {
@@ -137,7 +137,7 @@ export class Media {
         const [a, b] = layerSpan(l, dur); if (tl >= a - 0.05 && (l.end == null || tl < b + 0.05)) jobs.push(this.frame(l, Math.max(0, tl - a)));
       }
     };
-    p.scenes.forEach((s, i) => { const a = st[i]!, lead = s.trans && s.trans.type !== "cut" ? s.trans.dur ?? 0.6 : 0, nx = p.scenes[i + 1]?.trans, tail = nx && nx.type !== "cut" ? nx.dur ?? 0.6 : 0; if (t >= a - lead && t < a + s.dur + tail) visit(s.layers, Math.max(0, t - a), s.dur); });
+    p.scenes.forEach((s, i) => { const a = st[i]!, lead = s.trans && s.trans.type !== "cut" ? s.trans.dur ?? 0.6 : 0, nx = p.scenes[i + 1]?.trans, tail = nx && nx.type !== "cut" ? nx.dur ?? 0.6 : 0; if (t >= a - lead - 0.05 && t < a + s.dur + tail + 0.05) visit(s.layers, Math.max(0, t - a), s.dur); });
     visit(p.overlays, t, total);
     if (jobs.length) await Promise.all(jobs);
   }
