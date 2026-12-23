@@ -44,6 +44,13 @@ describe("カメラの指示（shot）", () => {
   it("ボタンの字と台は一緒に貼り付き、絵に描き込んだ字は絵と一緒に動く", () => {
     const b = [{ id: "b1", type: "shape", shape: "rect", x: 480, y: 800, w: 520, h: 120, fill: "$b" }, { id: "b2", type: "text", text: "申し込む", x: 480, y: 800, size: 60 }, { id: "m", type: "text", text: "麺", tag: "cup", x: 1350, y: 640, size: 120 }] as Layer[], s = film([{ dur: 4, layers: [...cup(), ...b], shot: { type: "pull", on: "cup" } }]).project.scenes[0]!, q = (id: string) => s.layers.find((l) => l.id === id)!; expect([q("b1").depth, q("b2").depth, q("m").depth, q("m").z]).toEqual([0, 0, undefined, 0]);
   });
+  it("字が横でも下でも、寄った主役は字に重ならず、床の上の字も切れない", () => {
+    const tall = [{ id: "f", type: "shape", shape: "rect", x: 540, y: 1650, w: 1080, h: 560, fill: "$d" }, { id: "c1", type: "shape", shape: "rect", tag: "cup", x: 540, y: 1050, w: 420, h: 500, fill: "$a" }, { id: "w", type: "text", text: "いれたて", x: 540, y: 1560, size: 130 }] as Layer[];
+    for (const [w, h, L] of [[1920, 1080, [...cup(), word]], [1080, 1920, tall]] as const) for (const t of T.filter((q) => q !== "follow")) {
+      const p = film([{ dur: 4, layers: L, shot: { type: t, on: "cup" } }], { w, h }).project, s = p.scenes[0]!, W = s.layers.find((l) => l.id === "w")!; expect(W.depth).toBe(0); const b = boxOf(p, s, W, 2)!;
+      for (let u = 0; u < 4; u += 0.2) { const c = boxOf(p, s, s.layers.find((l) => l.id === "c1")!, u)!, x = Math.min(b[2], c[2]) - Math.max(b[0], c[0]), y = Math.min(b[3], c[3]) - Math.max(b[1], c[1]); expect(`${t} ${w} ${u.toFixed(1)} ${Math.min(x, y) < 24}`).toBe(`${t} ${w} ${u.toFixed(1)} true`); }
+    }
+  });
   it("無い名前・知らない種類・follow の相手が足りない時は、直し方を伝えて止まらない", () => { expect(film([{ dur: 3, layers: cup(), shot: { type: "push", on: "nai" } }]).notes.join()).toContain("「nai」はありません"); expect(readStory({ scenes: [{ dur: 3, layers: cup(), shot: "zoom" }] }).notes.join()).toContain("follow"); expect(film([{ dur: 3, layers: cup(), shot: { type: "follow", path: ["cup"] } }]).notes.join()).toContain("2つ以上"); });
   it("揺れだけを書き足しても、型の奥行きのカメラは残る", () => { const s = film([{ recipe: "statement", beats: 8, slots: slots("statement"), tune: { scene: { cam: { shake: [{ at: 0.5, amt: 1 }] } } } }]).project.scenes[0]!; expect(Array.isArray(s.cam!.yaw as Num)).toBe(true); expect(s.cam!.shake).toHaveLength(1); });
 });
