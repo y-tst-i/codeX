@@ -159,7 +159,7 @@ for i,c in enumerate(cs):
     V.append(card(big+n,kx,ky,round(z),ph,id=f"v{i}",start=round(st,3),end=round(tb+0.02,3),ry=round(27*cx,1),rx=round(-23*cy,1),rot=[K(0,round(4*math.sin(c['a']*2),1),'hold'),K(ta-st,round(4*math.sin(c['a']*2),1),E),K(tb-st,-70)],scale=[K(0,1,'hold'),K(ta-st,1,E),K(tb-st,0.05)],opacity=[K(0,1,'hold'),K(tb-st-0.08,1),K(tb-st,0)]))
 V.append(card('h_launch',960,540,0,CUT-START['h_launch'],id='hero',end=TS+0.4,scale=[K(0,1,'hold'),K(TS+0.05,1,(0.55,0,0.85,0.55)),K(TS+0.4,0.05)]))
 rot=tr((0,0),(T0_,0,'inOut'),(T1_-0.05,-52,'out'),(TS,-61,(0.5,0,0.9,0.6)),(TS+0.95,-175),(DUR,-175))
-s4={"id":"s4","name":"突き抜ける〜締め","dur":DUR,"bg":"$bg","cam":{"lens":40,**orbit(DUR,SX,SY,zero,dist,zero,zero,rot),"shake":[{"at":T0_,"amt":12,"dur":0.5},{"at":T1_,"amt":7,"dur":0.4}]},"layers":[small(l) for l in [glow([K(0,0,'hold'),K(T0_+0.2,0,'inOut'),K(T0_+1.6,0.8),K(T1_,1,'hold'),K(TS+0.6,1,'outCubic'),K(TS+1.0,1.0),K(DUR,0.75)]),*V]]}
+s4={"id":"s4","name":"突き抜ける〜締め","dur":DUR,"bg":"$bg","accent":{"t":round(FLY-0.02-CUT,3),"gap":0.3,"duck":0.45},"cam":{"lens":40,**orbit(DUR,SX,SY,zero,dist,zero,zero,rot),"shake":[{"at":T0_,"amt":12,"dur":0.5},{"at":T1_,"amt":7,"dur":0.4}]},"layers":[small(l) for l in [glow([K(0,0,'hold'),K(T0_+0.2,0,'inOut'),K(T0_+1.6,0.8),K(T1_,1,'hold'),K(TS+0.6,1,'outCubic'),K(TS+1.0,1.0),K(DUR,0.75)]),*V]]}
 # ---------- 4 締め：入力欄だけが残り、名前で終わる ----------
 bt=SUCK-0.42; pulses=[(bt,0.0,'outBack'),(bt+0.42,1,'hold')]
 for j in range(5): q=SUCK+0.42+0.1*j; pulses+=[(q,1.0,'outCubic'),(q+0.05,1.03+0.006*j,'inOut'),(q+0.1,1.0,'hold')]
