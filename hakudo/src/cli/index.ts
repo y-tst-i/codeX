@@ -104,10 +104,10 @@ switch (cmd) {
     }
     if (o.take) {
       const T = (() => { try { return readTake(JSON.parse(readFileSync(resolve(o.take!), "utf8"))); } catch (e) { return die(`${o.take} を読めませんでした：${(e as Error).message}`); } })()!, cast = T.cast; p = { ...p, audio: { ...p.audio, narr: { ...nr, cast } } }; const L = allLines(p); if (!L.length) die(none);
-      const by = (t: string): number => T.lines.findIndex((x) => x.text === spoken(t)), miss = L.filter(({ l }) => by(l.text) < 0); if (miss.length) die(`声の無い文があります（台本を直した時は、--page からやり直してください）：${miss.map(({ l }) => l.text.slice(0, 20)).join("／")}`);
+      // 同じ文を別の人物が言うことがあるので、人物と文の両方で見分ける
+      const by = (l: { who: number; text: string }) => T.lines.find((x) => x.who === l.who && x.text === spoken(l.text)), miss = L.filter(({ l }) => !by(l)); if (miss.length) die(`声の無い文があります（台本を直した時は、--page からやり直してください）：${miss.map(({ l }) => l.text.slice(0, 20)).join("／")}`);
       const dir = resolve(a[1]!).replace(/\.\w+$/, "") + "_声"; mkdirSync(dir, { recursive: true });
-      // 同じ文が別の人物で出る時のために、まず同じ順番の声を見る
-      for (const [i, { s, l }] of L.entries()) { const t = T.lines[i]?.text === spoken(l.text) ? T.lines[i]! : T.lines[by(l.text)]!, f = join(dir, `${String(i + 1).padStart(3, "0")}.wav`); writeFileSync(f, Buffer.from(t.wav, "base64")); add(s.id, `voice${i + 1}`, l.text, keyOf(l, cast), f); } console.log(`声：${[...new Set(cast.map((c) => c.label))].join("、")}　${L.length}行`);
+      for (const [i, { s, l }] of L.entries()) { const t = by(l)!, f = join(dir, `${String(i + 1).padStart(3, "0")}.wav`); writeFileSync(f, Buffer.from(t.wav, "base64")); add(s.id, `voice${i + 1}`, l.text, keyOf(l, cast), f); } console.log(`声：${[...new Set(cast.map((c) => c.label))].join("、")}　${L.length}行`);
     } else if (o.aivis) {
       const list = await speakers(AIVIS_URL).catch((e: Error) => die(e.message))!; p = castOf(p, o); const cast = narrOf(p).cast.map((c) => { const id = c.id || list![0]!.id, hit = list!.find((x) => x.id === id) ?? die(`声の番号 ${id} はありません。使える声：\n` + list!.map((x) => `  ${x.id}  ${x.label}`).join("\n")); return { ...c, id, label: hit!.label }; });
       p = { ...p, audio: { ...p.audio, narr: { ...nr, cast } } }; const L = allLines(p); if (!L.length) die(none); const dir = resolve(a[1]!).replace(/\.\w+$/, "") + "_声"; mkdirSync(dir, { recursive: true });

@@ -9,6 +9,7 @@ import { pageScript, readTake } from "../../src/audio/aivis-page";
 import type { Analysis } from "../../src/audio/analyze";
 import { clipped, mark } from "../../src/audio/pick";
 import { compose, fillForm, SpaceError, XL } from "../../src/audio/space";
+import type { Project } from "../../src/engine/types";
 import { TELLER } from "../../src/kit/narrate";
 
 const O = { caption: "Warm folk", lyrics: "[Instrumental]", bpm: 107, key: "G major", duration: 27 }, HK = "skill/scripts/hakudo.mjs";
@@ -30,6 +31,12 @@ describe("何曲かから選ぶ", () => {
 });
 describe("ブラウザの AivisSpeech で作った声", () => {
   it("命令は1行で、文がそのまま入り、決めた声が使われる", () => { const s = pageScript([{ text: 'これは"引用"\\と</script>', who: 0 }], [{ ...TELLER, id: 5 }]); expect(s).not.toContain("\n"); expect(() => new Function(s)).not.toThrow(); expect(s).toContain('"id":5'); expect(pageScript([], [TELLER])).toContain('"id":null'); });
-  it("違うファイルは断る", () => { expect(() => readTake({ a: 1 })).toThrow(); expect(readTake({ hakudoVoice: 1, cast: [{ id: 3, label: "まお" }], lines: [{ text: "あ", wav: "QQ==" }] }).lines).toHaveLength(1); });
+  it("違うファイルは断る", () => { expect(() => readTake({ a: 1 })).toThrow(); expect(readTake({ hakudoVoice: 1, cast: [{ id: 3, label: "まお" }], lines: [{ who: 0, text: "あ", wav: "QQ==" }] }).lines).toHaveLength(1); });
+  it("同じ文でも、人物が違えば取り違えない。声が無ければ入れずに知らせる", async () => {
+    const d = mkdtempSync(join(tmpdir(), "hk-")), f = join(d, "s.json"), o = join(d, "o.json"), k = join(d, "t.json"), cast = [{ ...TELLER, id: 5, label: "語り手" }, { ...TELLER, name: "母", id: 12, label: "母の声" }], wav = (sec: number) => beat(sec, 100).toString("base64"), story = (say: string) => writeFileSync(f, JSON.stringify({ name: "x", style: "pop", song: null, bpm: 100, scenes: [{ recipe: "statement", beats: 8, say, slots: { text: "朝" } }] }));
+    const take = (lines: object[]) => writeFileSync(k, JSON.stringify({ hakudoVoice: 1, cast, lines })), both = [{ who: 0, text: "おはよう", wav: wav(1) }, { who: 1, text: "おはよう", wav: wav(2) }];
+    story("母：おはよう"); take(both); expect((await run(["voice", f, o, "--take", k])).code).toBe(0); const p = JSON.parse(readFileSync(o, "utf8")) as Project; expect(p.audio.voice).toHaveLength(1); expect(p.audio.voice[0]!.key).toContain("12|"); expect(p.assets[0]!.dur).toBeCloseTo(2, 1);
+    take(both.slice(0, 1)); const r = await run(["voice", f, o, "--take", k]); expect(r.code).not.toBe(0); expect(r.text).toContain("声の無い文");
+  });
   it("人物の声を決めていないと知らせ、決めれば名前は読まない", async () => { const d = mkdtempSync(join(tmpdir(), "hk-")), f = join(d, "s.json"), o = join(d, "p.js"); writeFileSync(f, JSON.stringify({ name: "x", style: "pop", song: null, bpm: 100, scenes: [{ recipe: "statement", beats: 8, say: "母：おはよう\nいってきます", slots: { text: "朝" } }] })); const a = await run(["voice", f, o, "--page"]); expect(a.text).toContain("母=番号"); const b = await run(["voice", f, o, "--page", "--cast", "母=12"]); expect(b.text).not.toContain("母=番号"); const s = readFileSync(o, "utf8"); expect(s).toContain('[1,"おはよう"],[0,"いってきます"]'); expect(s).toContain('"id":12'); });
 });
