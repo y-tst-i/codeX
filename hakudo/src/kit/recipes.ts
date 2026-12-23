@@ -1,4 +1,3 @@
-import { DRAMA } from "./drama";
 import type { Ease, Layer } from "../engine/types";
 import { area, body, box, circ, flat, fmt, grid, head, inset, keys, line, list, numW, on, pairs, split, steps, str, to, txt, type Box, type Recipe } from "./core";
 
@@ -280,7 +279,7 @@ const BASE: Recipe[] = [
   }
 ];
 /** 並べる順。先に「はじめ」から「おわり」まで、間に図解と動きの型を入れる */
-const ORDER = ["はじめ", "言葉", "数字", "図解", "写真・商品", "雰囲気", "物語", "おわり"];
-export const RECIPES: Recipe[] = [...BASE, ...DIAGRAMS, ...MOTIONS, ...DRAMA].sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
+const ORDER = ["はじめ", "言葉", "数字", "図解", "写真・商品", "雰囲気", "おわり"];
+export const RECIPES: Recipe[] = [...BASE, ...DIAGRAMS, ...MOTIONS].sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
 export const recipeOf = (id: string): Recipe | undefined => RECIPES.find((r) => r.id === id);
 export { steps };

@@ -221,17 +221,12 @@ function ramp(): THREE.DataTexture {
   return rampTex;
 }
 
-/** 立体と人物で、1つの描画器を使い回す */
-export function threeRenderer(): THREE.WebGLRenderer {
+export function renderSolid(l: SolidLayer, p: Project, t: number, w: number, h: number, scale: number): HTMLCanvasElement | null {
   if (!R) {
     R = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
     R.toneMapping = THREE.NeutralToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.setClearColor(0, 0);
     pm = new THREE.PMREMGenerator(R);
   }
-  return R;
-}
-export function renderSolid(l: SolidLayer, p: Project, t: number, w: number, h: number, scale: number): HTMLCanvasElement | null {
-  const R = threeRenderer();
   const W = Math.min(4096, Math.max(8, Math.round(w * scale))), H = Math.min(4096, Math.max(8, Math.round(h * scale)));
   R.setPixelRatio(1); const cur = R.getSize(new THREE.Vector2()); if (cur.x !== W || cur.y !== H) R.setSize(W, H, false);
   const sc = new THREE.Scene(), light = l.light ?? "studio", toon = l.mat === "toon";

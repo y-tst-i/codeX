@@ -31,9 +31,9 @@ export function buildScene(f: Frame, sp: SceneSpec, i: number, id = uid("s"), st
   const slots = { ...Object.fromEntries((r?.slots ?? []).map((s) => [s.k, s.def])), ...(sp.slots ?? {}) };
   const out = r ? r.build(c, g, slots as never) : [], res = Array.isArray(out) ? { layers: out, scene: {} as Partial<Scene> } : out;
   const scene: Scene = {
-    id, dur, name: sp.name ?? r?.label ?? "場面", ...(res.scene ?? {}), bg: sp.bg ?? res.scene?.bg ?? g.bg,
-    layers: [...(r?.bare ? [] : g.layers), ...res.layers, ...(sp.layers ?? []), ...(r?.bare ? [] : (st.trim?.(c, g, i) ?? []))],
-    cam: sp.cam ?? (r?.bare ? res.scene?.cam : undefined) ?? { zoom: keys([0, 1, "linear"], [20, 1.16]), ...(st.id === "cinema" ? { hand: 0.35 } : {}), ...(res.scene?.cam ?? {}) },
+    id, dur, name: sp.name ?? r?.label ?? "場面", bg: sp.bg ?? g.bg,
+    layers: [...g.layers, ...res.layers, ...(sp.layers ?? []), ...(st.trim?.(c, g, i) ?? [])],
+    cam: sp.cam ?? { zoom: keys([0, 1, "linear"], [20, 1.16]), ...(st.id === "cinema" ? { hand: 0.35 } : {}), ...(res.scene?.cam ?? {}) },
     ...(st.step ? { step: st.step } : {}), ...(sp.fx ? { fx: sp.fx } : {}), ...(sp.note ? { note: sp.note } : {}), ...(sp.say ? { say: sp.say } : {}), ...(r ? { recipe: { id: r.id, slots: { ...slots, _ground: gi }, at: { w: f.w, h: f.h, dur, bpm: f.bpm, style: st.id, i } } } : {})
   };
   const tr = sp.trans === "auto" || (sp.trans === undefined && i > 0) ? st.trans[(i - 1 + st.trans.length) % st.trans.length] : sp.trans === "cut" ? undefined : sp.trans;

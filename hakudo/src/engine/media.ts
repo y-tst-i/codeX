@@ -1,4 +1,3 @@
-import { loadPeople, people } from "./people";
 import { arrange, songAt, type Part } from "../audio/arrange";
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
 import { spectrumAt } from "../audio/analyze";
@@ -18,7 +17,6 @@ export function played(speed: Num | undefined, t: number): number {
   const n = Math.max(1, Math.ceil(t * 60)), h = t / n; let s = 0; for (let i = 0; i < n; i++) s += Math.max(0, val(speed, (i + 0.5) * h, 1)) * h; return s;
 }
 /** 素材（画像・動画・音・書体）を読み込んで持っておく所。描画と書き出しの両方から使う */
-const isActor = (l: Layer): boolean => l.type === "actor";
 export class Media {
   readonly assets = new Map<string, Asset>();
   private vids = new Map<string, VideoState>();
@@ -133,7 +131,6 @@ export class Media {
   setVideoMax(n: number): void { const v = Math.max(1920, Math.round(n)); if (v === this.vmax) return; this.vmax = v; for (const x of this.vids.values()) void x.it?.return(undefined); this.vids.clear(); }
   /** 時刻 t を描くのに要る動画のコマを用意する */
   async prepare(p: Project, t: number): Promise<void> {
-    if (!people() && (p.overlays.some(isActor) || p.scenes.some((s) => s.layers.some(isActor)))) await loadPeople();
     const jobs: Promise<void>[] = [], st = sceneStarts(p), total = p.scenes.reduce((s, x) => s + x.dur, 0);
     const visit = (ls: Layer[], tl: number, dur: number) => {
       for (const l of ls) if (l.type === "image" && l.src && this.assets.get(l.src)?.meta.kind === "video") {

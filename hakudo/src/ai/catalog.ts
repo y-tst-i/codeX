@@ -49,12 +49,14 @@ along{d,p,turn}（SVG パス d に沿って動く。p は 0→1 のキー、turn
 - shape：shape(rect ellipse polygon star burst line arrow ring arc path check cross heart bubble blob wave triangle plus pin bolt cloud scribble underline circleMark leaf drop moon hill quarter), w, h, r, n, inner, fill(null で塗らない), stroke{color,w,dash}, trim{from,to}, repeat{n,dx,dy,rot,scale,fade,gap,cols,radial}, d+vb(path), morph{to:["star","heart"],at,hold,dur,loop,colors}（別の形に変わる）
 - gen（動く背景）：gen(linear radial mesh silk rays stripes dots grid floor waves topo metaball caustic bokeh rings checker paper leak smoke speed scales terrazzo sky print tunnel ribbons), colors, speed, scale0, angle, p1, p2, p3。w,h を省くと全面
 - particles：kind(confetti dust snow sparks burst petals bubbles stars shards rain), colors, n, size, speed
+- swarm（粒が集まって文字や形になる）：to["言葉", {"text":"名前","color":"$a"}, {"shape":"heart"}, {"src":素材id,"ink":true}]（順に組み替わる）, n(粒の数 100〜6000。標準2200), w, h, colors, at(集まり始め), dur(集まる長さ), hold(形を保つ長さ), dot(round square line), beat(拍でふくらむ), scatter(終わりに散る)
 - chart：kind(bar hbar line area ring progress dots radar gauge stack picto scatter bubble combo heat funnel gantt treemap), data[{label,value,hi, v2(比べる値・大きさ), parts[…](stack heat), x,y(scatter bubble), from,to(gantt)}], series[…](系列や目盛りの名前), max, w, h, unit, hi, color, ink, fsize
 - solid（本物の3D）：kind(text sphere torus box knot coin blob ribbon gem cylinder cone capsule stack svg spring grid pill cluster), text, mat(matte gloss chrome gold glass satin toon clay holo), colors, w, h, size, tx, ty, tz, turn{y}, light
 - image：src(素材id), w, h, r, fit, kb[1,1.14], frame(none browser phone tablet polaroid card film), speed(動画の速さ。キーを打つと途中で遅く・止められる)
 - viz（音の波形）：kind(bars mirror wave circle dots blocks), w, h, n, color
 - adjust：下の全部に fx をかける
 場面：cam{x,y,zoom,rot,hand,beat,shake[{at,amt,dur}], dof(奥行きのぼけ 0〜1), focus(ピントの合う depth), dolly(めまいのような寄り)}、step(場面全体のコマ打ち。1秒のコマ数)
+奥行きのカメラ：cam に z(前へ進む px), yaw(横へ回り込む度), pitch(見下ろす度), lens(mm 標準40。小さいほど遠近が強い), horizon(水平線の高さ 0〜1) のどれかを書くと、その場面は本物の遠近で描かれる。レイヤーの z(px。正で奥、負で手前) で前後に離す。z だけなら、カメラが動く前の見た目は変わらない。lie("floor" "ceil" "left" "right") で床や壁に寝かせる。場面の air{color,amt,from,to} で奥をかすませる。文字を読ませる間は yaw・pitch を5度以内に収める
 fx：blur dirBlur zoomBlur glow shadow rgbShift glitch grain halftone riso roughen displace wave pixelate adjust duotone tint vignette scanlines posterize lens sweep paper outline mirror echo goo（amt が強さ）
 動き方：linear inOut outCubic outExpo inOutQuint outBack spring outElastic outBounce snap hold、または [x1,y1,x2,y2]
 後に書いたレイヤーほど手前に出る。

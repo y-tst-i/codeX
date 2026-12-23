@@ -68,7 +68,7 @@ export interface Fx { type: FxType; on?: boolean; [param: string]: Num | string 
 export type FxType =
   | "blur" | "dirBlur" | "zoomBlur" | "glow" | "shadow" | "rgbShift" | "glitch" | "grain" | "halftone" | "riso"
   | "roughen" | "displace" | "wave" | "pixelate" | "adjust" | "duotone" | "tint" | "vignette" | "scanlines"
-  | "posterize" | "lens" | "sweep" | "paper" | "outline" | "mirror" | "echo" | "goo" | "reflect" | "rays" | "film" | "paint";
+  | "posterize" | "lens" | "sweep" | "paper" | "outline" | "mirror" | "echo" | "goo";
 
 export interface Clip { type: "rect" | "ellipse"; x: Num; y: Num; w: Num; h: Num; r?: Num; invert?: boolean }
 
@@ -99,11 +99,11 @@ export interface LayerBase {
   z?: Num;
   /** 板の置き方。floor=床に寝かせる（下の辺が手前） ceil=天井 left・right=左右の壁 */
   lie?: "floor" | "ceil" | "left" | "right";
-  /** true なら x・y・大きさをピント面での実寸とみなす。z で奥へ置くほど、自然に小さく・水平線の近くに見える（舞台の道具や人物向き） */
+  /** true なら x・y・大きさをピント面での実寸とみなす。z で奥へ置くほど、自然に小さく・水平線の近くに見える（床に立つ物向き） */
   world?: boolean;
   /** 影・映り込み。shadow=床に伸びる影 reflect=床に映る contact=足もとの丸い影 */
   cast?: CastFx | CastFx[];
-  /** 場面の霞・灯りの受けやすさ（1 が標準、0 で受けない） */
+  /** 場面の霞の受けやすさ（1 が標準、0 で受けない） */
   haze?: number;
   blend?: Blend;
   in?: Move; out?: Move; loop?: Loop;
@@ -271,62 +271,10 @@ export interface SolidLayer extends LayerBase {
   light?: "studio" | "soft" | "rim" | "top" | "sunset"; shadow3?: boolean; fov?: number;
 }
 
-/** 人物。x,y は足もと、size は身長（px）。体は本物の人の形で、動きは骨のデータで付く */
-export interface ActorLayer extends LayerBase {
-  type: "actor";
-  who?: string;
-  /** 動き。踊りは曲の拍に合う */
-  act?: string;
-  /** 途中で動きを変える。t はこのレイヤーの頭からの秒、blend はつなぎの長さ */
-  acts?: { t: number; act: string; blend?: number }[];
-  size?: Num;
-  /** 体の向き（度）。0=正面 90=右向き -90=左向き 180=後ろ姿。省くと、歩く物は進む方を向く */
-  face?: Num;
-  /** 見下ろす(+)・見上げる(−)角度 */
-  tilt?: Num;
-  /** 頭だけの向き */
-  headY?: Num; headX?: Num;
-  /** flat=色分けと陰影 grain=粒の陰（版画・絵本風） shade=影絵（逆光） line=線画 clay=粘土 */
-  look?: "flat" | "shade" | "line" | "clay" | "grain";
-  /** 表情。省くと動きに合わせる（踊りは joy、話す時は talk、眠りは closed） */
-  feel?: "calm" | "smile" | "joy" | "sad" | "surprise" | "closed" | "talk" | "sing" | "none";
-  /** 頭の大きさ（1=実際の比率、標準 1.1。1.3 でかわいらしく） */
-  head?: number;
-  color?: Color;
-  colors?: { skin?: Color; hair?: Color; top?: Color; bottom?: Color; shoes?: Color; inner?: Color; acc?: Color };
-  /** 光の来る向き（度。0=右 90=上 180=左 270=下）、光の色、影の色、縁の光の強さ */
-  light?: Num; lit?: Color; dark?: Color; rim?: number;
-  /** 光の高さ（度）。小さいほど横から、負なら後ろから当たる */
-  lightZ?: number;
-  line?: { color: Color; w: number };
-  speed?: number; phase?: number;
-  prop?: "none" | "phone" | "umbrella" | "bag" | "mic" | "cup" | "lantern" | "book" | "flower" | "sign";
-  propColor?: Color;
-  /** 足の運びを移動の速さに合わせる（既定は合わせる） */
-  pace?: boolean;
-  /** 大勢。n 人を幅 w・奥行き d（どちらも身長が単位）に散らす */
-  crowd?: { n: number; w?: number; d?: number; seed?: number; who?: string[]; acts?: string[]; gap?: number };
-}
-
-/** 景色・建物・室内・小物の絵。色は時間帯 time で決まる */
-export interface ArtLayer extends LayerBase {
-  type: "art";
-  kind: string;
-  w?: number; h?: number;
-  time?: string;
-  seed?: number;
-  /** 明かり 0〜1。キーで灯す・消す */
-  lit?: Num;
-  /** 部品ごとの数・種類・位置（一覧に説明） */
-  n?: number; p1?: Num; p2?: number;
-  text?: string;
-  colors?: Color[];
-}
-
 export interface AdjustLayer extends LayerBase { type: "adjust" }
 
 export type Layer =
-  | TextLayer | ShapeLayer | ImageLayer | GenLayer | ParticleLayer | SwarmLayer | ChartLayer | VizLayer | SolidLayer | ActorLayer | ArtLayer | AdjustLayer;
+  | TextLayer | ShapeLayer | ImageLayer | GenLayer | ParticleLayer | SwarmLayer | ChartLayer | VizLayer | SolidLayer | AdjustLayer;
 export type LayerType = Layer["type"];
 
 export type TransType =
@@ -364,8 +312,6 @@ export interface Camera {
 }
 /** 空気の霞。奥の物ほど color に近づく。from・to はピント面を1とした遠さ */
 export interface Air { color?: Color; amt?: Num; from?: number; to?: number }
-/** 場面の灯り。近くの物を color に染める */
-export interface Lamp { x: Num; y: Num; z?: Num; color?: Color; amt?: Num; r?: Num }
 
 /** 型を組んだ時の条件。あとで組み直す時、手で直した所だけを見分けて残すために使う */
 export interface BuiltAt { w: number; h: number; dur: number; bpm: number; style: string; i: number }
@@ -380,7 +326,7 @@ export interface Scene {
   layers: Layer[];
   trans?: Transition;
   cam?: Camera;
-  air?: Air; lamps?: Lamp[];
+  air?: Air;
   fx?: Fx[];
   note?: string;
   /** 読み上げる文。1行が1つの声になる。「名前：セリフ」と書くと、その名前の声で読む */

@@ -9,10 +9,12 @@ import { media, mixer, player } from "./player";
 import { duration, P, sceneStarts, time, toast, ui, useP, useUI } from "./store";
 import { Btn, Dialog, Pick, Row, Seg, Tog } from "./ui";
 
-interface Done extends ExportResult { name: string; url?: string; label: string }
+interface Done extends ExportResult { name: string; url?: string; label: string; sec: number }
 const MIME: Record<Format, [string, string]> = { mp4: ["video/mp4", "mp4"], webm: ["video/webm", "webm"], alpha: ["video/webm", "webm"], png: ["application/zip", "zip"], gif: ["image/gif", "gif"], wav: ["audio/wav", "wav"] };
 const bytes = (n: number): string => (n > 1e9 ? (n / 1e9).toFixed(2) + " GB" : n > 1e6 ? (n / 1e6).toFixed(n > 1e7 ? 0 : 1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB");
 const wait = (s: number): string => (s < 60 ? `${Math.max(1, Math.round(s))}秒` : `${Math.floor(s / 60)}分${Math.round((s % 60) / 5) * 5}秒`);
+/** 絵を描いている部品の名前。遅い時に、画面の部品が使われているかを見分けるため */
+const gpuName = (): string => { const g = player.R?.g.gl, e = g?.getExtension("WEBGL_debug_renderer_info"), n = g && e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ""; return /swiftshader|software|basic render/i.test(n) ? "計算だけで描画" : (/ANGLE \([^,]+, ([^,(]+)/.exec(n)?.[1] ?? n).trim().slice(0, 48) || "不明"; };
 const RES: [number, string][] = [[720, "720p（軽い）"], [1080, "1080p（標準）"], [1440, "1440p"], [2160, "4K"]];
 export async function saveStill(): Promise<void> { ui({ busy: "静止画を作っています" }); try { const p = P(); await save(await still(p, media, time(), 1, "image/png"), `${safeName(p.name)}_${time().toFixed(2)}.png`); } catch (e) { const m = saveErr(e); if (m) toast(m, "bad"); } finally { ui({ busy: null }); } }
 
@@ -30,8 +32,8 @@ export default function ExportDialog() {
       if (jobs.length === 1 && canPick() && (f === "mp4" || f === "webm") && est > 4e8) { try { sink = await pickSink(`${safeName(p.name)}.${ext}`, mime, ext); } catch { return; } }
       for (let i = 0; i < jobs.length; i++) {
         const [pr, label] = jobs[i]!, t0 = Date.now(); setRun({ r: 0, note: "準備しています", i, n: jobs.length, t0 });
-        const r = await exportProject({ project: pr, media, format: f, scale: f === "gif" ? scale : res / Math.min(pr.w, pr.h), fps, blur, shutter: 180, quality: q, range, transparent: f === "alpha" || (f === "png" && tp), mix: () => mixer.mix(pr), signal: c.signal, ...(sink ? { sink } : {}), onProgress: (x, note) => setRun((o) => (o ? { ...o, r: x, note: note ?? o.note } : o)) });
-        const name = `${safeName(p.name)}${jobs.length > 1 ? "_" + label.replace(/[^\d:x×]/g, "").replace(":", "x") : ""}.${r.ext}`; out.push({ ...r, name, label, ...(r.blob ? { url: URL.createObjectURL(r.blob) } : {}) }); setDone([...out]);
+        const w0 = performance.now(), r = await exportProject({ project: pr, media, format: f, scale: f === "gif" ? scale : res / Math.min(pr.w, pr.h), fps, blur, shutter: 180, quality: q, range, transparent: f === "alpha" || (f === "png" && tp), mix: () => mixer.mix(pr), signal: c.signal, ...(sink ? { sink } : {}), onProgress: (x, note) => setRun((o) => (o ? { ...o, r: x, note: note ?? o.note } : o)) });
+        const name = `${safeName(p.name)}${jobs.length > 1 ? "_" + label.replace(/[^\d:x×]/g, "").replace(":", "x") : ""}.${r.ext}`; out.push({ ...r, name, label, sec: (performance.now() - w0) / 1000, ...(r.blob ? { url: URL.createObjectURL(r.blob) } : {}) }); setDone([...out]);
         if (r.blob && !hosted()) await save(r.blob, name);
       }
     } catch (e) { if ((e as Error).name !== "AbortError") { console.error(e); setErr(`書き出せませんでした：${(e as Error).message}`); } try { await sink?.abort(); } catch { /* 済み */ } } finally { setRun(null); ab.current = null; }
@@ -50,6 +52,6 @@ export default function ExportDialog() {
         {f === "mp4" && av && !av.avc && <p className="hint warn">このブラウザは MP4 を作れないため、WebM で書き出します。MP4 が必要な時は Chrome・Edge・Safari で開いてください。</p>}
         {vid && f !== "gif" && res > 1080 && <p className="hint">4K は1080pの約4倍の時間がかかります。</p>}</div></fieldset>
     {err && <p className="err" role="alert">{err}</p>}
-    {done.length > 0 && <div className="done">{done.map((d) => <div key={d.name}>{d.url && (d.ext === "mp4" || d.ext === "webm") ? <video src={d.url} controls playsInline style={{ aspectRatio: `${d.w}/${d.h}` }} /> : d.url && d.ext === "gif" ? <img src={d.url} alt="できた GIF" /> : null}<p><b>{d.name}</b><small>{d.w ? `${d.w}×${d.h}・` : ""}{d.codec}{d.blob ? `・${bytes(d.blob.size)}` : "・選んだ場所に保存しました"}</small>{d.note && <small>{d.note}</small>}</p>{d.blob && <Btn i="export" onClick={() => save(d.blob!, d.name).catch((e) => { const m = saveErr(e); if (m) toast(m, "bad"); })}>保存する</Btn>}</div>)}</div>}
+    {done.length > 0 && <div className="done">{done.map((d) => <div key={d.name}>{d.url && (d.ext === "mp4" || d.ext === "webm") ? <video src={d.url} controls playsInline style={{ aspectRatio: `${d.w}/${d.h}` }} /> : d.url && d.ext === "gif" ? <img src={d.url} alt="できた GIF" /> : null}<p><b>{d.name}</b><small>{d.w ? `${d.w}×${d.h}・` : ""}{d.codec}{d.blob ? `・${bytes(d.blob.size)}` : "・選んだ場所に保存しました"}</small>{d.w > 0 && <small>書き出しにかかった時間：{wait(d.sec)}（1秒に{(Math.max(1, d.dur * d.fps) / Math.max(0.1, d.sec)).toFixed(1)}コマ・{gpuName()}）</small>}{d.note && <small>{d.note}</small>}</p>{d.blob && <Btn i="export" onClick={() => save(d.blob!, d.name).catch((e) => { const m = saveErr(e); if (m) toast(m, "bad"); })}>保存する</Btn>}</div>)}</div>}
   </Dialog>;
 }

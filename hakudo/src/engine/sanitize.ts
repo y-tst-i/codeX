@@ -2,9 +2,7 @@ import { EASE_NAMES } from "./ease";
 import { FX_DEFS } from "./fx";
 import { FONTS } from "./fonts";
 import { GEN, TR } from "./glsl";
-import { ART, TIMES } from "./art";
-import "./art2";
-import { ACTS, FEELS, LOOKS, PROPS, WHO } from "./cast-list";
+
 import { MORE_CHARTS } from "./charts";
 import { uid } from "./rng";
 import type { BuiltAt, Ease, Fx, Key, Layer, Move, Narr, Num, Palette, Project, Scene, TextAnim, Transition, Music } from "./types";
@@ -31,7 +29,7 @@ export const LIGHTS = ["studio", "soft", "rim", "top", "sunset"] as const;
 export const FRAMES = ["none", "browser", "phone", "tablet", "polaroid", "card", "film"] as const;
 export const SAMPLES = ["photo", "dash", "chat", "shop", "map", "feed", "site"] as const;
 export const BLENDS = ["normal", "multiply", "screen", "overlay", "add", "softLight", "hardLight", "difference", "darken", "lighten", "colorDodge"] as const;
-export const LAYER_TYPES = ["text", "shape", "image", "gen", "particles", "swarm", "chart", "viz", "solid", "actor", "art", "adjust"] as const;
+export const LAYER_TYPES = ["text", "shape", "image", "gen", "particles", "swarm", "chart", "viz", "solid", "adjust"] as const;
 export const LIES = ["floor", "ceil", "left", "right"] as const;
 
 type Obj = Record<string, unknown>;
@@ -132,7 +130,7 @@ export class Fixer {
     const o: Obj = structuredClone(x);
     if (!LAYER_TYPES.includes(o.type as never)) {
       const ty = String(o.type ?? "");
-      if (SHAPES.includes(ty as never)) { o.shape = ty; o.type = "shape"; } else if (/video|photo|img|picture/i.test(ty)) o.type = "image"; else if (/background|bg|shader/i.test(ty)) o.type = "gen"; else if (/3d|mesh/i.test(ty)) o.type = "solid"; else if (/person|people|human|character|figure|crowd/i.test(ty)) o.type = "actor"; else if (typeof o.text === "string") o.type = "text";
+      if (SHAPES.includes(ty as never)) { o.shape = ty; o.type = "shape"; } else if (/video|photo|img|picture/i.test(ty)) o.type = "image"; else if (/background|bg|shader/i.test(ty)) o.type = "gen"; else if (/3d|mesh/i.test(ty)) o.type = "solid"; else if (typeof o.text === "string") o.type = "text";
       else { this.note(`レイヤーの種類「${ty}」は無いので外しました`); return null; }
     }
     o.id = this.id(o.id, "l");
@@ -208,16 +206,6 @@ export class Fixer {
       }
       case "viz": o.kind = this.pick(o.kind, VIZ, "bars", "波形"); for (const k of ["w", "h"]) if (o[k] !== undefined) o[k] = num(o[k], W * 0.7, 1, BIG); if (o.n !== undefined) o.n = Math.round(num(o.n, 48, 4, 256)); this.color(o, "color", true); break;
       case "solid": o.kind = this.pick(o.kind, SOLIDS, "sphere", "立体"); if (o.mat !== undefined) o.mat = this.pick(o.mat, MATS, "satin", "質感"); if (o.light !== undefined) o.light = this.pick(o.light, LIGHTS, "studio", "照明"); for (const k of ["w", "h"]) if (o[k] !== undefined) o[k] = num(o[k], S * 0.8, 4, BIG); for (const k of ["size", "tx", "ty", "tz"]) this.num(o, k, -7200, 7200); if (o.n !== undefined) o.n = Math.round(num(o.n, 4, 1, 60)); if (o.thick !== undefined) o.thick = num(o.thick, 0.32, 0.01, 3); if (o.bevel !== undefined) o.bevel = num(o.bevel, 0.05, 0, 0.5); if (o.text !== undefined) o.text = String(o.text).slice(0, 40); if (o.turn !== undefined && !isObj(o.turn)) delete o.turn; this.cols(o); break;
-      case "actor": {
-        const A = Object.keys(ACTS); o.who = this.pick(o.who, WHO, "woman", "人物"); o.act = this.pick(o.act, A, "stand", "人物の動き"); if (o.look !== undefined) o.look = this.pick(o.look, LOOKS, "flat", "人物の見せ方"); if (o.feel !== undefined) o.feel = this.pick(o.feel, FEELS, "calm", "表情"); if (o.head !== undefined) o.head = num(o.head, 1.1, 0.6, 2.5); if (o.prop !== undefined) o.prop = this.pick(o.prop, PROPS, "none", "持ち物");
-        if (o.acts !== undefined) { const L = (Array.isArray(o.acts) ? o.acts : []).filter(isObj).slice(0, 40).map((q) => ({ t: num(q.t, 0, 0, 3600), act: this.pick(q.act, A, "stand", "人物の動き"), ...(q.blend !== undefined ? { blend: num(q.blend, 0.35, 0, 5) } : {}) })).sort((a, b) => a.t - b.t); if (L.length) o.acts = L; else delete o.acts; }
-        this.num(o, "size", 8, BIG); for (const k of ["face", "tilt", "headY", "headX", "light"]) this.num(o, k, -7200, 7200); for (const k of ["color", "lit", "dark", "propColor"]) this.color(o, k); if (o.colors !== undefined) { if (isObj(o.colors)) { const c: Obj = {}; for (const k of ["skin", "hair", "top", "bottom", "shoes", "inner", "acc"]) if (o.colors[k] !== undefined) { c[k] = o.colors[k]; this.color(c, k); } o.colors = c; } else delete o.colors; }
-        for (const [k, a, b] of [["rim", 0, 4], ["lightZ", -90, 90], ["speed", 0, 10], ["phase", -100, 100]] as const) if (o[k] !== undefined) o[k] = num(o[k], k === "speed" || k === "rim" ? 1 : 0, a, b); if (o.pace !== undefined) o.pace = !!o.pace;
-        if (o.line !== undefined) { if (isObj(o.line)) { this.color(o.line, "color"); o.line.color ??= "$fg"; o.line.w = num(o.line.w, 4, 0, 60); } else delete o.line; }
-        if (o.crowd !== undefined) { const c = typeof o.crowd === "number" ? { n: o.crowd } : o.crowd; if (isObj(c)) o.crowd = { n: Math.round(num(c.n, 12, 2, 60)), ...(c.w !== undefined ? { w: num(c.w, 3, 0.2, 20) } : {}), ...(c.d !== undefined ? { d: num(c.d, 2, 0, 20) } : {}), ...(c.gap !== undefined ? { gap: num(c.gap, 0, 0, 5) } : {}), ...(c.seed !== undefined ? { seed: Math.round(num(c.seed, 1, 0, 1e9)) } : {}), ...(Array.isArray(c.who) ? { who: c.who.map((q) => this.pick(q, WHO, "woman", "人物")) } : {}), ...(Array.isArray(c.acts) ? { acts: c.acts.map((q) => this.pick(q, A, "stand", "人物の動き")) } : {}) }; else delete o.crowd; }
-        break;
-      }
-      case "art": { const k = o.kind; if (typeof k !== "string" || !ART[k]) { const hit = Object.keys(ART).find((a) => a === String(k).toLowerCase() || ART[a]!.name === k); if (hit) o.kind = hit; else { this.note(`景色の部品「${String(k)}」は無いので外しました`); return null; } } if (o.time !== undefined) o.time = this.pick(o.time, TIMES, "day", "時間帯"); for (const q of ["w", "h"]) if (o[q] !== undefined) o[q] = num(o[q], W, 2, BIG); if (o.seed !== undefined) o.seed = Math.round(num(o.seed, 1, 0, 1e6)); this.num(o, "lit", 0, 1); this.num(o, "p1", -100, 100); if (o.p2 !== undefined) o.p2 = num(o.p2, 1, -100, 100); if (o.n !== undefined) o.n = num(o.n, 1, 0, 400); if (o.text !== undefined) o.text = String(o.text).slice(0, 80); this.cols(o); break; }
       case "adjust": o.fx ??= [{ type: "adjust" }]; break;
     }
     return o as unknown as Layer;
@@ -245,7 +233,6 @@ export class Fixer {
     const t = this.trans(x.trans ?? x.transition); if (t && t.type !== "cut") s.trans = t;
     if (isObj(x.cam)) { const c: Obj = structuredClone(x.cam); for (const k of ["x", "y"]) this.num(c, k, -1e5, 1e5); this.num(c, "zoom", 0.05, 30); this.num(c, "rot", -7200, 7200); this.num(c, "focus", 0, 5); this.num(c, "dof", 0, 20); this.num(c, "dolly", -5, 20); for (const k of ["hand", "beat"]) if (c[k] !== undefined) c[k] = num(c[k], 0, 0, 10); if (c.shake !== undefined) c.shake = (Array.isArray(c.shake) ? c.shake : []).filter(isObj).map((q) => ({ at: num(q.at, 0, -3600, 3600), amt: num(q.amt, 1, 0, 10), dur: num(q.dur, 0.45, 0.05, 10) })); for (const [k, a, b] of [["z", -20000, 60000], ["yaw", -89, 89], ["pitch", -89, 89], ["lens", 3, 400]] as const) this.num(c, k, a, b); this.num(c, "horizon", -1, 2); s.cam = c as Scene["cam"]; }
     if (x.air !== undefined) { const a = x.air; if (isObj(a)) { const q: Obj = { color: a.color, amt: a.amt }; if (q.color === undefined) delete q.color; else this.color(q, "color"); if (q.amt === undefined) delete q.amt; else this.num(q, "amt", 0, 1); for (const k of ["from", "to"]) if (a[k] !== undefined) q[k] = num(a[k], k === "from" ? 1 : 4, 0, 60); s.air = q as Scene["air"]; } }
-    if (Array.isArray(x.lamps)) { const L = x.lamps.filter(isObj).slice(0, 4).map((q) => { const o: Obj = structuredClone(q); for (const k of ["x", "y", "z"]) this.num(o, k, -1e5, 1e5); this.num(o, "r", 1, 1e5); this.num(o, "amt", 0, 3); this.color(o, "color"); o.x ??= W / 2; o.y ??= H / 2; return o; }); if (L.length) s.lamps = L as unknown as Scene["lamps"]; }
     if (x.step !== undefined && x.step !== null) s.step = num(x.step, 12, 1, 60);
     if (x.fx !== undefined) { const f = this.fx(x.fx); if (f.length) s.fx = f; }
     if (isObj(x.recipe) && typeof x.recipe.id === "string") { const a = x.recipe.at; s.recipe = { id: x.recipe.id, slots: isObj(x.recipe.slots) ? (plain(x.recipe.slots) as Record<string, unknown>) : {}, ...(isObj(a) && [a.w, a.h, a.dur, a.bpm, a.i].every((v) => typeof v === "number" && Number.isFinite(v)) && typeof a.style === "string" ? { at: { w: a.w, h: a.h, dur: a.dur, bpm: a.bpm, i: a.i, style: a.style } as BuiltAt } : {}) }; }

@@ -15,10 +15,6 @@ export const FX_DEFS: Record<FxType, FxDef> = {
   glow: { label: "発光", group: "ぼかし・光", params: [N("amt", "強さ", 0.7, 0, 3), N("r", "広がり", 42, 2, 200, 1), N("thr", "しきい値", 0.55, 0, 1), C("color", "色", "$a"), N("tk", "色の混ぜ具合", 0, 0, 1)] },
   shadow: { label: "影", group: "ぼかし・光", layerOnly: true, params: [C("color", "色", "#000000/0.35"), N("r", "ぼけ", 30, 0, 160, 1), N("x", "X", 0, -200, 200, 1), N("y", "Y", 18, -200, 200, 1)] },
   sweep: { label: "光沢の帯", group: "ぼかし・光", layerOnly: true, params: [N("pos", "位置", 0.5, 0, 1), N("w", "幅", 0.12, 0.02, 0.6), N("angle", "角度", 20, -90, 90, 1), N("amt", "強さ", 0.7, 0, 2), C("color", "色", "#ffffff")] },
-  rays: { label: "光の筋", group: "ぼかし・光", params: [N("amt", "強さ", 0.8, 0, 3), N("cx", "光の中心X", 0.5, -0.5, 1.5), N("cy", "光の中心Y", 0.3, -0.5, 1.5), N("len", "長さ", 0.5, 0.05, 1), N("thr", "しきい値", 0.6, 0, 1), C("color", "色", "#ffffff")] },
-  film: { label: "映画の仕上げ", group: "ぼかし・光", params: [N("hal", "光のにじみ", 0.7, 0, 2), N("tone", "色の寄せ", 0.7, 0, 2), N("ct", "締まり", 0.25, 0, 1), N("r", "にじみの広さ", 26, 4, 120, 1)] },
-  reflect: { label: "床・水面の映り込み", group: "質感", params: [N("y", "境目の高さ", 0.7, 0, 1), N("amt", "強さ", 0.6, 0, 1), N("ripple", "ゆらぎ", 0.6, 0, 4), N("fade", "手前で消える速さ", 0.5, 0, 3), N("speed", "速さ", 1, 0, 6)] },
-  paint: { label: "筆の跡", group: "質感", params: [N("r", "筆の太さ", 7, 1, 24, 0.5), N("amt", "強さ", 1, 0, 1)] },
   adjust: { label: "色調補正", group: "色", params: [N("ex", "露出", 0, -2, 2), N("br", "明るさ", 0, -0.5, 0.5), N("ct", "コントラスト", 1.08, 0.3, 2), N("sa", "彩度", 1, 0, 2.5), N("hu", "色相", 0, -180, 180, 1), N("tp", "色温度", 0, -1, 1)] },
   duotone: { label: "2色刷り", group: "色", params: [C("dark", "暗い所", "$fg"), C("light", "明るい所", "$bg"), C("mid", "中間", ""), N("mix", "混ぜ具合", 1, 0, 1)] },
   tint: { label: "色かぶせ", group: "色", params: [C("color", "色", "$a"), N("amt", "強さ", 0.5, 0, 1)] },
@@ -89,10 +85,6 @@ export function applyFx(g: GL, src: Target, f: Fx, pal: Palette, t: number, s: n
     case "shadow": { const c = col("color"), b = gaussian(g, src.tex, W, H, Math.max(0.5, P("r") * s)); const o = g.target(W, H); g.draw("fx:shadow", o, { A: src.tex, B: b.tex, col: [...gl3(c), c[3]], off: [(P("x") * s) / W, (-P("y") * s) / H] }); g.free(src, b); return o; }
     case "outline": { const c = col("color"); return P("w") * s < 0.3 ? src : run("outline", { col: [...gl3(c), c[3]], w: P("w") * s }); }
     case "sweep": return run("sweep", { pos: P("pos"), w: P("w"), an: P("angle") * D, amt: P("amt"), col: gl3(col("color")) });
-    case "rays": return P("amt") < 0.01 ? src : run("rays", { ce: [P("cx"), 1 - P("cy")], amt: P("amt"), len: P("len"), thr: P("thr"), col: gl3(col("color")) });
-    case "film": { const br = g.target(W, H); g.draw("fx:bright", br, { A: src.tex, thr: 0.62 }); const b = gaussian(g, br.tex, W, H, P("r") * 0.45 * s), h = gaussian(g, br.tex, W, H, P("r") * 1.9 * s), o = g.target(W, H); g.draw("fx:film", o, { A: src.tex, B: b.tex, C: h.tex, hal: P("hal"), ton: P("tone"), cts: P("ct") }); g.free(src, br, b, h); return o; }
-    case "reflect": return P("amt") < 0.01 ? src : run("reflect", { y0: 1 - P("y"), amt: P("amt"), rip: P("ripple"), fade: P("fade"), sp: P("speed"), sc: s });
-    case "paint": return P("r") * s < 0.6 ? src : run("paint", { r: P("r") * s, amt: P("amt") });
     case "adjust": return run("adjust", { ex: P("ex"), br: P("br"), ct: P("ct"), sa: P("sa"), hu: P("hu") * D, tp: P("tp") });
     case "duotone": { const m = f.mid as string; return run("duotone", { dk: gl3(col("dark")), lt: gl3(col("light")), md: m ? gl3(resolve(m, pal)) : [0, 0, 0], useM: m ? 1 : 0, mixk: P("mix") }); }
     case "tint": return run("tint", { col: gl3(col("color")), amt: P("amt") });
