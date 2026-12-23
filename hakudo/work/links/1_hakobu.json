@@ -88,13 +88,49 @@
 "tag": "pan",
 "type": "shape",
 "shape": "rect",
-"x": 1452,
-"y": 620,
+"x": 1457.56,
+"y": 634.28,
 "w": 168,
 "h": 141,
 "r": 24,
 "rot": -6,
-"fill": "$c",
+"fill": "#e88a12",
+"in": {
+"type": "pop",
+"dur": 0.6,
+"delay": 0.35
+}
+},
+{
+"id": "pan5",
+"tag": "pan",
+"type": "shape",
+"shape": "rect",
+"x": 1451.58,
+"y": 615.99,
+"w": 168,
+"h": 141,
+"r": 24,
+"rot": -6,
+"fill": "#ffc414",
+"in": {
+"type": "pop",
+"dur": 0.6,
+"delay": 0.35
+}
+},
+{
+"id": "pan6",
+"tag": "pan",
+"type": "shape",
+"shape": "rect",
+"x": 1434.35,
+"y": 593.48,
+"w": 100.8,
+"h": 33.6,
+"r": 16.8,
+"rot": -6,
+"fill": "#fff0a6",
 "in": {
 "type": "pop",
 "dur": 0.6,

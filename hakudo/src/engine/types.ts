@@ -107,6 +107,8 @@ export interface LayerBase {
   cast?: CastFx | CastFx[];
   /** 場面の霞の受けやすさ（1 が標準、0 で受けない） */
   haze?: number;
+  /** 奥行きのぼけの受けやすさ（1 が標準、0 ならいつもはっきり） */
+  dof?: number;
   blend?: Blend;
   in?: Move; out?: Move; loop?: Loop;
   fx?: Fx[];
@@ -334,7 +336,7 @@ export interface Camera {
 export interface Air { color?: Color; amt?: Num; from?: number; to?: number }
 
 /** 型を組んだ時の条件。あとで組み直す時、手で直した所だけを見分けて残すために使う */
-export interface BuiltAt { w: number; h: number; dur: number; bpm: number; style: string; i: number }
+export interface BuiltAt { w: number; h: number; dur: number; bpm: number; style: string; i: number; /** 奥行きのカメラ付きで組んだか */ deep?: boolean }
 
 export interface Scene {
   id: string;

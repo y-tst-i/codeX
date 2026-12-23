@@ -361,9 +361,11 @@ export class Renderer {
     // 場面のつなぎ。残る物は両方の場面から外しておき、最後に1つだけ描く
     const acts = linksAt(p, st, T), wide = acts.find((a) => a.kind === "fill"), skip = new Map<number, Set<string>>(), off = (i: number, ls: Layer[]) => { const s = skip.get(i) ?? new Set<string>(); for (const l of ls) s.add(l.id); skip.set(i, s); };
     const over = new Map<string, { i: number; ls: Layer[]; al: number }>();
+    // 前の場面の字や絵は、次の地が見えてくるのに合わせて消す（先に消すと、残る物だけがぽつんと映る）
+    const gone = (a: Act): number => { const tr = p.scenes[a.i]!.trans; if (a.kind === "fill" || !tr || tr.type === "cut") return smooth(0, 0.4, a.k); const d = Math.min(tr.dur ?? 0.6, p.scenes[a.i]!.dur + p.scenes[a.i - 1]!.dur); return smooth(0.22, 0.72, ease(tr.ease ?? "inOut", clamp((T - st[a.i]! + d * (tr.lead ?? 0)) / d))); };
     for (const a of acts) {
       off(a.i - 1, a.from); off(a.i, a.to); const x = above(p.scenes[a.i - 1]!, a.from), y = a.kind === "fill" ? [] : above(p.scenes[a.i]!, a.to);
-      if (x.length) { off(a.i - 1, x); const o0 = over.get("a" + a.i); if (!o0 || o0.ls.length < x.length) over.set("a" + a.i, { i: a.i - 1, ls: x, al: 1 - smooth(0, 0.4, a.k) }); }
+      if (x.length) { off(a.i - 1, x); const o0 = over.get("a" + a.i); if (!o0 || o0.ls.length < x.length) over.set("a" + a.i, { i: a.i - 1, ls: x, al: 1 - gone(a) }); }
       if (y.length) { off(a.i, y); const o0 = over.get("b" + a.i); if (!o0 || o0.ls.length < y.length) over.set("b" + a.i, { i: a.i, ls: y, al: T >= st[a.i]! ? 1 : 0 }); }
     }
     if (wide) out = this.scene(p, wide.i - 1, T - st[wide.i - 1]!, T, env, o, skip.get(wide.i - 1));
@@ -493,7 +495,7 @@ export class Renderer {
     if (stage && !l.lie) { const q = pl.w * Math.max(1e-3, val(cam?.focus, tc, 1)); if (q < 0.34) { alpha *= clamp((q - 0.1) / 0.24); if (alpha <= 0.001) return out; } }
     if (cam?.dof !== undefined && dep !== 0 && !l.lie) {
       const f = val(cam.focus, tc, 1), k = Math.max(0, val(cam.dof, tc, 0)) * Math.min(p.w, p.h) * 0.02;
-      m.blur += (stage ? Math.min(2.2, Math.abs(1 / Math.max(0.2, pl.w) - f)) * 1.3 : Math.abs(dep - f)) * k;
+      m.blur += (stage ? Math.min(2.2, Math.abs(1 / Math.max(0.2, pl.w) - f)) * 1.3 : Math.abs(dep - f)) * k * (l.dof ?? 1);
     }
     const rx = stage ? 0 : val(l.rx, tk, 0) + m.rx, ry = stage ? 0 : val(l.ry, tk, 0) + m.ry;
     const blend = l.blend ?? "normal", mood = dep === 0 ? null : this.mood(c, l, pl);

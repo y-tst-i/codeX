@@ -35,7 +35,7 @@ def soon(s):   # 数字は、すぐに決まって止まる
 soon(p['scenes'][1])
 # 赤い日は残り、紺の画面のまん中で、値段の後ろの丸になる
 a,b=p['scenes']; sun=next(l for l in a['layers'] if l.get('shape')=='ellipse'); sun['tag']='hi'; b['trans'].update(dur=0.8,lead=0.5); at=next(i for i,l in enumerate(b['layers']) if l['type']=='text')
-b['layers'].insert(at,{"id":"hi2","tag":"hi","type":"shape","shape":"ellipse","x":960,"y":545,"w":800,"h":800,"fill":sun['fill']}); b['link']=[{"from":"hi","to":"hi","dur":0.75,"lead":0.5}]
+b['layers'].insert(at,{"id":"hi2","tag":"hi","type":"shape","shape":"ellipse","x":960,"y":545,"w":800,"h":800,"haze":0,"fill":sun['fill']}); b['link']=[{"from":"hi","to":"hi","dur":0.75,"lead":0.5}]
 for l in b['layers']:
     if l['type']=='text' and l.get('count'): l['color']='#fff3e6'; l['shadow']={"color":"#5a120c/0.5","blur":26}
 save('h_yado',p)
@@ -51,7 +51,7 @@ TX,TY,S=1452,632,670; D1,D2,D3=1.05,1.5,4.0
 def toast(x,y,s,rot):   # 版が少しずれて重なる印刷のように、赤い版をずらして敷く
     P=lambda i,d,f,dx=0,dy=0: {"id":i,"tag":"pan","type":"shape","shape":"path","d":d,"vb":[100,100],"x":x+dx,"y":y+dy,"w":s,"h":s,"rot":rot,"fill":f}
     B=lambda i,dx,dy,**q: {"id":i,"tag":"pan","type":"shape","shape":"rect","x":x+dx*s,"y":y+dy*s,"w":s*0.25,"h":s*0.21,"r":s*0.036,"rot":rot,**q}
-    return [P("pan1",CR,"$a",s*0.03,s*0.024),P("pan2",CR,"#ff9d1f"),P("pan3",CB,"#fff3d8"),B("pan4",0,0.03,fill="$c"),B("pan5",0.0105,0.039,fill=None,stroke={"color":"$a","w":s*0.009})]
+    return [P("pan1",CR,"$a",s*0.03,s*0.024),P("pan2",CR,"#ff9d1f"),P("pan3",CB,"#fff3d8"),B("pan4",0.006,0.052,fill="#e88a12"),B("pan5",0,0.024,fill="#ffc414"),B("pan6",-0.022,-0.012,fill="#fff0a6",w=s*0.15,h=s*0.05,r=s*0.025)]
 ST="M50 100 C22 84 78 66 50 48 C24 32 76 16 50 0"
 def steam(x,y,h,d,**o): return {"type":"shape","shape":"path","d":ST,"vb":[100,100],"x":x,"y":y,"w":h*0.62,"h":h,"fill":None,"stroke":{"color":"$b","w":27},**o}
 SM=[(TX-128,232,150,0.0),(TX,206,176,0.1),(TX+128,232,150,0.2)]
@@ -60,15 +60,25 @@ def rise(l,d):   # 湯気は、粒が形になった後から、ゆれながら�
     y=l['y']; return {**l,"y":[{"t":0,"v":y,"e":"hold"},{"t":0.32,"v":y,"e":"inQuad"},{"t":1.3,"v":y-70}],"sx":[{"t":0,"v":1,"e":"hold"},{"t":0.32,"v":1,"e":"inOut"},{"t":0.62,"v":0.62,"e":"inOut"},{"t":0.95,"v":1.1}]}
 hop=lambda ph: {"type":"hop","amt":0.6,"speed":2.35,"phase":ph}
 full=comp('bread0',{"style":"riso","bpm":120,"song":None,"scenes":[
- {"recipe":"title","dur":D1,"ground":0,"slots":{"kicker":"4月11日（日）オープン","title":"駅前に、\n*パン屋*ができます。","sub":"改札を出て、歩いて2分。","hero":"none","v":"0"},"tune":{"add":toast(TX,TY,S,-6)}},
- {"dur":D2,"bg":"$b","trans":{"type":"print","dur":0.35,"lead":0.5,"dir":"l"},"layers":[T("朝7時、",140,540,132,"#f5f0e4",0.12,ax=0,ay=0.5,align="left"),T("焼きたて。",1800,540,124,"$c",0.35,ax=1,ay=0.5,align="right")],"link":[{"from":"pan","at":{"x":960,"y":560,"scale":1.07,"rot":8},"loop":{"type":"beat"},"dur":0.75}]},
+ {"recipe":"title","deep":False,"dur":D1,"ground":0,"slots":{"kicker":"4月11日（日）オープン","title":"駅前に、\n*パン屋*ができます。","sub":"改札を出て、歩いて2分。","hero":"none","v":"0"},"tune":{"add":toast(TX,TY,S,-6)}},
+ {"dur":D2,"bg":"$b","trans":{"type":"print","dur":0.35,"lead":0.5,"dir":"l"},"layers":[T("朝7時、",120,540,126,"#f5f0e4",0.12,ax=0,ay=0.5,align="left"),T("焼きたて。",1836,540,108,"$c",0.35,ax=1,ay=0.5,align="right")],"link":[{"from":"pan","at":{"x":960,"y":560,"scale":1.07,"rot":8},"loop":{"type":"beat"},"dur":0.75}]},
  {"dur":D3,"bg":"$c","trans":{"type":"print","dur":0.35,"lead":0.5,"dir":"u"},"layers":[T("駅前ベーカリー",960,250,190,"$b",0.05)],"link":[{"from":"pan","at":{"x":960,"y":740,"scale":0.64,"rot":0},"loop":hop(0)},{"from":"pan","to":"pan_l","at":{"x":430,"y":740,"scale":0.64,"rot":-6},"loop":hop(0.1)},{"from":"pan","to":"pan_r","at":{"x":1490,"y":740,"scale":0.64,"rot":6},"loop":hop(0.2)}]}]})
 sc,s2,s3=full['scenes']; pan=[l for l in sc['layers'] if l.get('tag')=='pan']
 for l in sc['layers']:
     if l.get('tag')!='pan': l['y']-=10; l['x']+=44
 sc['layers']=[*[rise(steam(*q),q[3]) for q in SM],*[still(l) for l in sc['layers']]]
 s2['layers']=[{"type":"gen","gen":"dots","colors":["$b","#1b38a6"],"depth":0,"opacity":0.7},*[l for l in s2['layers'] if l['type']!='gen']]; s3['layers']=[l for l in s3['layers'] if l['type']!='gen']
-for x in full['scenes']: x['cam']={}
+sc['cam']={}
+# 青い画面と黄色い画面は、奥行きのカメラで回り込む。パンは手前、字は少し奥、網点は奥の壁
+K3=lambda *k: [{"t":t,"v":v,"e":e} for t,v,e in k]
+s2['layers'][0].pop('depth'); s2['layers'][0].update(z=900,w=1920*2.6,h=1080*2.6,scale0=1/2.6)
+s2['cam']={"zoom":1,"dof":0.35,"yaw":K3((0,16,"outCubic"),(0.9,3,"linear"),(1.6,-2,"linear")),"pitch":K3((0,5,"outCubic"),(0.9,0,"linear"))}
+s3['cam']={"zoom":1,"yaw":K3((0,-18,"outCubic"),(1.0,-4,"linear"),(3.0,4,"linear")),"pitch":K3((0,6,"outCubic"),(1.0,1,"linear"))}
+for x,za,zt in ((s2,-190,140),(s3,-150,170)):
+    ids={l['id'] for l in x['layers'] if l.get('tag','').startswith('pan')}
+    for l in x['layers']:
+        if l['type']=='text': l['z']=zt
+        elif l.get('id') in ids and l.get('parent') not in ids: l['z']=za+(70 if l.get('tag') in ('pan_l','pan_r') else 0)
 base={k:full[k] for k in ('hakudo','w','h','fps','palette','fonts','finish')}
 save('bread',{**base,"name":"駅前ベーカリー","scenes":full['scenes'],"overlays":[],"audio":{"bpm":120,"sfx":[],"voice":[]}})
 # 粒の元：1つ目の場面の部品を、背景を抜いて分ける。紙の地も1枚

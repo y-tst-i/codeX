@@ -126,6 +126,8 @@ export function addBlankScene(): void { const p = P(), sc: Scene = { id: uid("s"
 export function moveScene(from: number, to: number): void { if (from === to) return; edit("場面を並べ替え", (p) => { const [s] = p.scenes.splice(from, 1); p.scenes.splice(to, 0, s!); if (p.scenes[0]) delete p.scenes[0].trans; }); }
 const put = (label: string, i: number, r: { scene: Scene; sfx: SfxCue[] | null } | null, tag?: string): void => { if (r) edit(label, (p) => { p.scenes[i] = r.scene; if (r.sfx) p.audio.sfx = [...p.audio.sfx.filter((c) => c.sc !== r.scene.id), ...r.sfx]; }, tag); };
 export const setSceneDur = (i: number, dur: number): void => put("場面の長さ", i, retimeScene(P(), i, Math.max(0.2, dur)));
+/** 型の場面の、奥行きのカメラを入れる・外す（手直しは残す） */
+export const setDeep = (i: number, deep: boolean): void => { const p = P(), s = p.scenes[i]; if (s) put("奥行きのカメラ", i, rebuildKeep(p, s, i, { deep })); };
 export const setSlots = (i: number, slots: Record<string, unknown>, tag?: string): void => { const p = P(), s = p.scenes[i]; if (s) put("場面の中身", i, rebuildKeep(p, s, i, { slots }), tag); };
 /** 再生位置で場面を2つに分ける */
 export function splitScene(): void {

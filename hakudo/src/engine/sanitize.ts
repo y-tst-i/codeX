@@ -145,7 +145,7 @@ export class Fixer {
     this.num(o, "opacity", 0, 1);
     if (o.depth !== undefined) o.depth = num(o.depth, 1, 0, 5);
     if (Array.isArray(o.z) || isObj(o.z) || o.z !== undefined) this.num(o, "z", -20000, 60000);
-    if (o.lie !== undefined) { if (o.lie === "wall" || o.lie === null) delete o.lie; else o.lie = this.pick(o.lie, LIES, "floor", "置き方"); } if (o.world !== undefined) o.world = !!o.world; if (o.haze !== undefined) o.haze = num(o.haze, 1, 0, 4);
+    if (o.lie !== undefined) { if (o.lie === "wall" || o.lie === null) delete o.lie; else o.lie = this.pick(o.lie, LIES, "floor", "置き方"); } if (o.world !== undefined) o.world = !!o.world; if (o.haze !== undefined) o.haze = num(o.haze, 1, 0, 4); if (o.dof !== undefined) o.dof = num(o.dof, 1, 0, 4);
     if (o.cast !== undefined) { const c = (Array.isArray(o.cast) ? o.cast : [o.cast]).map((q) => (typeof q === "string" ? { type: q } : q)).filter(isObj).slice(0, 3).map((q) => { const r: Obj = { type: this.pick(q.type, ["shadow", "reflect", "contact"] as const, "shadow", "影") }; for (const [k, a, b] of [["len", -6, 6], ["skew", -6, 6], ["alpha", 0, 1], ["blur", 0, 200], ["y", -4000, 4000]] as const) if (q[k] !== undefined) r[k] = num(q[k], 0, a, b); if (q.color !== undefined) { r.color = q.color; this.color(r, "color"); } return r; }); if (c.length) o.cast = c; else delete o.cast; }
     if (o.blend !== undefined) o.blend = this.pick(o.blend, BLENDS, "normal", "重ね方");
     for (const k of ["in", "out"]) if (o[k] !== undefined) { const m = this.move(o[k]); if (m) o[k] = m; else delete o[k]; }
@@ -164,6 +164,7 @@ export class Fixer {
         o.text = String(o.text ?? "").slice(0, 2000);
         if (o.font !== undefined && typeof o.font !== "string") delete o.font;
         if (typeof o.font === "string" && !o.font.startsWith("$") && !o.font.startsWith("Hk ") && !FONTS.some((f) => f.family === o.font)) { this.note(`書体「${o.font}」は無いので本文の書体にしました`); o.font = "$body"; }
+        if (o.fit !== undefined) o.fit = !!o.fit;
         if (o.weight === "bold") o.weight = 700; this.num(o, "weight", 100, 900);
         if (o.tloop !== undefined) { const q = typeof o.tloop === "string" ? { type: o.tloop } : o.tloop; if (isObj(q)) o.tloop = { type: this.pick(q.type, TEXT_LOOPS, "wave", "続く文字の動き"), ...(q.amt != null ? { amt: num(q.amt, 1, -10, 10) } : {}), ...(q.speed != null ? { speed: num(q.speed, 1, -10, 10) } : {}), ...(q.gap != null ? { gap: num(q.gap, 0.1, 0, 10) } : {}) }; else delete o.tloop; }
         if (o.curve !== undefined) { const q = typeof o.curve === "string" ? { type: o.curve } : o.curve; if (isObj(q)) { q.type = this.pick(q.type, CURVES, "arc", "文字の線"); this.num(q, "amt", -10, 10); this.num(q, "off", -100, 100); for (const [k, a, b] of [["r", 1, BIG], ["n", 0.1, 40], ["speed", -40, 40]] as const) if (q[k] !== undefined) q[k] = num(q[k], 1, a, b); if (q.type === "path" && (typeof q.d !== "string" || !/^\s*[Mm]/.test(q.d))) q.type = "arc"; if (q.fill !== undefined) q.fill = !!q.fill; o.curve = q; } else delete o.curve; }
@@ -241,7 +242,7 @@ export class Fixer {
     if (x.air !== undefined) { const a = x.air; if (isObj(a)) { const q: Obj = { color: a.color, amt: a.amt }; if (q.color === undefined) delete q.color; else this.color(q, "color"); if (q.amt === undefined) delete q.amt; else this.num(q, "amt", 0, 1); for (const k of ["from", "to"]) if (a[k] !== undefined) q[k] = num(a[k], k === "from" ? 1 : 4, 0, 60); s.air = q as Scene["air"]; } }
     if (x.step !== undefined && x.step !== null) s.step = num(x.step, 12, 1, 60);
     if (x.fx !== undefined) { const f = this.fx(x.fx); if (f.length) s.fx = f; }
-    if (isObj(x.recipe) && typeof x.recipe.id === "string") { const a = x.recipe.at; s.recipe = { id: x.recipe.id, slots: isObj(x.recipe.slots) ? (plain(x.recipe.slots) as Record<string, unknown>) : {}, ...(isObj(a) && [a.w, a.h, a.dur, a.bpm, a.i].every((v) => typeof v === "number" && Number.isFinite(v)) && typeof a.style === "string" ? { at: { w: a.w, h: a.h, dur: a.dur, bpm: a.bpm, i: a.i, style: a.style } as BuiltAt } : {}) }; }
+    if (isObj(x.recipe) && typeof x.recipe.id === "string") { const a = x.recipe.at; s.recipe = { id: x.recipe.id, slots: isObj(x.recipe.slots) ? (plain(x.recipe.slots) as Record<string, unknown>) : {}, ...(isObj(a) && [a.w, a.h, a.dur, a.bpm, a.i].every((v) => typeof v === "number" && Number.isFinite(v)) && typeof a.style === "string" ? { at: { w: a.w, h: a.h, dur: a.dur, bpm: a.bpm, i: a.i, style: a.style, ...(a.deep === true ? { deep: true } : {}) } as BuiltAt } : {}) }; }
     return s;
   }
 }

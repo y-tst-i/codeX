@@ -1,0 +1,84 @@
+{
+ "name": "奥行きの見本",
+ "style": "kami",
+ "bpm": 112,
+ "song": null,
+ "scenes": [
+  {
+   "recipe": "title",
+   "beats": 8,
+   "ground": 0,
+   "slots": {
+    "kicker": "都心から30分",
+    "title": "週末だけの、\n畑つきの家。",
+    "sub": "",
+    "hero": "1",
+    "v": "0"
+   }
+  },
+  {
+   "recipe": "cards",
+   "beats": 14,
+   "ground": 1,
+   "slots": {
+    "title": "週末の過ごし方",
+    "items": [
+     "育てる：季節の野菜を、自分の手で",
+     "泊まる：畑のとなりの、小さな家",
+     "通う：思い立ったら、片道30分"
+    ]
+   }
+  },
+  {
+   "recipe": "list",
+   "beats": 13,
+   "ground": 2,
+   "slots": {
+    "title": "手ぶらで、\n始められる",
+    "items": [
+     "道具は、ぜんぶ貸し出し",
+     "平日の水やりは、おまかせ",
+     "採れた野菜は、家まで配送"
+    ]
+   }
+  },
+  {
+   "recipe": "chart",
+   "beats": 12,
+   "ground": 0,
+   "slots": {
+    "title": "借りる人は、3年で4倍",
+    "kind": "bar",
+    "data": [
+     {
+      "label": "1年目",
+      "value": 45
+     },
+     {
+      "label": "2年目",
+      "value": 98
+     },
+     {
+      "label": "3年目",
+      "value": 180,
+      "hi": true
+     }
+    ],
+    "unit": "組",
+    "note": ""
+   }
+  },
+  {
+   "recipe": "number",
+   "beats": 8,
+   "ground": 1,
+   "slots": {
+    "label": "春の区画、のこり",
+    "value": 12,
+    "unit": "組",
+    "note": "受付は、3月20日まで",
+    "dec": 0
+   }
+  }
+ ]
+}

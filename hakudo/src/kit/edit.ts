@@ -14,11 +14,11 @@ const eq = (a: unknown, b: unknown): boolean => {
   for (const q of k) if (!eq(x[q], y[q])) return false;
   return true;
 };
-const GEOM = new Set(["x", "y", "w", "h", "width", "height", "size", "clip"]);
+const GEOM = new Set(["x", "y", "w", "h", "width", "height", "size", "clip", "z", "depth", "shadow", "tag"]);
 
 /** 3方向のまとめ直し。base=組んだ時の姿、mine=いまの姿（手直しあり）、next=新しい条件で組んだ姿 */
-function merge3<T extends { id: string }>(base: T[], mine: T[], next: T[], conv: (x: T) => T): T[] {
-  const B = new Map(base.map((x) => [x.id, x as Obj])), M = new Map(mine.map((x) => [x.id, x as Obj])), same = base.length === next.length;
+function merge3<T extends { id: string }>(base: T[], mine: T[], next: T[], conv: (x: T) => T, same = base.length === next.length): T[] {
+  const B = new Map(base.map((x) => [x.id, x as Obj])), M = new Map(mine.map((x) => [x.id, x as Obj]));
   const strip = (o: Obj) => Object.fromEntries(Object.entries(o).filter(([k]) => !GEOM.has(k)));
   let out = next.filter((n) => !(B.has(n.id) && !M.has(n.id))).map((n) => {
     const b = B.get(n.id), m0 = M.get(n.id), N = n as Obj;
@@ -42,13 +42,15 @@ export function rebuildKeep(p: Project, sc: Scene, i: number, over: Over = {}): 
   const at = sc.recipe?.at, base = rebuildScene(p, sc, i, {}, true);
   const next = rebuildScene(p, sc, i, { w: p.w, h: p.h, style: p.style, dur: sc.dur, bpm: p.audio.bpm, i, ...over });
   if (!base || !next) return null;
+  // 奥行きの入・切だけなら、部品は1対1で同じ物
+  const turn = over.deep !== undefined && over.deep !== (at?.deep === true) && !over.slots && !over.style;
   const mineSfx = p.audio.sfx.filter((c) => c.sc === sc.id);
   if (!at) return next;
   const W = over.w ?? p.w, H = over.h ?? p.h, conv = <T>(l: T): T => (W === at.w && H === at.h ? l : reframeLayer(l as unknown as Layer, at.w, at.h, W, H) as unknown as T);
   const s: Obj = { ...next.scene }, b = base.scene as unknown as Obj, m = sc as unknown as Obj;
-  for (const k of ["bg", "cam", "fx", "name", "note", "say"]) if (!eq(b[k], m[k])) { if (m[k] === undefined) delete s[k]; else s[k] = m[k]; }
+  for (const k of ["bg", "cam", "air", "fx", "name", "note", "say"]) if (!eq(b[k], m[k])) { if (m[k] === undefined) delete s[k]; else s[k] = m[k]; }
   if (!over.style || over.style === at.style) { if (sc.trans) s.trans = sc.trans; else delete s.trans; }
-  s.layers = merge3(base.scene.layers, sc.layers, next.scene.layers, conv);
+  s.layers = merge3(base.scene.layers, sc.layers, next.scene.layers, conv, ...(turn ? [true] : []));
   return { scene: s as unknown as Scene, sfx: merge3(base.sfx, mineSfx, next.sfx, (x) => x) };
 }
 
