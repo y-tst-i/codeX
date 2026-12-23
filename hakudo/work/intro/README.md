@@ -19,7 +19,7 @@
 bash work/intro/build.sh 作業用フォルダ
 ```
 
-`clips.py` が札の中で動く4本、`wall.txt` が壁に並べる札（見本21本の実際の画面）、`music.py` が曲の並べ替え、`main.py` が本編、`seams.py` が切り替わりの連続コマを作る。
+`clips.py` が札の中で動く4本、`wall.txt` が壁に並べる札（見本18本の実際の画面）、`music.py` が曲の並べ替え、`main.py` が本編、`seams.py` が切り替わりの連続コマを作る。
 
 ## 道具に足りなくて妥協した所
 
