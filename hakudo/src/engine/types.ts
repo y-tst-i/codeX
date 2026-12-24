@@ -360,8 +360,8 @@ export interface Scene {
   note?: string;
   /** 見せ場の主役。of=絵の名前（tag）、what=見る人が待っていた物を言葉で */
   star?: { of: string; what?: string };
-  /** まだ無い音。鳴らさずに、欲しい音を言葉で残した所（t は場面の頭から） */
-  need?: { t: number; of: string; what: string }[];
+  /** この動画のために作ってもらう音（t は場面の頭から）。made は、届いて入っている音の素材の id */
+  need?: { t: number; of: string; what: string; dur?: number; made?: string }[];
   /** わざと止めて見せる場面の、理由 */
   still?: string;
   /** 会社のロゴを、この場面のすみに出すか。書かなければ会社の設定どおり */
@@ -416,7 +416,7 @@ export interface AudioSpec {
 
 export interface CaptionStyle { on?: boolean; preset?: string; size?: number; y?: number; font?: string; color?: Color; em?: Color; box?: Color; stroke?: Color }
 
-export interface AssetMeta { id: string; name: string; kind: "image" | "video" | "audio" | "font" | "svg"; mime: string; w?: number; h?: number; dur?: number; family?: string; /** ファイルの中身（data: の文字）。開く時に取り出して外す */ data?: string }
+export interface AssetMeta { id: string; name: string; kind: "image" | "video" | "audio" | "font" | "svg"; mime: string; w?: number; h?: number; dur?: number; family?: string; /** 効果音の、当たる瞬間（秒） */ sync?: number; /** ファイルの中身（data: の文字）。開く時に取り出して外す */ data?: string }
 
 export interface Project {
   hakudo: 1;

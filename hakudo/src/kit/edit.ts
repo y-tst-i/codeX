@@ -4,6 +4,7 @@ import { DEFAULT_PALETTE } from "../engine/sanitize";
 import type { Brand, Fill, Key, Layer, Num, Project, Scene, SfxCue } from "../engine/types";
 import { brandFonts, brandPalette } from "./brand";
 import { rebuildScene, type Over } from "./build";
+import { bound, follow } from "./sound";
 import { styleOf } from "./styles";
 
 type Obj = Record<string, unknown>;
@@ -52,7 +53,8 @@ export function rebuildKeep(p: Project, sc: Scene, i: number, over: Over = {}): 
   for (const k of ["bg", "cam", "air", "fx", "name", "note", "say", "accent", "star", "still", "logo"]) if (!eq(b[k], m[k])) { if (m[k] === undefined) delete s[k]; else s[k] = m[k]; }
   if (!over.style || over.style === at.style) { if (sc.trans) s.trans = sc.trans; else delete s.trans; }
   s.layers = merge3(base.scene.layers, sc.layers, next.scene.layers, conv, ...(turn ? [true] : []));
-  return { scene: s as unknown as Scene, sfx: merge3(base.sfx, mineSfx, next.sfx, (x) => x) };
+  const out = s as unknown as Scene, go = follow(sc, out); if (sc.need) out.need = sc.need.map(go);
+  return { scene: out, sfx: merge3(base.sfx, mineSfx, next.sfx, (x) => x).map((c) => (bound(sc.id, c) ? go(c) : c)) };
 }
 
 /* ---------- 型を使っていない物の組み直し ---------- */
@@ -120,7 +122,7 @@ export function retempoProject(p: Project, bpm: number, durs?: number[]): Projec
   const cue = (c: SfxCue): SfxCue => { const i = c.sc ? p.scenes.findIndex((s) => s.id === c.sc) : -1; return i < 0 ? { ...c, t: c.t * g } : { ...c, t: (c.t * scenes[i]!.dur) / p.scenes[i]!.dur }; };
   return { ...q, scenes, overlays: p.overlays.map((l) => stretchLayer(l, g)), audio: { ...q.audio, sfx: [...p.audio.sfx.filter((c) => !c.sc || !sfx.has(c.sc)).map(cue), ...[...sfx.values()].flat()] } };
 }
-export function stretchScene(s: Scene, dur: number): Scene { const k = dur / s.dur, cam = s.cam && Object.fromEntries(Object.entries(s.cam).map(([n, v]) => [n, n === "shake" ? (v as { at: number }[]).map((q) => ({ ...q, at: q.at * k })) : times(v, k)])); return { ...s, dur, layers: s.layers.map((l) => stretchLayer(l, k)), ...(cam ? { cam } : {}) }; }
+export function stretchScene(s: Scene, dur: number): Scene { const k = dur / s.dur, cam = s.cam && Object.fromEntries(Object.entries(s.cam).map(([n, v]) => [n, n === "shake" ? (v as { at: number }[]).map((q) => ({ ...q, at: q.at * k })) : times(v, k)])); return { ...s, dur, layers: s.layers.map((l) => stretchLayer(l, k)), ...(s.need ? { need: s.need.map((q) => ({ ...q, t: q.t * k })) } : {}), ...(cam ? { cam } : {}) }; }
 /** 場面の長さを変える。型の場面は動きも組み直す */
 export function retimeScene(p: Project, i: number, dur: number): { scene: Scene; sfx: SfxCue[] | null } {
   const s = p.scenes[i]!, r = rebuildKeep(p, { ...s, dur }, i, { dur });

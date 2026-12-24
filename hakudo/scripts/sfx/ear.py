@@ -12,7 +12,7 @@ def main():
         F = np.fft.rfft(x); f = np.maximum(np.fft.rfftfreq(len(x), 1 / 48000), 1)
         def lev(H): y = np.fft.irfft(F * H, len(x)); return 10 * np.log10(np.convolve(y * y, np.ones(2400) / 2400, "same").max() + 1e-12)
         return (lev(A(f)) + lev(A(f) / np.sqrt(1 + (400 / f) ** 6))) / 2  # 大きいスピーカーと、400Hz より下が弱いスマホの、真ん中
-    V = [loud(s) for s in L]; m = float(np.median(V))
+    V = [loud(s) for s in L]; m = float(np.median(V)); print(f"真ん中 {m:.2f} dB（src/audio/made.ts の EAR0 と同じ値にする）")
     for s, v in zip(L, V): s["ear"] = round(v - m)
     json.dump(L, open(IDX, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 if __name__ == "__main__": main()

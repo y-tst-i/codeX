@@ -7,18 +7,18 @@ import { applyShot, readShot, SHOTS, type ShotSpec } from "../kit/shot";
 import { DEEP } from "../kit/depth";
 import { applyLinks, readLinks } from "../kit/link";
 import { calm, resize, shift } from "../kit/retouch";
-import { bindSounds, readSounds, type SoundSpec } from "../kit/sound";
+import { bindSounds, readSounds, vary, type SoundSpec } from "../kit/sound";
 import { toShape } from "../kit/shape";
 import { rebuildKeep, resizeProject, restyleProject, retempoProject } from "../kit/edit";
 import { follow } from "../kit/narrate";
-import { SONGS } from "../audio/library-index";
+import { sfxInfo, SONGS } from "../audio/library-index";
 import { brandArt, readBrand, type ArtAsset } from "../engine/brand";
 import { OPENS, readMusic, sanitize, TRANS } from "../engine/sanitize";
 import { uid } from "../engine/rng";
 import type { Brand, Layer, Music, Project, Scene, SfxCue, Transition } from "../engine/types";
 
 export interface StoryScene extends SceneSpec { id?: string; /** 絵や言葉に付ける音（kit/sound.ts） */ sounds?: SoundSpec[]; /** 動きと音だけを静かにする */ calm?: boolean }
-export interface Story { name: string; style: string; alt: number; w: number; h: number; fps?: number; song: string | null; bpm?: number; music?: Music; /** 全部の場面を静かにする */ calm?: boolean; /** 会社の設定と、そのロゴの絵 */ brand?: Brand; art?: ArtAsset[]; scenes: StoryScene[] }
+export interface Story { name: string; style: string; alt: number; w: number; h: number; fps?: number; song: string | null; bpm?: number; music?: Music; /** 全部の場面を静かにする */ calm?: boolean; /** 前の動画で使った音の id。自動の小さな音は、これを避けて選ぶ */ before?: string[]; /** 会社の設定と、そのロゴの絵 */ brand?: Brand; art?: ArtAsset[]; scenes: StoryScene[] }
 
 /** 返事の文章から JSON を取り出す。前後の説明や ``` が付いていても読む。途中で切れていたら閉じて読む */
 export function pickJson(s: string): unknown {
@@ -80,8 +80,8 @@ function readFlat(o: Record<string, unknown>, base?: Partial<Story>): { story: S
   });
   if (!scenes.length) throw new Error("台本に場面が1つもありませんでした");
   const br = o.brand && typeof o.brand === "object" ? readBrand(o.brand) : null, art = br?.brand ? brandArt(o.brand) : []; if (typeof o.brand === "string") notes.push(`会社の設定「${o.brand}」のファイルが見つかりませんでした。設定なしで作りました`); notes.push(...(br?.notes ?? []));
-  const even = (n: number) => Math.round(n / 2) * 2;
-  return { story: { name: text(o.name, 80) || base?.name || "新しい動画", style, alt: Math.round(num(o.alt, base?.alt ?? -1, -1, styleOf(style).alts.length - 1)), w: even(num(o.w, base?.w ?? 1920, 64, 7680)), h: even(num(o.h, base?.h ?? 1080, 64, 7680)), ...(o.fps ? { fps: num(o.fps, 30, 1, 120) } : {}), song, ...(o.bpm ? { bpm: num(o.bpm, 120, 40, 220) } : base?.bpm ? { bpm: base.bpm } : {}), ...(Object.keys(readMusic(o.music)).length ? { music: readMusic(o.music) } : base?.music ? { music: base.music } : {}), ...(br?.brand ? { brand: br.brand } : base?.brand ? { brand: base.brand } : {}), ...(art.length ? { art } : base?.art ? { art: base.art } : {}), ...(o.calm === true ? { calm: true } : {}), scenes }, notes };
+  const even = (n: number) => Math.round(n / 2) * 2, before = (Array.isArray(o.before) ? o.before : typeof o.before === "string" ? o.before.split(/[,、\s]+/) : []).filter((x): x is string => typeof x === "string" && !!sfxInfo(x)).slice(0, 80);
+  return { story: { name: text(o.name, 80) || base?.name || "新しい動画", style, alt: Math.round(num(o.alt, base?.alt ?? -1, -1, styleOf(style).alts.length - 1)), w: even(num(o.w, base?.w ?? 1920, 64, 7680)), h: even(num(o.h, base?.h ?? 1080, 64, 7680)), ...(o.fps ? { fps: num(o.fps, 30, 1, 120) } : {}), song, ...(o.bpm ? { bpm: num(o.bpm, 120, 40, 220) } : base?.bpm ? { bpm: base.bpm } : {}), ...(Object.keys(readMusic(o.music)).length ? { music: readMusic(o.music) } : base?.music ? { music: base.music } : {}), ...(br?.brand ? { brand: br.brand } : base?.brand ? { brand: base.brand } : {}), ...(art.length ? { art } : base?.art ? { art: base.art } : {}), ...(o.calm === true ? { calm: true } : {}), ...(before.length ? { before } : {}), scenes }, notes };
 }
 /** 台本から作品を組み立てる */
 export function storyProject(s: Story, assets: Project["assets"] = []): { project: Project; notes: string[] } {
@@ -101,7 +101,7 @@ export function storyProject(s: Story, assets: Project["assets"] = []): { projec
   nudge("size", resize);
   // カメラの指示は、手直しと、残した物の置き場所が決まってから当てる
   s.scenes.forEach((x, i) => { if (!x.shot || !r.project.scenes[i]) return; const k = applyShot(r.project, i, x.shot); notes.push(...k.notes); r = sanitize({ ...r.project, scenes: r.project.scenes.map((q, j) => (j === i ? k.scene : q)) }); notes.push(...r.notes); });
-  { const k = bindSounds(r.project, s.scenes, (i) => s.scenes[i]?.calm ?? !!s.calm); notes.push(...k.notes); r = sanitize(k.project); notes.push(...r.notes); }
+  { const k = bindSounds(r.project, s.scenes, (i) => s.scenes[i]?.calm ?? !!s.calm); notes.push(...k.notes); r = sanitize(vary(k.project, s.before ?? [])); notes.push(...r.notes); }
   // 残した物や手直しで置き場所の変わった字を、会社の色でもう一度見る
   if (s.brand) { r = { ...r, project: { ...r.project, scenes: r.project.scenes.map((_, i) => readable(r.project, i)) } }; notes.push(...logoMarks(r.project).notes); }
   return { project: r.project, notes };

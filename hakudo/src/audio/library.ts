@@ -13,6 +13,7 @@ export function loadSfx(id: string, media: Media): Promise<Pcm & { sync: number 
   let p = cache.get(id);
   if (!p) {
     const s = sfxInfo(id);
+    const a = s ? undefined : own(id, media); if (a) return Promise.resolve(a);
     if (!s) return Promise.reject(new Error(`効果音「${id}」はありません`));
     p = (async () => { bin ??= embedded("sfx.bin"); const u = await bin; const d = await media.decode(new Blob([u.slice(s.at, s.at + s.len)], { type: "audio/mpeg" }), s.label); const v = { ...d, sync: s.sync }; ready.set(id, v); return v; })();
     cache.set(id, p); p.catch(() => cache.delete(id));
@@ -37,8 +38,11 @@ export async function ensureAudio(p: Project, media: Media): Promise<MixSource> 
   if (src?.startsWith("song:")) await loadSong(src, media);
   return mixSource(cueTimes(p).map((c) => c.sound), media);
 }
+const mine = new WeakMap<Float32Array, Pcm & { sync: number }>();
+function own(id: string, media: Media): (Pcm & { sync: number }) | undefined { const a = media.assets.get(id), p = a?.pcm; if (!p) return undefined; let v = mine.get(p.ch[0]!); if (!v) mine.set(p.ch[0]!, (v = { ...p, sync: a.meta.sync ?? 0 })); return v; }
 /** 使う効果音を先に全部読み込み、ミックスに渡せる形にする */
 export async function mixSource(sounds: Iterable<string>, media: Media): Promise<MixSource> {
   await Promise.all([...new Set(sounds)].filter((s) => sfxInfo(s)).map((s) => loadSfx(s, media)));
-  return { pcm: (id) => media.assets.get(id)?.pcm, sfx: (id) => ready.get(id) };
+  // 内蔵の音に無い id は、この動画のために入れた音（素材）
+  return { pcm: (id) => media.assets.get(id)?.pcm, sfx: (id) => ready.get(id) ?? own(id, media) };
 }
