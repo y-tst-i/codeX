@@ -23,12 +23,12 @@ export const heroOf = (c: C, k: Ground, b: Box, v: unknown): Layer[] => (v === "
 export const quick = (a: TextLayer["tin"], d: number): TextLayer["tin"] => (a ? { ...a, dur: Math.min(a.dur ?? 0.6, d * 0.4), gap: Math.min(a.gap ?? 0.03, d * 0.04) } : a);
 /** 字の幅の目安（1＝全角1つ） */
 export const half = (s: string): number => [...s.replace(/\*/g, "")].reduce((a, q) => a + (/[ -~]/.test(q) ? 0.62 : /[、。，．]/.test(q) ? 0.6 : 1), 0);
-/** 幅をせまくするため、文節で改行し直す。書いた人の改行と *強調* は保つ。lines は何行まで増やしてよいか */
-export function wrap(s: string, lines: number): string {
+/** 幅をせまくするため、文節で改行し直す。書いた人の改行と *強調* は保つ。lines は何行まで増やしてよいか。「町。」のように1〜2字だけ残る行は、tiny の時だけ許す */
+export function wrap(s: string, lines: number, tiny = false): string {
   const src = s.split("\n").map((l) => { const em: boolean[] = []; let on = false, plain = ""; for (const ch of l) { if (ch === "*") on = !on; else { plain += ch; for (let i = 0; i < ch.length; i++) em.push(on); } } return { em, ph: phrases(plain).reduce((a: string[], p) => { const b = a[a.length - 1]; if (b !== undefined && (/で$/.test(b) && /^(した|す|しょう|きる|き)/.test(p) || /[てに]$/.test(b) && /^(いる|いた|います|なる|なった|する|した)/.test(p))) a[a.length - 1] = b + p; else if (b !== undefined && /\p{sc=Han}$/u.test(b) && /^\p{sc=Han}(?!\p{sc=Han})/u.test(p)) a[a.length - 1] = b + p; else a.push(p); return a; }, []) }; });
   const pack = (N: number): string[] => src.flatMap(({ em, ph }) => { const out: string[] = []; let cur = "", from = 0, at = 0; const put = () => { let t = "", on = false; [...cur].reduce((i, ch) => { if (em[i] !== on) { t += "*"; on = !on; } t += ch; return i + ch.length; }, from); out.push(on ? t + "*" : t); }; for (const p of ph) { if (cur && half(cur + p.trimEnd()) > N + 0.01) { put(); from = at; cur = ""; } cur += p; at += p.length; } if (cur || !ph.length) put(); return out; });
   const w = src.flatMap((q) => q.ph).map(half), W = Math.max(...src.map((q) => half(q.ph.join("")))); let best = s;
-  for (let N = Math.max(3, ...w); N < W; N += 0.5) { const L = pack(N); if (L.length <= Math.max(lines, src.length)) { best = L.map((x) => x.trimEnd()).join("\n"); break; } }
+  for (let N = Math.max(3, ...w); N < W; N += 0.5) { const L = pack(N); if (!tiny && L.some((x) => half(x) < 2.1 && /[。．！？!?」]\*?$/.test(x) && !s.split("\n").includes(x))) continue; if (L.length <= Math.max(lines, src.length)) { best = L.map((x) => x.trimEnd()).join("\n"); break; } }
   return best;
 }
 /** 縦長の画面で字を大きく出すための改行。もう十分に短い行は、そのまま */

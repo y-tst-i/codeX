@@ -17,15 +17,17 @@ export const heroes = (p: Project): { i: number; name: string }[] => p.scenes.fl
 export const READ = 13;
 /** 同じ文字をくり返して流す型は、全部を読ませる物ではない */
 const FLOOD = new Set(["marquee", "credits", "ring", "kaleido"]);
+/** 自分で描いた絵（図形3つ以上）や、前の場面から残した絵のある場面か。型の飾りは数えない */
+const drawn = (s: Scene): boolean => s.layers.filter((l) => l.type !== "text" && !new RegExp(`^${s.id}_\\d+$`).test(l.id) && (l.type === "shape" || l.type === "image" || l.type === "solid")).length >= 3;
 export function review(p: Project): string[] {
   const o: string[] = [], S = p.scenes, id = (s: Scene | undefined) => s?.recipe?.id, at = (i: number) => `${i + 1}番目（${S[i]!.name ?? "場面"}）`;
   S.forEach((s, i) => {
     const n = readChars(s), v = n / Math.max(0.5, s.dur - 0.5);
     if (!FLOOD.has(id(s) ?? "") && n > 12 && v > READ) o.push(`${at(i)}は文字が多めです（${n}字を${s.dur.toFixed(1)}秒）。${(Math.ceil((n / READ + 0.5) * 2) / 2).toFixed(1)}秒より長く延ばすか、文を削ってください`);
     if (s.dur > 12) o.push(`${at(i)}は${s.dur.toFixed(1)}秒あります。途中で絵が変わらないなら、2つに分けてください`);
-    if (i && id(s) && id(s) === id(S[i - 1])) o.push(`${i}番目と${i + 1}番目で、同じ型（${id(s)}）が続いています`);
+    if (i && id(s) && id(s) === id(S[i - 1]) && !(drawn(s) && drawn(S[i - 1]!))) o.push(`${i}番目と${i + 1}番目で、同じ型（${id(s)}）が続いています`);
   });
-  const word = S.map((s) => (id(s) ? recipeOf(id(s)!)?.group === "言葉" : false)), run = word.findIndex((_, i) => i + 2 < word.length && word[i] && word[i + 1] && word[i + 2]);
+  const word = S.map((s) => (id(s) && !drawn(s) ? recipeOf(id(s)!)?.group === "言葉" : false)), run = word.findIndex((_, i) => i + 2 < word.length && word[i] && word[i + 1] && word[i + 2]);
   if (run >= 0) o.push(`${run + 1}〜${run + 3}番目は、文字だけの場面が続きます。図・写真・立体・数字のどれかを挟んでください`);
   if (S.length > 2 && ["logo", "credits", "cta"].includes(id(S[0]) ?? "")) o.push("最初の場面が名前やお願いで始まっています。見る人に関係のあることから始めてください");
   const end = S[S.length - 1]; if (S.length > 2 && end?.recipe && !/^(lyric|viz|title|title3d)$/.test(end.recipe.id) && !S.some((s) => /^(lyric|viz)$/.test(id(s) ?? "")) && recipeOf(end.recipe.id)?.group !== "おわり") o.push("最後の場面に、名前も、見た人にしてほしいこと（申込先・行き先）もありません。info・cta・logo のどれかで終わると伝わります");

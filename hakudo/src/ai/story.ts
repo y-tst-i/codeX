@@ -92,10 +92,12 @@ export function storyProject(s: Story, assets: Project["assets"] = []): { projec
     for (const id of [...set.map((u) => u.id), ...(Array.isArray(t.remove) ? t.remove.map(full) : [])]) if (!sc.layers.some((l) => l.id === id)) notes.push(`${i + 1}番目の場面の手直し：「${String(id)}」はありません（scene で番号を見られます）`);
     const { slots: _s, ...rest } = t, cam = t.scene?.cam; if (cam && sc.recipe?.at?.deep && Object.keys(cam).every((k) => ["hand", "shake", "beat"].includes(k))) rest.scene = { ...t.scene, cam: { ...sc.cam, ...cam } }; // 揺れだけを書いた時は、型の奥行きのカメラを残して足す
     r = applyPatch(r.project, i, { ...rest, set, ...(Array.isArray(t.remove) ? { remove: t.remove.map(full) } : {}), ...(Array.isArray(t.order) ? { order: t.order.map(full) } : {}) }); notes.push(...r.notes); });
-  // 「ここの字を大きく」は、ほかの手直しが済んだ置き方に対して効かせる
-  for (const [name, f] of [["move", shift], ["size", resize]] as const) s.scenes.forEach((x, i) => { const z = (x.tune as Record<string, unknown> | undefined)?.[name]; if (!z || typeof z !== "object" || Array.isArray(z) || !r.project.scenes[i]) return; const k = f(r.project, i, z as Record<string, unknown>); notes.push(...k.notes); r = sanitize({ ...r.project, scenes: r.project.scenes.map((q, j) => (j === i ? k.scene : q)) }); notes.push(...r.notes); });
+  // 「もう少し右に」は残す物が決まる前に、「ここの字を大きく」は、残した物の置き場所も決まってから当てる
+  const nudge = (name: "move" | "size", f: typeof resize): void => s.scenes.forEach((x, i) => { const z = (x.tune as Record<string, unknown> | undefined)?.[name]; if (!z || typeof z !== "object" || Array.isArray(z) || !r.project.scenes[i]) return; const k = f(r.project, i, z as Record<string, unknown>); notes.push(...k.notes); r = sanitize({ ...r.project, scenes: r.project.scenes.map((q, j) => (j === i ? k.scene : q)) }); notes.push(...r.notes); });
+  nudge("move", shift);
   if (s.calm || s.scenes.some((x) => x.calm)) r = { ...r, project: calm(r.project, (i) => s.scenes[i]?.calm ?? !!s.calm) };
   if (s.scenes.some((x) => x.link)) { const k = applyLinks(r.project, s.scenes); notes.push(...k.notes); r = sanitize(k.project); notes.push(...r.notes); }
+  nudge("size", resize);
   // カメラの指示は、手直しと、残した物の置き場所が決まってから当てる
   s.scenes.forEach((x, i) => { if (!x.shot || !r.project.scenes[i]) return; const k = applyShot(r.project, i, x.shot); notes.push(...k.notes); r = sanitize({ ...r.project, scenes: r.project.scenes.map((q, j) => (j === i ? k.scene : q)) }); notes.push(...r.notes); });
   // 残した物や手直しで置き場所の変わった字を、会社の色でもう一度見る
