@@ -2,7 +2,7 @@ import type { Color, Ease, Fill, Fx, Key, Layer, Palette, FontSet, Scene, ShapeL
 
 /** [x, y, 幅, 高さ]（px、左上が原点） */
 export type Box = [number, number, number, number];
-export type SlotKind = "text" | "long" | "items" | "num" | "pairs" | "image" | "choice" | "bool";
+export type SlotKind = "text" | "long" | "items" | "num" | "pairs" | "image" | "images" | "choice" | "bool";
 export interface Slot { k: string; label: string; kind: SlotKind; def: unknown; hint?: string; options?: [string, string][]; max?: number }
 
 /** 場面を組む時の材料。大きさは画面の px、時間は秒 */
@@ -49,7 +49,7 @@ export interface Style {
 export interface Recipe {
   id: string; label: string; group: "はじめ" | "言葉" | "数字" | "図解" | "写真・商品" | "雰囲気" | "おわり"; desc: string;
   slots: Slot[]; beats: number;
-  build: (c: C, k: Ground, s: Record<string, never>) => Layer[] | { layers: Layer[]; scene?: Partial<Scene> };
+  build: (c: C, k: Ground, s: Record<string, never>) => Layer[] | { layers: Layer[]; scene?: Partial<Scene>; /** 自分のカメラで動く舞台。地は画面に貼り付け、すみの飾りは置かない */ stage?: boolean };
   /** 地の種類を指定したい時 */
   ground?: number;
 }

@@ -7,8 +7,8 @@ import { STYLES } from "../kit/styles";
 import { TEMPLATES } from "../kit/templates";
 import { moveLayers, moveStory } from "./moves";
 
-const KIND: Record<Slot["kind"], string> = { text: "短い文", long: "文（\\n で改行）", items: "文の配列", num: "数", pairs: "{label,value,hi?} の配列", image: "素材の id。無ければ書かない", choice: "選択", bool: "true/false" };
-const slot = (s: Slot): string => s.k === "hero" ? `hero＝${s.label}（"0"〜"3" か "none"。何の絵かは作風ごとに違うので、「作風」の欄で題材とつながる物を選ぶ。無ければ "none"）` : `${s.k}＝${s.label}（${s.kind === "choice" ? (s.options ?? []).map(([k, v]) => `"${k}" ${v}`).join(" / ") : KIND[s.kind]}${s.max ? `・最大${s.max}` : ""}${s.hint ? `・${s.hint}` : ""}）${s.kind === "image" || s.kind === "choice" ? "" : ` 例 ${JSON.stringify(s.def)}`}`;
+const KIND: Record<Slot["kind"], string> = { text: "短い文", long: "文（\\n で改行）", items: "文の配列", num: "数", pairs: "{label,value,hi?} の配列", image: "素材の id。無ければ書かない", images: "素材の id の配列。無ければ書かない", choice: "選択", bool: "true/false" };
+const slot = (s: Slot): string => s.k === "hero" ? `hero＝${s.label}（"0"〜"3" か "none"。何の絵かは作風ごとに違うので、「作風」の欄で題材とつながる物を選ぶ。無ければ "none"）` : `${s.k}＝${s.label}（${s.kind === "choice" ? (s.options ?? []).map(([k, v]) => `"${k}" ${v}`).join(" / ") : KIND[s.kind]}${s.max ? `・最大${s.max}` : ""}${s.hint ? `・${s.hint}` : ""}）${s.kind === "image" || s.kind === "images" || s.kind === "choice" ? "" : ` 例 ${JSON.stringify(s.def)}`}`;
 /** 型の一覧。Claude に渡す説明書でもある */
 export const recipeDoc = (): string => RECIPES.map((r) => `### ${r.id}｜${r.label}（${r.group}・標準${r.beats}拍）\n${r.desc}\n${r.slots.map((s) => "- " + slot(s)).join("\n")}`).join("\n\n");
 export const styleDoc = (): string => STYLES.map((s) => `- ${s.id}｜${s.label}：${s.desc} 標準テンポ${s.bpm}。配色 -1＝標準、${s.alts.map((a, i) => `${i}＝${a.name}`).join("、")}。飾りの絵 hero：${s.heroes.map((h, i) => `"${i}"＝${h}`).join("、")}`).join("\n");
@@ -43,6 +43,10 @@ export const STORY_SHAPE = `## 返す形（JSON だけ。説明や \`\`\` は付
   - from と to に書く名前：自分で描いた物は、レイヤーに "tag":"pan" と名前を付ける（重ねて描いた図形には、全部に同じ名前）。型の物は title（いちばん大きい文字）number（数字）image（写真・画面）solid（立体）hero（飾りの絵）か、"_4" のような番号
   - 任意：dur（長さ。標準0.9）lead（切れ目より前の割合）arc（通り道のふくらみ。0でまっすぐ）spin（回る回数）。trans は省けば、残る物に合う切り替えになる
 - 次の型は、書かなくても奥行きのカメラが付く（手前・主役・奥の層に分かれ、斜めから入って正面で止まる。項目は1つずつ手前へ出る）：title statement number cards stats list steps chart。平らな図面のように見せたい場面だけ "deep":false を書く
+- 次の型は、型そのものがカメラの芝居を持つ。shot や深さの指定はしない。
+  - spread（3段で広がる）：1枚 → 9枚 → 全部と、拍に合わせて3回引く。種類の多さや広がりが見せ場の時に。拍は12以上。見せ場にするなら star の of は "wall"（最後に広がる全部の札）。items は1つ目が最初の1枚で、9つあると9枚が全部ちがう札になる。pics に切り抜きの絵を渡すなら fit:"contain"
+  - app（アプリの操作）：打ち込む → 押す → 結果 → 知らせ。使い方を見せる時に。拍は12以上。画面の名前・言葉・結果は、題材の物に全部書き換える
+  - behind（絵のうしろに言葉）：word は2〜5字。背景の抜けた絵（src）がある時だけ使う。絵が無ければ product か title にする
 - "star" は見せ場の主役。見せ場の場面に必ず1つ書く：{"of":"絵の名前（tag）か title・number","what":"見る人が待っていた物を言葉で"}。中身・出来上がり・答えの数字を選ぶ（開けたら出てくる物、届いた物、変わった後の姿）。入れ物・ふた・光・湯気だけにしない。主役は画面の短い辺の半分くらいまで大きく、1秒以上見せる。描いた絵なら、主役の全部の図形に同じ "tag" を付ける
 - "shot" はカメラの指示。自分で描いた場面（layers や tune.add）には奥行きのカメラが付かないので、動きのある場面に書く。寄る場所・速さ・奥行きは、置いてある絵から決まり、最後は置いたとおりの全体の構図に戻る。文字は画面に貼り付いたままで切れない（絵の上に重ねた字は、絵に描いた字として一緒に動く。画面に残したい字には "depth":0 を付ける）。"push" のように名前だけでもよい
 ${Object.entries({ follow: "注ぐ・落ちる・運ぶ・歩く時に", push: "主役へ近づく。字が後から出る時は、出る直前にいちばん寄る", pull: "全体を明かす時に", orbit: "存在感を見せたい時に", rise: "始まり・静かな場面に" }).map(([k, v]) => `  - {"type":"${k}"${k === "follow" ? ',"path":["先に見る物の tag","次に見る物の tag"]' : ',"on":"見る物の tag"'}}：${SHOTS[k as ShotType]}。${v}`).join("\n")}

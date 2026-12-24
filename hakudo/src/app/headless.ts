@@ -10,7 +10,7 @@ import type { AssetMeta, Layer, Project } from "../engine/types";
 import { resizeProject } from "../kit/edit";
 import { sanitize } from "../engine/sanitize";
 import { readAny } from "../ai/any";
-import { faint, inspect, ornament, say, shown, tidy, type Find, type Geo } from "../kit/inspect";
+import { faint, inspect, ornament, say, readBy, shown, tidy, type Find, type Geo } from "../kit/inspect";
 import { HOLLOW_FIX, starNote } from "../kit/watch";
 
 /** 画面なしで使う窓口。コマンドラインの書き出しや点検から呼ぶ */
@@ -45,7 +45,7 @@ export class Headless {
     this.media.setAudio(p.audio, duration(p)); if (p.audio.bgm) await ensureAudio(p, this.media); const land = p.w > p.h * 1.05, W = land ? 480 : 270;
     // 1. 文字や主役を消した絵と比べて、差が小さければ、地の色に沈んでいる
     for (const [i, s] of p.scenes.entries()) {
-      const T = s.layers.flatMap((l): { ids: Set<string>; l: Layer; t: number; hero: boolean }[] => { if (l.type !== "text" || !l.text.replace(/[\s*“”"？！?!]/g, "") || ornament(s, l) || faint(l)) return []; const [a, b] = shown(p, i, l); return b - a > 0.1 ? [{ ids: new Set([l.id]), l, t: a + (b - a) * 0.6, hero: false }] : []; }), H = s.layers.filter((l) => l.tag === "hero" && !l.parent); if (H.length) T.push({ ids: new Set(H.map((l) => l.id)), l: H[0]!, t: s.dur * 0.6, hero: true });
+      const T = s.layers.flatMap((l): { ids: Set<string>; l: Layer; t: number; hero: boolean }[] => { if (l.type !== "text" || !l.text.replace(/[\s*“”"？！?!]/g, "") || ornament(s, l) || faint(l) || l.tag === "wall") return []; const [a, b] = shown(p, i, l); return b - a > 0.1 ? [{ ids: new Set([l.id]), l, t: Math.min(a + (b - a) * 0.6, readBy(s, l, [a, b])), hero: false }] : []; }), H = s.layers.filter((l) => l.tag === "hero" && !l.parent); if (H.length) T.push({ ids: new Set(H.map((l) => l.id)), l: H[0]!, t: Math.min(s.dur - 0.1, Math.max(s.dur * 0.6, Math.min(...H.map((l) => l.start ?? 0)) + 0.6)) /* 後から出る主役は、出そろってから */, hero: true });
       const base = new Map<string, Awaited<ReturnType<Headless["gray"]>>>();
       for (const q of T) {
         const at = st[i]! + q.t, key = at.toFixed(2); if (!base.has(key)) base.set(key, await this.gray(p, at, W)); const A = base.get(key)!, B = await this.gray({ ...p, scenes: p.scenes.map((x, k) => (k === i ? { ...x, layers: x.layers.map((l) => (q.ids.has(l.id) ? { ...l, opacity: 0 } : l)) } : x)) }, at, W);
@@ -56,9 +56,9 @@ export class Headless {
     }
     // 1の2. 見せ場の主役を消した絵と比べて、光や別の物に隠れていないか
     for (const [i, s] of p.scenes.entries()) {
-      const L = s.star ? members(s, s.star.of) : []; if (!L.length) continue; const ids = new Set(L.map((l) => l.id)), text = L.every((l) => l.type === "text"), need = text ? 0.01 : 0.045, a = Math.min(s.dur * 0.6, Math.max(s.dur * 0.3, (s.accent?.t ?? 0) + 0.4)), V: number[] = [];
+      const L = s.star ? members(s, s.star.of) : []; if (!L.length) continue; const ids = new Set(L.map((l) => l.id)), text = L.every((l) => l.type === "text"), need = text ? 0.01 : 0.045, early = s.recipe?.id === "spread" && s.star!.of === "hero", a = early ? s.dur * 0.1 /* 最初の1枚が主役なら、引く前から数える */ : Math.min(s.dur * 0.6, Math.max(s.dur * 0.3, (s.accent?.t ?? 0) + 0.4)), V: number[] = [];
       for (let k = 0; k < 5; k++) { const at = st[i]! + a + ((s.dur * 0.94 - a) * k) / 4, A = await this.gray(p, at, 240), B = await this.gray({ ...p, scenes: p.scenes.map((x, j) => (j === i ? { ...x, layers: x.layers.map((l) => (ids.has(l.id) ? { ...l, opacity: 0 } : l)) } : x)) }, at, 240); let n = 0; for (let j = 0; j < A.g.length; j++) if (Math.abs(A.g[j]! - B.g[j]!) > 10) n++; V.push(n / A.g.length); }
-      const top = Math.max(...V); this.star = { i, share: +top.toFixed(3) }; if (V.filter((v) => v >= need).length < 3) F.push({ kind: "star", sev: 3, t: +(st[i]! + a).toFixed(2), i, id: "seen", msg: `${i + 1}番目（${s.name ?? "場面"}）の見せ場で、主役「${s.star!.what ?? s.star!.of}」が、光や別の物に隠れてほとんど見えません（見えているのは画面の${(top * 100).toFixed(1)}%）`, fix: "主役を大きくし、上に重なる光・湯気・ふたを薄くするか、どける" });
+      const top = Math.max(...V); this.star = { i, share: +top.toFixed(3) }; if (V.filter((v) => v >= need).length < (early ? 2 : 3)) F.push({ kind: "star", sev: 3, t: +(st[i]! + a).toFixed(2), i, id: "seen", msg: `${i + 1}番目（${s.name ?? "場面"}）の見せ場で、主役「${s.star!.what ?? s.star!.of}」が、光や別の物に隠れてほとんど見えません（見えているのは画面の${(top * 100).toFixed(1)}%）`, fix: "主役を大きくし、上に重なる光・湯気・ふたを薄くするか、どける" });
     }
     // 2. 切り替わりの前後0.5秒で、絵がほとんど無くなる瞬間
     const edges = (q: { g: Float32Array; w: number; h: number }): number => { let n = 0; for (let y = 0; y < q.h - 1; y++) for (let x = 0; x < q.w - 1; x++) { const k = y * q.w + x; if (Math.abs(q.g[k]! - q.g[k + 1]!) + Math.abs(q.g[k]! - q.g[k + q.w]!) > 22) n++; } return n / (q.w * q.h); };

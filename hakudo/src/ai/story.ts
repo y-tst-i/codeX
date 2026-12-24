@@ -31,7 +31,7 @@ function slotValue(s: Slot, v: unknown): unknown {
   switch (s.kind) {
     case "text": return text(v, 120); case "long": return text(Array.isArray(v) ? v.join("\n") : v, 600);
     case "num": return typeof v === "string" ? parseFloat(v.replace(/[,，]/g, "")) || 0 : num(v, Number(s.def) || 0, -1e12, 1e12);
-    case "bool": return v === true || v === "true"; case "image": return typeof v === "string" ? v : "";
+    case "bool": return v === true || v === "true"; case "image": return typeof v === "string" ? v : ""; case "images": return (Array.isArray(v) ? v : typeof v === "string" ? v.split(/[\n,、]/) : []).map((x) => text(x, 80).trim()).filter(Boolean).slice(0, s.max ?? 9);
     case "choice": return (s.options ?? []).some(([k]) => k === String(v)) ? String(v) : s.def;
     case "items": { const a = (Array.isArray(v) ? v : typeof v === "string" ? v.split("\n") : []).map((x) => (x && typeof x === "object" ? [(x as { label?: unknown; title?: unknown; text?: unknown }).label ?? (x as { title?: unknown }).title ?? (x as { text?: unknown }).text, (x as { value?: unknown; body?: unknown; note?: unknown }).value ?? (x as { body?: unknown }).body ?? (x as { note?: unknown }).note].filter((q) => q !== undefined && q !== "").join("：") : text(x, 200))).filter(Boolean).slice(0, s.max ?? 8); return a.length ? a : s.def; }
     case "pairs": { const a = (Array.isArray(v) ? v : []).flatMap((x) => (x && typeof x === "object" ? [{ label: text((x as { label?: unknown }).label, 60), value: num((x as { value?: unknown }).value, 0, -1e12, 1e12), ...((x as { hi?: unknown }).hi ? { hi: true } : {}), ...((x as { note?: unknown }).note ? { note: text((x as { note?: unknown }).note, 60) } : {}) }] : [])).slice(0, s.max ?? 8); return a.length ? a : s.def; }

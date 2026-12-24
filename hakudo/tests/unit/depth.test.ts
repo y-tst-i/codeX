@@ -32,7 +32,7 @@ describe("粒の群れ", () => {
 });
 describe("外した部品", () => {
   it("人物・景色・物語の型は、型の一覧にも書き方の説明にも出ない", () => {
-    expect(RECIPES.some((r) => r.id === "drama")).toBe(false); expect(RECIPES.length).toBe(66);
+    expect(RECIPES.some((r) => r.id === "drama")).toBe(false); expect(RECIPES.length).toBe(69);
     for (const d of [LAYER_DOC, recipeDoc(), storyGuide()]) expect(d).not.toMatch(/actor|umbrella|platform|物語の一場面|駅のホーム/);
   });
   it("昔の作品に入っていても、知らせて読み飛ばす", () => { const r = mk([{ type: "actor", who: "suit" }, { type: "art", kind: "city" }, { type: "text", text: "残る" }]); expect(r.project.scenes[0]!.layers.map((l) => l.type)).toEqual(["text"]); expect(r.notes.length).toBeGreaterThan(0); });

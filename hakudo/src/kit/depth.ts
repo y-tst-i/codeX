@@ -4,7 +4,7 @@ import { flat, type C, type Ground } from "./core";
 
 /** 型の場面に付ける奥行き。層ごとの遠さと、舞台のカメラと、奥のかすみ */
 export interface Deep { back: Layer[]; body: Layer[]; trim: Layer[]; cam: Camera; air: Scene["air"] }
-type Shot = [t: number, k: number, yaw: number, pitch: number, x: number, y: number, e?: Ease];
+export type Shot = [t: number, k: number, yaw: number, pitch: number, x: number, y: number, e?: Ease];
 /** 項目1つ分の、出る時刻と置き場所 */
 interface Item { t: number; x: number; y: number; w: number; h: number }
 
@@ -12,7 +12,7 @@ const r3 = (v: number) => +v.toFixed(3), num = (v: Num | undefined, d: number): 
 /** 標準のレンズ（40mm）の長さ（px） */
 const focal = (c: C): number => (40 / 36) * Math.max(c.w, c.h);
 /** カメラの通り道。k=主役の面での倍率、yaw・pitch=向き、x・y=見る点のずれ（px） */
-function path(c: C, S: Shot[]): Camera {
+export function path(c: C, S: Shot[]): Camera {
   const F = focal(c), of = (f: (s: Shot) => number): Key[] => S.map((s) => ({ t: r3(s[0]), v: r3(f(s)), ...(s[6] ? { e: s[6] } : {}) }));
   // ピントは、いつも主役の面に合わせる
   return { zoom: 1, focus: of((s) => s[1]), z: of((s) => F * (1 - 1 / s[1])), yaw: of((s) => s[2]), pitch: of((s) => s[3]), x: of((s) => s[4]), y: of((s) => s[5]) };

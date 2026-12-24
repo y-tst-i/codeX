@@ -1,6 +1,6 @@
 import { DEFAULT_PALETTE } from "../engine/sanitize";
 import { uid } from "../engine/rng";
-import type { Accent, Layer, Project, Scene, SfxCue, Transition } from "../engine/types";
+import type { Accent, Layer, Num, Project, Scene, SfxCue, Transition } from "../engine/types";
 import type { C, Ground, Style } from "./core";
 import { keys } from "./core";
 import { ornament, READ, shown } from "./inspect";
@@ -21,6 +21,7 @@ export interface SceneSpec {
   /** 型に足す・型を使わずに直接置くレイヤー */
   layers?: Layer[]; tune?: Record<string, unknown>; bg?: Scene["bg"]; cam?: Scene["cam"]; fx?: Scene["fx"];
 }
+const last = (v: Num | undefined): number => (v === undefined ? 0 : typeof v === "number" ? v : v[v.length - 1]?.v ?? 0);
 const heavy = (x: SfxCue): boolean => /^(hit|impact|boom|braam|kick|stamp)_/.test(x.sound);
 /** その場面でいちばん強い、重い音。T を渡すと、その時刻の物だけを見る */
 export const strongest = (l: SfxCue[], T?: number): SfxCue | undefined => l.filter((x) => (T === undefined ? heavy(x) || !l.some(heavy) : Math.abs(x.t - T) < 0.08 && heavy(x))).sort((p, q) => (q.vol ?? 1) - (p.vol ?? 1))[0];
@@ -37,8 +38,10 @@ export function buildScene(f: Frame, sp: SceneSpec, i: number, id = uid("s"), st
   };
   const gi = sp.ground ?? r?.ground ?? i, g: Ground = st.ground(c, gi);
   const slots = { ...Object.fromEntries((r?.slots ?? []).map((s) => [s.k, s.def])), ...(sp.slots ?? {}) };
-  const out = r ? r.build(c, g, slots as never) : [], res = Array.isArray(out) ? { layers: out, scene: {} as Partial<Scene> } : out;
-  const trim = st.trim?.(c, g, i) ?? [], D = r && sp.deep !== false ? deepen(c, r.id, g, g.layers, res.layers, trim) : null;
+  const out = r ? r.build(c, g, slots as never) : [], res = Array.isArray(out) ? { layers: out, scene: {} as Partial<Scene>, stage: false } : out;
+  // 自分のカメラで動く舞台では、地は画面に貼り付ける。作風のすみに置く絵（太陽・雲・札など）は、題材と関係ないので外す
+  if (res.stage) { const big = (l: Layer): boolean => l.type === "gen" || l.type === "adjust" || (l.type === "shape" && (!!l.repeat || (last(l.w) >= c.w * 0.9 && last(l.h) >= c.h * 0.9))); g.layers = g.layers.filter((l) => !l.parent && big(l)).map((l) => ({ ...l, depth: 0 })); }
+  const trim = res.stage ? [] : st.trim?.(c, g, i) ?? [], D = r && sp.deep !== false ? deepen(c, r.id, g, g.layers, res.layers, trim) : null;
   const scene: Scene = {
     id, dur, name: sp.name ?? r?.label ?? "場面", bg: sp.bg ?? g.bg,
     layers: [...(D?.back ?? g.layers), ...(D?.body ?? res.layers), ...(sp.layers ?? []), ...(D?.trim ?? trim)],

@@ -8,6 +8,8 @@ export const items = (k: string, label: string, def: string[], hint = "1行に1�
 export const pr = (k: string, label: string, def: { label: string; value: number; hi?: boolean }[], hint = "名前, 数値（強調する行は最後に , * ）"): Slot => ({ k, label, kind: "pairs", def, hint, max: 8 });
 export const num = (k: string, label: string, def: number): Slot => ({ k, label, kind: "num", def });
 export const img = (k: string, label: string): Slot => ({ k, label, kind: "image", def: "" });
+/** 絵を何枚か、順番に */
+export const imgs = (k: string, label: string, max = 9): Slot => ({ k, label, kind: "images", def: [], max });
 export const ch = (k: string, label: string, def: string, options: [string, string][]): Slot => ({ k, label, kind: "choice", def, options });
 export const VAR = (n: number): Slot => ch("v", "並べ方", "0", Array.from({ length: n }, (_, i) => [String(i), ["A", "B", "C", "D"][i]!]));
 export const HERO: Slot = ch("hero", "飾りの絵", "0", [["0", "1つ目"], ["1", "2つ目"], ["2", "3つ目"], ["3", "4つ目"], ["none", "なし"]]);

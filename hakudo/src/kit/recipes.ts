@@ -3,6 +3,7 @@ import { area, body, box, circ, flat, fmt, grid, head, inset, item, keys, line, 
 
 import { t, long, items, pr, num, img, ch, VAR, HERO, isV, heroOf, quick, big, kick, full, inkOf, badge, cardGround, vhead, image, cutScene } from "./parts";
 import { DIAGRAMS } from "./diagrams";
+import { STAGES } from "./stage";
 import { MOTIONS } from "./motions";
 
 const BASE: Recipe[] = [
@@ -280,6 +281,6 @@ const BASE: Recipe[] = [
 ];
 /** 並べる順。先に「はじめ」から「おわり」まで、間に図解と動きの型を入れる */
 const ORDER = ["はじめ", "言葉", "数字", "図解", "写真・商品", "雰囲気", "おわり"];
-export const RECIPES: Recipe[] = [...BASE, ...DIAGRAMS, ...MOTIONS].sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
+export const RECIPES: Recipe[] = [...BASE, ...DIAGRAMS, ...MOTIONS, ...STAGES].sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
 export const recipeOf = (id: string): Recipe | undefined => RECIPES.find((r) => r.id === id);
 export { steps };
