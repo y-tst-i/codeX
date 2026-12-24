@@ -110,6 +110,8 @@ export interface LayerBase {
   /** 奥行きのぼけの受けやすさ（1 が標準、0 ならいつもはっきり） */
   dof?: number;
   blend?: Blend;
+  /** 全体の仕上げ（紙・粒・版ずれなど）をかけず、いちばん上に、色も形もそのまま描く。会社のロゴに使う */
+  clean?: boolean;
   in?: Move; out?: Move; loop?: Loop;
   fx?: Fx[];
   clip?: Clip;
@@ -360,6 +362,8 @@ export interface Scene {
   star?: { of: string; what?: string };
   /** わざと止めて見せる場面の、理由 */
   still?: string;
+  /** 会社のロゴを、この場面のすみに出すか。書かなければ会社の設定どおり */
+  logo?: boolean;
   /** 読み上げる文。1行が1つの声になる。「名前：セリフ」と書くと、その名前の声で読む */
   say?: string;
   /** 作った型（差し替えに使う） */
@@ -368,6 +372,13 @@ export interface Scene {
 
 export interface Palette { bg: string; fg: string; a: string; b: string; c: string; d: string }
 export interface FontSet { head: string; body: string; num: string; headWeight?: number; bodyWeight?: number }
+/** 会社のロゴ。inks は使われている色と割合（多い順）、back は背景が透けていない時のふちの色 */
+export interface LogoArt { src: string; w: number; h: number; inks?: [string, number][]; back?: string }
+export type LogoShow = "end" | "ends" | "all" | "none";
+export type Corner = "tr" | "tl" | "br" | "bl";
+export interface BrandLogo extends LogoArt { /** 暗い地で使う版 */ light?: LogoArt; /** end=最後の画面 ends=最初と最後 all=全部の場面のすみと最後 none=出さない */ show: LogoShow; at: Corner; /** すみのロゴの大きさ（1 が標準） */ size: number; /** ロゴの中に社名が入っている */ word: boolean }
+/** 会社の設定。一度決めたら、どの作風・どの場面にも効く（kit/brand.ts） */
+export interface Brand { id: string; name: string; colors: { /** 会社の色 */ main: string; sub?: string; accent?: string; /** 明るい地 */ paper?: string; /** 字と、暗い地 */ ink?: string }; fonts: { head?: string; body?: string; num?: string }; logo?: BrandLogo; /** 設定を外した時に戻す、もとの配色と書体 */ was?: { style?: string; palette: Palette; fonts: FontSet } }
 
 /** sc（シーンの id）があれば t はそのシーンの頭からの秒。無ければ動画の頭からの秒。音の「合わせどころ」が t に来る */
 export interface SfxCue { id: string; t: number; sc?: string; sound: string; vol?: number; pan?: number; rate?: number }
@@ -403,7 +414,7 @@ export interface AudioSpec {
 
 export interface CaptionStyle { on?: boolean; preset?: string; size?: number; y?: number; font?: string; color?: Color; em?: Color; box?: Color; stroke?: Color }
 
-export interface AssetMeta { id: string; name: string; kind: "image" | "video" | "audio" | "font" | "svg"; mime: string; w?: number; h?: number; dur?: number; family?: string }
+export interface AssetMeta { id: string; name: string; kind: "image" | "video" | "audio" | "font" | "svg"; mime: string; w?: number; h?: number; dur?: number; family?: string; /** ファイルの中身（data: の文字）。開く時に取り出して外す */ data?: string }
 
 export interface Project {
   hakudo: 1;
@@ -414,6 +425,8 @@ export interface Project {
   style?: string;
   palette: Palette;
   fonts: FontSet;
+  /** 会社の設定 */
+  brand?: Brand;
   scenes: Scene[];
   overlays: Layer[];
   /** 全体の仕上げ */

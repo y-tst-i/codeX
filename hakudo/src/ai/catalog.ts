@@ -33,6 +33,7 @@ export const CRAFT = `## 監督として先に決めること（返事には書�
 - 頼まれていない事実・数字・人の声は作らない。分からない数字は、頼んだ人が差し替えられるよう「○○」と書く。`;
 export const STORY_SHAPE = `## 返す形（JSON だけ。説明や \`\`\` は付けない）
 {"name":"作品名","style":"作風id","alt":-1,"w":1920,"h":1080,"song":"曲id または null","bpm":曲を使わない時だけ,"music":{"caption":"英語の曲調","lyrics":"[Instrumental]…","key":"C major"},"scenes":[{"recipe":"型id","beats":8,"ground":0,"slots":{…},"trans":"cut" または {"type":"zoom","dur":0.7,"lead":0.5} または省略,"star":見せ場の場面だけ,"shot":カメラの指示。任意,"link":[前の場面から残す物。任意],"say":"読み上げる文（声が要る時だけ）","note":"場面のねらい（任意）"}]}
+- brand は、会社の設定がある時だけ書く（"brand":"会社のファイル.hakudo-brand.json"、または {"name":"会社名","colors":{"main":"#1a2b3c","sub":…,"accent":…,"paper":明るい地,"ink":字},"fonts":{"head":"書体名"},"logo":{"file":"logo.png","light":{"file":"暗い地用.png"},"show":"end|ends|all|none","at":"tr|tl|br|bl"}}）。色・書体・ロゴは全部の場面に自動で入り、読めない組み合わせも自動で直るので、alt・色の指定・ロゴ用のレイヤーは書かない。場面ごとに "logo":true（出す）・false（出さない）を足せる。最後の logo の型は、会社のロゴに自動で替わる。設定が無ければ brand を書かない
 - music は、この動画専用の曲を後で作るための指示（ACE-Step v1.5 XL 用）。song には、それまでの仮の曲として近い物を選んでおく。caption は英語で、作風・感情・楽器・音の質感・曲の流れ（どこで静かに、どこで盛り上がるか）を40〜60語。楽器は3〜5種に絞り、静かな所も音は止めない（音数を減らす）。テンポ・キー・秒数は caption に書かない。lyrics は歌なしなら "[Instrumental]" の後に [Intro] [Build] [Climax] などの流れだけを書く。
 - ground は地の色の種類で 0〜4。続く場面で変えると画面に変化が出る。
 - trans は、前の場面からその場面への切り替わり方（最初の場面には要らない）。type：${TRANS.join(" ")}。iris と hole は "shape"（circle star heart diamond hex）で開く形を選べる。dip（色をはさむ）を黒で使うと画面が一瞬真っ暗になるので、使うのは見せ場の直前だけ。重く・静かに替えたい時は fade か link を使う
@@ -58,7 +59,7 @@ ${Object.entries({ follow: "注ぐ・落ちる・運ぶ・歩く時に", push: "
 export const storyGuide = (): string => `あなたはモーショングラフィックスの演出家です。HAKUDO という道具で動く映像の台本を、決まった JSON で書きます。\n\n${CRAFT}\n\n${STORY_SHAPE}\n\n## 作風\n${styleDoc()}\n\n## 内蔵の曲\n${songDoc()}\n\n## 型\n${recipeDoc()}\n\n## 番号で頼まれた時（参考例集 Motion Prompt の番号）\n${moveStory()}\n\n## 例\n${example()}`;
 
 export const LAYER_DOC = `## 場面とレイヤー
-座標は画面のピクセル。左上が (0,0)。x,y は基準点（ax,ay は 0〜1、省略で中央）。時間は場面の頭からの秒。ただし start を付けたレイヤーのキー・in・tin は、そのレイヤーが出た時から数える。1場面に置けるレイヤーは240枚まで。
+座標は画面のピクセル。左上が (0,0)。x,y は基準点（ax,ay は 0〜1、省略で中央）。時間は場面の頭からの秒。ただし start を付けたレイヤーのキー・in・tin は、そのレイヤーが出た時から数える。1場面に置けるレイヤーは400枚まで。
 数の欄は、数か、キーフレームの配列 [{"t":0,"v":0,"e":"outExpo"},{"t":0.8,"v":100}]（e は次のキーまでの動き方）。
 色は "#rrggbb" か配色の名前 "$bg" "$fg" "$a" "$b" "$c" "$d"。"/0.5" で濃さ。"on($a)" は「$a の上で読める色」。塗りには {"type":"linear","angle":90,"stops":[[0,"$a"],[1,"$b"]]} も使える。
 共通：id, type, name, x, y, ax, ay, scale(1), sx, sy, rot(度), rx, ry(奥行きの傾き), skew, opacity(0〜1), start, end, depth(カメラの効き 0〜2), blend(normal multiply screen overlay add softLight hardLight difference darken lighten colorDodge), in/out {type,dur,delay,ease,amt}（fade rise drop left right pop scale zoom blur spin flipX flipY wipeL wipeR wipeU wipeD iris draw stamp swing stretch bounce leap jelly）, loop {type,amt,speed}（float sway spin pulse beat beatShake beatFlash wiggle hop heart）, matte(抜く形にする id), parent(一緒に動く id。lag:秒 で遅れて付いていく), clip {type,x,y,w,h}, fx [{type,…}],

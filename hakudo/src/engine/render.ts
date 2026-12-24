@@ -236,7 +236,7 @@ function localMatrix(p: Project, l: Layer, t: number, m: Mod, box: { w: number; 
 }
 interface Ctx1 { p: Project; layers: Layer[]; scene: Scene | null; dur: number; tAbs: number; tl: number; env: Env;
   /** コマ打ちのレイヤーでも、カメラは滑らかに動かすための時刻 */ tc?: number; free?: boolean;
-  /** 場面のつなぎ：置いた後に掛ける行列・薄さ・ここでは描かない物 */ G?: DOMMatrix; al?: number; skip?: Set<string> }
+  /** 場面のつなぎ：置いた後に掛ける行列・薄さ・ここでは描かない物 */ G?: DOMMatrix; al?: number; skip?: Set<string>; /** 仕上げの後に描く物だけを描く */ clean?: boolean }
 /** 横の動きの加速度に、減衰する振り子が遅れて応える角度（度） */
 function inertia(c: Ctx1, l: Layer, t: number, life: number): number {
   const w = (l.drag!.hz ?? 1.75) * Math.PI * 2, z = w * 0.25, wd = w * 0.968, T = 4 / z, n = 40, dt = T / n, cc: Ctx1 = { ...c, scene: null, free: true }, off = c.tl - t;
@@ -324,6 +324,9 @@ function midShape(p: Project, a: ShapeLayer, b: ShapeLayer, ta: number, tb: numb
 
 /* ---------- 描画本体 ---------- */
 export interface RenderOpts { scale?: number; blur?: number; shutter?: number; transparent?: boolean; hide?: string; captions?: boolean }
+
+/** 仕上げの後に重ねる物を、型の側から受け取る口（kit/brand.ts が入れる） */
+export const hooks: { marks: (p: Project) => Layer[] } = { marks: () => [] };
 
 export class Renderer {
   readonly g: GL;
@@ -416,7 +419,14 @@ export class Renderer {
     }
     this.g.time = t;
     for (const f of p.finish) out = applyFx(this.g, out, f, p.palette, T, this.s);
-    return out;
+    return this.marks(p, st, T, total, env, out, skip);
+  }
+
+  /** 仕上げの後に、色も形もそのまま描く物（会社のロゴ）。場面の中に置いた物は、切り替わりの間は薄くする */
+  private marks(p: Project, st: number[], T: number, total: number, env: Env, out: Target, skip: Map<number, Set<string>>): Target {
+    const i = sceneAt(p, T), s = p.scenes[i], u = (j: number): number => { const tr = p.scenes[j]?.trans; if (!j || !tr || tr.type === "cut") return T >= (st[j] ?? 0) ? 1 : 0; const d = Math.min(tr.dur ?? 0.6, p.scenes[j]!.dur + p.scenes[j - 1]!.dur); return clamp((T - st[j]! + d * (tr.lead ?? 0)) / d); };
+    if (s?.layers.some((l) => l.clean)) { const al = (i ? smooth(0.6, 1, u(i)) : 1) * (p.scenes[i + 1] ? 1 - smooth(0, 0.4, u(i + 1)) : 1); if (al > 0.002) out = this.layers({ p, layers: dress(p, i), scene: s, dur: s.dur, tAbs: T, tl: T - st[i]!, env, al, clean: true, ...(skip.get(i) ? { skip: skip.get(i)! } : {}) }, out); }
+    const M = hooks.marks(p); return M.length ? this.layers({ p, layers: M, scene: null, dur: total, tAbs: T, tl: T, env, clean: true }, out) : out;
   }
 
   /** 残る物を、2つの場面の間の置き場所・形・色で描く */
@@ -479,7 +489,7 @@ export class Renderer {
   private layers(c: Ctx1, out: Target): Target {
     const mattes = new Set(c.layers.map((l) => l.matte).filter(Boolean) as string[]);
     for (const l of isStage(c.scene) ? byDepth(c) : c.layers) {
-      if (l.hidden || l.id === this.hide || mattes.has(l.id) || c.skip?.has(l.id)) continue;
+      if (l.hidden || l.id === this.hide || mattes.has(l.id) || c.skip?.has(l.id) || !!l.clean !== !!c.clean) continue;
       const [a, b] = layerSpan(l, c.dur);
       const open = l.end == null || l.end >= c.dur - 1e-6;
       if (c.tl < a || (!open && c.tl >= b)) continue;

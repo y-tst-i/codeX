@@ -1,5 +1,6 @@
 import { EASE_NAMES } from "./ease";
 import { FX_DEFS } from "./fx";
+import { readBrand } from "./brand";
 import { FONTS } from "./fonts";
 import { GEN, TR } from "./glsl";
 
@@ -145,7 +146,7 @@ export class Fixer {
     this.num(o, "opacity", 0, 1);
     if (o.depth !== undefined) o.depth = num(o.depth, 1, 0, 5);
     if (Array.isArray(o.z) || isObj(o.z) || o.z !== undefined) this.num(o, "z", -20000, 60000);
-    if (o.lie !== undefined) { if (o.lie === "wall" || o.lie === null) delete o.lie; else o.lie = this.pick(o.lie, LIES, "floor", "置き方"); } if (o.world !== undefined) o.world = !!o.world; if (o.haze !== undefined) o.haze = num(o.haze, 1, 0, 4); if (o.dof !== undefined) o.dof = num(o.dof, 1, 0, 4);
+    if (o.lie !== undefined) { if (o.lie === "wall" || o.lie === null) delete o.lie; else o.lie = this.pick(o.lie, LIES, "floor", "置き方"); } if (o.world !== undefined) o.world = !!o.world; if (o.clean !== undefined) { if (o.clean === true) o.clean = true; else delete o.clean; } if (o.haze !== undefined) o.haze = num(o.haze, 1, 0, 4); if (o.dof !== undefined) o.dof = num(o.dof, 1, 0, 4);
     if (o.cast !== undefined) { const c = (Array.isArray(o.cast) ? o.cast : [o.cast]).map((q) => (typeof q === "string" ? { type: q } : q)).filter(isObj).slice(0, 3).map((q) => { const r: Obj = { type: this.pick(q.type, ["shadow", "reflect", "contact"] as const, "shadow", "影") }; for (const [k, a, b] of [["len", -6, 6], ["skew", -6, 6], ["alpha", 0, 1], ["blur", 0, 200], ["y", -4000, 4000]] as const) if (q[k] !== undefined) r[k] = num(q[k], 0, a, b); if (q.color !== undefined) { r.color = q.color; this.color(r, "color"); } return r; }); if (c.length) o.cast = c; else delete o.cast; }
     if (o.blend !== undefined) o.blend = this.pick(o.blend, BLENDS, "normal", "重ね方");
     for (const k of ["in", "out"]) if (o[k] !== undefined) { const m = this.move(o[k]); if (m) o[k] = m; else delete o[k]; }
@@ -234,12 +235,12 @@ export class Fixer {
     const s: Scene = { id: this.id(x.id, "s"), dur: num(x.dur ?? x.duration, 3, 0.1, 600), layers: [] };
     if (typeof x.name === "string") s.name = x.name.slice(0, 80); if (typeof x.note === "string") s.note = x.note.slice(0, 1000); if (typeof x.say === "string" && x.say.trim()) s.say = x.say.slice(0, 2000);
     if (x.bg !== undefined) { const o: Obj = { bg: structuredClone(x.bg) }; this.color(o, "bg", true); if (o.bg) s.bg = o.bg as Scene["bg"]; }
-    const all = Array.isArray(x.layers) ? x.layers : []; if (all.length > 240) this.note(`「${s.name ?? "場面"}」のレイヤーは240枚までなので、手前の${all.length - 240}枚を外しました。形をまとめて減らしてください`);
-    for (const l of all.slice(0, 240)) { const q = this.layer(l, W, H); if (q) s.layers.push(q); }
+    const all = Array.isArray(x.layers) ? x.layers : []; if (all.length > 400) this.note(`「${s.name ?? "場面"}」のレイヤーは400枚までなので、手前の${all.length - 400}枚を外しました。形をまとめて減らしてください`);
+    for (const l of all.slice(0, 400)) { const q = this.layer(l, W, H); if (q) s.layers.push(q); }
     const ids = new Set(s.layers.map((l) => l.id));
     for (const l of s.layers) { if (l.matte && !ids.has(l.matte)) { delete l.matte; this.note("型抜きの相手が無いので外しました"); } if (l.parent && (!ids.has(l.parent) || l.parent === l.id)) delete l.parent; }
     const t = this.trans(x.trans ?? x.transition); if (t && t.type !== "cut") s.trans = t; const ln = this.links(x.link); if (ln.length) s.link = ln;
-    if (isObj(x.star) && typeof x.star.of === "string" && x.star.of) s.star = { of: x.star.of.slice(0, 60), ...(typeof x.star.what === "string" && x.star.what ? { what: x.star.what.slice(0, 80) } : {}) }; if (typeof x.still === "string" && x.still) s.still = x.still.slice(0, 80);
+    if (isObj(x.star) && typeof x.star.of === "string" && x.star.of) s.star = { of: x.star.of.slice(0, 60), ...(typeof x.star.what === "string" && x.star.what ? { what: x.star.what.slice(0, 80) } : {}) }; if (typeof x.still === "string" && x.still) s.still = x.still.slice(0, 80); if (typeof x.logo === "boolean") s.logo = x.logo;
     if (isObj(x.accent)) { const q: NonNullable<Scene["accent"]> = {}; for (const [k, lo, hi] of [["t", 0, 600], ["gap", 0, 1.5], ["duck", 0, 1], ["vol", 0, 3]] as const) if (x.accent[k] !== undefined) { const v = num(x.accent[k], NaN, lo, hi); if (!Number.isNaN(v)) q[k] = v; } for (const k of ["low", "high"] as const) if (typeof x.accent[k] === "string") q[k] = (x.accent[k] as string).slice(0, 60); s.accent = q; }
     if (isObj(x.cam)) { const c: Obj = structuredClone(x.cam); for (const k of ["x", "y"]) this.num(c, k, -1e5, 1e5); this.num(c, "zoom", 0.05, 30); this.num(c, "rot", -7200, 7200); this.num(c, "focus", 0, 5); this.num(c, "dof", 0, 20); this.num(c, "dolly", -5, 20); for (const k of ["hand", "beat"]) if (c[k] !== undefined) c[k] = num(c[k], 0, 0, 10); if (c.shake !== undefined) c.shake = (Array.isArray(c.shake) ? c.shake : []).filter(isObj).map((q) => ({ at: num(q.at, 0, -3600, 3600), amt: num(q.amt, 1, 0, 10), dur: num(q.dur, 0.45, 0.05, 10) })); for (const [k, a, b] of [["z", -20000, 60000], ["yaw", -89, 89], ["pitch", -89, 89], ["lens", 3, 400]] as const) this.num(c, k, a, b); this.num(c, "horizon", -1, 2); s.cam = c as Scene["cam"]; }
     if (x.air !== undefined) { const a = x.air; if (isObj(a)) { const q: Obj = { color: a.color, amt: a.amt }; if (q.color === undefined) delete q.color; else this.color(q, "color"); if (q.amt === undefined) delete q.amt; else this.num(q, "amt", 0, 1); for (const k of ["from", "to"]) if (a[k] !== undefined) q[k] = num(a[k], k === "from" ? 1 : 4, 0, 60); s.air = q as Scene["air"]; } }
@@ -270,11 +271,12 @@ export function sanitize(x: unknown): { project: Project; notes: string[] } {
   const assets = (Array.isArray(x.assets) ? x.assets : []).filter(isObj).filter((a) => typeof a.id === "string" && ["image", "video", "audio", "font", "svg"].includes(String(a.kind))) as unknown as Project["assets"];
   const bg = isObj(au.bgm) && typeof au.bgm.src === "string" ? au.bgm : null, opt = (o: Obj, k: string, a: number, b: number) => (o[k] === undefined ? {} : { [k]: num(o[k], 0, a, b) });
   const link = (c: Obj) => (typeof c.sc === "string" && scenes.some((q) => q.id === c.sc) ? { sc: c.sc } : {});
+  const br = x.brand === undefined || x.brand === null ? null : readBrand(x.brand); for (const n of br?.notes ?? []) f.note(n);
   const project: Project = {
     hakudo: 1, id: typeof x.id === "string" ? x.id : uid("p"), name: String(x.name ?? x.title ?? "無題").slice(0, 120), w: W, h: H, fps: [24, 25, 30, 50, 60].includes(Number(x.fps)) ? Number(x.fps) : 30,
     seed: Math.round(num(x.seed, 7, 0, 1e9)), ...(typeof x.style === "string" ? { style: x.style } : {}), palette: pal,
     fonts: { head: font("head", "Zen Kaku Gothic New"), body: font("body", "Zen Kaku Gothic New"), num: font("num", "Archivo"), headWeight: num(fx.headWeight, 900, 100, 900), bodyWeight: num(fx.bodyWeight, 500, 100, 900) },
-    scenes, overlays: (Array.isArray(x.overlays) ? x.overlays : []).map((l) => f.layer(l, W, H)).filter((l): l is Layer => !!l), finish: f.fx(x.finish),
+    ...(br?.brand ? { brand: br.brand } : {}), scenes, overlays: (Array.isArray(x.overlays) ? x.overlays : []).map((l) => f.layer(l, W, H)).filter((l): l is Layer => !!l), finish: f.fx(x.finish),
     audio: {
       ...(bg ? { bgm: { src: bg.src as string, ...(typeof bg.name === "string" ? { name: bg.name } : {}), vol: num(bg.vol, 1, 0, 4), offset: num(bg.offset, 0, 0, 3600), fadeIn: num(bg.fadeIn, 0, 0, 30), fadeOut: num(bg.fadeOut, 1.2, 0, 30), ...(bg.fit === true || bg.loop === true ? { fit: true } : {}) } } : {}),
       bpm: num(au.bpm, 120, 30, 300), beat0: num(au.beat0, 0, 0, 600), ...(Array.isArray(au.beats) && au.beats.every((b) => typeof b === "number") ? { beats: au.beats as number[] } : {}),

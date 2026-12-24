@@ -119,7 +119,7 @@ export function linkFrom(i: number, from: string): void {
 }
 /** 型から新しい場面を足す */
 export function addScene(sp: SceneSpec, at = curScene() + 1): void {
-  const p = P(), i = Math.min(at, p.scenes.length), r = buildScene({ w: p.w, h: p.h, style: p.style ?? "swiss", bpm: p.audio.bpm }, { ground: sp.recipe && recipeOf(sp.recipe)?.ground === undefined ? i % 3 : undefined, ...sp }, i);
+  const p = P(), i = Math.min(at, p.scenes.length), r = buildScene({ w: p.w, h: p.h, style: p.style ?? "swiss", bpm: p.audio.bpm, ...(p.brand ? { brand: p.brand } : {}) }, { ground: sp.recipe && recipeOf(sp.recipe)?.ground === undefined ? i % 3 : undefined, ...sp }, i);
   edit("場面を足す", (d) => { d.scenes.splice(i, 0, r.scene); d.audio.sfx.push(...r.sfx); });
   ui({ sel: { kind: "scene", id: r.scene.id }, key: null }); player.seek(sceneStarts(P())[i]! + Math.min(r.scene.dur * 0.55, 1.6));
 }

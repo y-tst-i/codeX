@@ -11,6 +11,9 @@ import { resizeProject } from "../kit/edit";
 import { sanitize } from "../engine/sanitize";
 import { readAny } from "../ai/any";
 import { faint, inspect, ornament, say, readBy, shown, tidy, type Find, type Geo } from "../kit/inspect";
+import { dataBlob, measured } from "./measure";
+import { logoMarks } from "../kit/brand";
+import { brandProject } from "../kit/edit";
 import { HOLLOW_FIX, starNote } from "../kit/watch";
 
 /** 画面なしで使う窓口。コマンドラインの書き出しや点検から呼ぶ */
@@ -19,7 +22,8 @@ export class Headless {
   /** 台本か作品の JSON と、素材（id → data URL か URL）を読み込む */
   async load(text: string, assets: Record<string, string> = {}, size?: [number, number]): Promise<{ name: string; w: number; h: number; fps: number; dur: number; scenes: { name: string; at: number; dur: number }[]; notes: string[]; fonts: string[] }> {
     const { project, notes } = sanitize(readAny(text)); let p = project; if (size && (size[0] !== p.w || size[1] !== p.h)) p = resizeProject(p, size[0], size[1]);
-    for (const a of p.assets as AssetMeta[]) { const u = assets[a.id]; if (u) await this.media.add(a, await (await fetch(u)).blob()); else notes.push(`素材「${a.name}」がありません`); }
+    for (const a of p.assets as AssetMeta[]) { const u = assets[a.id] ?? a.data; delete a.data; if (u) await this.media.add(a, u.startsWith("data:") ? dataBlob(u) : await (await fetch(u)).blob()); else notes.push(`素材「${a.name}」がありません`); }
+    if (p.brand?.logo) { const b = measured(p.brand, this.media); if (b) p = brandProject(p, b); notes.push(...logoMarks(p).notes.filter((n) => !notes.includes(n))); }
     this.p = p; const miss = await this.fonts(); let t = 0; return { name: p.name, w: p.w, h: p.h, fps: p.fps, dur: duration(p), scenes: p.scenes.map((s) => { const r = { name: s.name ?? "", at: t, dur: s.dur }; t += s.dur; return r; }), notes, fonts: miss };
   }
   json(): string { return JSON.stringify(this.p); }

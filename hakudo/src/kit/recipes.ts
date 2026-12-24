@@ -2,6 +2,7 @@ import type { Ease, Layer } from "../engine/types";
 import { area, body, box, circ, flat, fmt, grid, head, inset, item, keys, line, list, numW, on, pairs, split, steps, str, to, txt, type Box, type Recipe } from "./core";
 
 import { t, long, items, pr, num, img, ch, VAR, HERO, isV, heroOf, quick, big, kick, full, inkOf, badge, cardGround, vhead, image, cutScene } from "./parts";
+import { clear, groundOf, logoOn, logoSize } from "./brand";
 import { DIAGRAMS } from "./diagrams";
 import { STAGES } from "./stage";
 import { MOTIONS } from "./motions";
@@ -270,6 +271,16 @@ const BASE: Recipe[] = [
   {
     id: "logo", label: "しめの名前", group: "おわり", desc: "名前と一言で終わる。ロゴ画像も置ける", beats: 10, slots: [img("src", "ロゴ画像（任意）"), t("name", "名前", "HAKUDO"), t("tag", "一言", "動きを、拍に乗せる。"), t("url", "宛先", ""), HERO],
     build: (c, k, s) => { const a = area(c), hs = c.U * (c.P ? 0.46 : 0.36), y = a[1] + a[3] * 0.34, nm = str(s.name), no = s.hero === "none" && !s.src; c.sfx(0.05, c.S.s.end, 0.95);
+      const bl = s.src ? undefined : c.brand?.logo;
+      if (bl) {
+        // 会社のロゴ。色と形は変えず、まわりに余白を取り、仕上げの効果もかけない。社名の入ったロゴなら、名前は重ねて書かない
+        const word = bl.word && (!nm || nm.replace(/\s/g, "") === c.brand!.name.replace(/\s/g, "")), m = logoOn(c.brand!, c.S.palette, [groundOf(k, c.S.palette)]), [w, h] = logoSize(m.art, (c.U * (word ? 0.4 : 0.3)) ** 2, a[2] * (word ? 0.72 : 0.56), a[3] * (word ? 0.34 : 0.32)), gap = clear(w, h), H = h + gap * (m.plate ? 2 : 0), tz = c.U * (word ? 0.066 : 0.046), rows = (word || !nm ? 0 : c.U * 0.17) + (s.tag ? tz * 1.9 : 0) + (s.url ? c.U * 0.06 : 0), y0 = a[1] + Math.max(0, (a[3] - H - gap - rows) / 2), cy = y0 + H / 2, o = { clean: true, in: { type: "fade", dur: 0.5 }, start: 0.12 } as const; let y1 = y0 + H + gap;
+        const L: Layer[] = [...(m.plate ? [c.L("shape", { shape: "rect", x: c.w / 2, y: cy, w: w + gap * 2, h: H, r: Math.min(gap * 0.5, c.U * 0.018), fill: m.plate, name: "ロゴの札", ...o })] : []), c.L("image", { src: m.art.src, x: c.w / 2, y: cy, w, h, fit: "contain", name: "会社のロゴ", tag: "hero", ...o } as never)];
+        if (!word && nm) { L.push(head(c, k, nm, [a[0], y1, a[2], c.U * 0.15], big(c, nm, 0.13, 0.06), { align: "center", ...(isV(c) ? { ls: 0.3 } : {}), tin: { ...c.S.head(c, k).tin!, delay: 0.25 }, tout: undefined, loop: undefined })); y1 += c.U * 0.17; }
+        if (s.tag) { L.push(body(c, k, str(s.tag), [a[0], y1, a[2], tz * 1.6], tz, { align: "center", ...(word ? { color: k.fg, weight: 700 } : {}) })); y1 += tz * 1.9; }
+        if (s.url) L.push(txt(c, str(s.url), [a[0], y1, a[2], c.U * 0.06], c.U * 0.036, { font: "$num", weight: 600, color: k.sub, align: "center", tin: { type: "fade", by: "all", dur: 0.6, delay: 1 } }));
+        return { layers: L, scene: cutScene(1.02, 1.03) };
+      }
       const nb: Box = [a[0], a[1] + a[3] * (no ? 0.32 : 0.58), a[2], a[3] * (no ? 0.3 : 0.18)];
       return { layers: [...(s.src ? [image(c, s.src, [c.w / 2 - hs * 0.8, y - hs / 2, hs * 1.6, hs], { fit: "contain", kb: undefined, kbx: undefined, in: { type: "zoom", dur: 0.9 } })] : heroOf(c, k, [c.w / 2 - hs / 2, y - hs / 2, hs, hs], s.hero)), head(c, k, nm, nb, big(c, nm, no ? 0.26 : 0.13, 0.06), { align: "center", ...(isV(c) ? { ls: 0.3 } : {}), tin: { ...c.S.head(c, k).tin!, delay: 0.25 }, tout: undefined, loop: undefined }), ...(s.tag ? [body(c, k, str(s.tag), [a[0], nb[1] + nb[3] + c.U * 0.015, a[2], c.U * 0.08], c.U * 0.046, { align: "center" })] : []), ...(s.url ? [txt(c, str(s.url), [a[0], nb[1] + nb[3] + c.U * 0.11, a[2], c.U * 0.06], c.U * 0.032, { font: "$num", weight: 600, color: k.ac === "$fg" ? k.fg : k.ac, align: "center", tin: { type: "fade", by: "all", dur: 0.6, delay: 1 } })] : [])], scene: cutScene(1.06, 1.07) }; }
   },

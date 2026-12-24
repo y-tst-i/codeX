@@ -7,6 +7,8 @@ import { uid } from "../engine/rng";
 import type { AssetMeta, Project } from "../engine/types";
 import { duration } from "../engine/render";
 import { hosted } from "./host";
+import { brandProject } from "../kit/edit";
+import { dataBlob, measured } from "./measure";
 import { media, player } from "./player";
 import { get, loadProject, onDoc, P, toast, ui } from "./store";
 
@@ -33,6 +35,9 @@ export async function listProjects(): Promise<Saved[]> { const s = await store("
 export async function putProject(x: Saved): Promise<void> { const s = await store("projects", "readwrite"); if (s) await req(s.put(x)); else memP.set(x.id, x); }
 export async function putBlob(key: string, blob: Blob, meta: AssetMeta): Promise<void> { const row = { key, blob, meta }; const s = await store("blobs", "readwrite"); if (s) await req(s.put(row)); else memB.set(key, row); }
 export async function getBlob(key: string): Promise<BlobRow | undefined> { const s = await store("blobs"); return s ? req(s.get(key) as IDBRequest<BlobRow | undefined>) : memB.get(key); }
+/** 名前の頭がそろった物を全部（会社の設定に使う） */
+export async function allBlobs(head: string): Promise<BlobRow[]> { const s = await store("blobs"), a = s ? await req(s.getAll(IDBKeyRange.bound(head, head + "\uffff")) as IDBRequest<BlobRow[]>) : [...memB.values()].filter((r) => r.key.startsWith(head)); return a; }
+export async function dropBlob(key: string): Promise<void> { const s = await store("blobs", "readwrite"); if (s) await req(s.delete(key)); memB.delete(key); }
 export async function deleteProject(id: string): Promise<void> {
   const all = await listProjects(), gone = all.find((x) => x.id === id); if (!gone) return;
   const s = await store("projects", "readwrite"); if (s) await req(s.delete(id)); memP.delete(id);
@@ -62,14 +67,17 @@ addEventListener("beforeunload", (e) => { if (timer) { void saveNow(); if (get()
 export async function open(p: Project, blobs?: Map<string, Blob>): Promise<void> {
   thumb = undefined; thumbAt = 0; const missing: string[] = [];
   media.clear();
+  // 1つのファイルに絵ごと入っている素材（会社のロゴなど）を取り出す
+  for (const a of p.assets) if (a.data) { try { blobs = (blobs ?? new Map<string, Blob>()).set(a.id, dataBlob(a.data)); } catch (e) { console.error(e); } delete a.data; }
   await Promise.all(p.assets.map(async (a) => { const b = blobs?.get(a.id) ?? (await getBlob(a.id))?.blob; if (!b) { missing.push(a.name); return; } try { await media.add(a, b); if (blobs) await putBlob(a.id, b, a); } catch (e) { missing.push(a.name); console.error(e); } }));
+  const lg = p.brand && measured(p.brand, media); if (lg) p = brandProject(p, lg);
   void ensureFonts(fontNeeds(p)); loadProject(p); player.welcome();
   if (missing.length) toast(`素材が見つかりません：${missing.slice(0, 3).join("、")}${missing.length > 3 ? ` ほか${missing.length - 3}件` : ""}`, "bad");
 }
 export async function openSaved(id: string): Promise<void> { const s = (await listProjects()).find((x) => x.id === id); if (!s) throw new Error("見つかりませんでした"); await open(sanitize(JSON.parse(s.json)).project); }
 
 /** ページに埋め込まれた素材（data: の文字）を取り出す */
-export const embedded = (json: string): Map<string, Blob> => new Map(Object.entries(JSON.parse(json || "{}") as Record<string, string>).map(([id, u]) => { const [h, d] = u.split(",") as [string, string], s = atob(d), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return [id, new Blob([b], { type: /data:([^;]+)/.exec(h)?.[1] ?? "" })]; }));
+export const embedded = (json: string): Map<string, Blob> => new Map(Object.entries(JSON.parse(json || "{}") as Record<string, string>).map(([id, u]) => [id, dataBlob(u)]));
 /** ファイル・貼り付けた文字から開く。.hakudo（素材入り）、JSON、作品が入った HTML（Claude のチャットで作った物）を受け付ける */
 export async function openFile(f: Blob): Promise<string[]> {
   const u = new Uint8Array(await f.arrayBuffer()); let json: string; const blobs = new Map<string, Blob>();

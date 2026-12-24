@@ -6,15 +6,18 @@ import type { Project } from "../engine/types";
 import { buildProject } from "../kit/build";
 import { makeTemplate, TEMPLATES, type Template } from "../kit/templates";
 import { NewAsk } from "./AskPanel";
+import { companyNow, BrandPick } from "./BrandPanel";
+import { dressUp } from "./brands";
 import { mmss, SIZES, sizeLabel } from "./labels";
 import { FileBtn, livePreview, Shot } from "./Library";
 import { deleteProject, listProjects, open, openFile, openJson, openSaved, saveNow, type Saved } from "./persist";
-import { toast, ui } from "./store";
+import { loadProject, P, toast, ui } from "./store";
 import { Btn } from "./ui";
 
 const memo = new Map<string, Project>(), tpl = (id: string): Project => { let p = memo.get(id); if (!p) memo.set(id, (p = makeTemplate(id))); return p; };
 const coverAt = (t: Template, p: Project): number => { const i = t.cover ?? 0; return (sceneStarts(p)[i] ?? 0) + (p.scenes[i]?.dur ?? 4) * 0.62; };
-const start = async (p: Project) => { await open(p); void saveNow(); };
+/** 作って開く。会社を選んであれば、その色・書体・ロゴで */
+const start = async (p: Project) => { await open(p); const c = p.brand ? null : await companyNow(); if (c) try { loadProject(await dressUp(P(), c)); void ensureFonts(fontNeeds(P())); } catch (e) { toast((e as Error).message, "bad"); } void saveNow(); };
 export const blank = (w: number, h: number): Project => { const p = buildProject({ name: "新しい動画", style: "swiss", w, h, bpm: 120, scenes: [{ layers: [], beats: 8, name: "場面 1", bg: "$bg" }] }); p.scenes[0]!.layers = []; return p; };
 
 /** 見本のカード。触れると、その場で動く */
@@ -32,7 +35,7 @@ export default function Home() {
   const wide = TEMPLATES.filter((t) => t.w > t.h), rest = TEMPLATES.filter((t) => t.w <= t.h);
   return <main className={"home" + (over ? " over" : "")} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={(e) => { if (e.target === e.currentTarget) setOver(false); }} onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) void file(f); }}>
     <header className="hh"><Logo /><span /><Btn i="help" onClick={() => ui({ dialog: "help" })}>使い方</Btn>{createElement("claude-share")}</header>
-    <section className="new"><div className="big"><h1>どんな動画を作りますか</h1><NewAsk done={async (p, notes) => { await start(p); toast(notes.length ? `作りました。${notes[0]}` : "作りました。文字や画像は、押すとそのまま直せます"); }} /></div>
+    <section className="new"><div className="big"><h1>どんな動画を作りますか</h1><NewAsk done={async (p, notes) => { await start(p); toast(notes.length ? `作りました。${notes[0]}` : "作りました。文字や画像は、押すとそのまま直せます"); }} /><h2>会社の色・書体・ロゴ</h2><BrandPick doc={false} /></div>
       <div className="side"><h2>空の画面から</h2><div className="szs">{SIZES.slice(0, 4).map((s) => <button type="button" key={s.label} onClick={() => void start(blank(s.w, s.h))}><i style={{ width: s.w >= s.h ? 40 : (40 * s.w) / s.h, height: s.w >= s.h ? (40 * s.h) / s.w : 40 }} /><b>{s.label}</b><small>{s.use}</small></button>)}</div>
         <h2>続きから</h2><FileBtn label="ファイルを開く（.hakudo・HTML・JSON）" i="folder" accept=".hakudo,.html,.json,.zip,application/json,text/html" multiple={false} on={(f) => void file(f[0]!)} /><Btn kind="wide" i="copy" onClick={() => setPaste(!paste)}>作品データを貼り付ける</Btn>
         {paste && <><textarea className="txt" rows={4} aria-label="作品データ" placeholder="Claude のチャットなどで作った JSON を貼る" value={js} onChange={(e) => setJs(e.target.value)} /><Btn kind="wide pri" disabled={!js.trim()} onClick={async () => { try { const { readAny } = await import("../ai/any"); await openJson(JSON.stringify(readAny(js))); } catch (e) { toast((e as Error).message, "bad"); } }}>開く</Btn></>}</div></section>

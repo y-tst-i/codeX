@@ -1,4 +1,4 @@
-import type { Color, Ease, Fill, Fx, Key, Layer, Palette, FontSet, Scene, ShapeLayer, TextAnim, TextLayer, Transition } from "../engine/types";
+import type { Brand, Color, Ease, Fill, Fx, Key, Layer, Palette, FontSet, Scene, ShapeLayer, TextAnim, TextLayer, Transition } from "../engine/types";
 
 /** [x, y, 幅, 高さ]（px、左上が原点） */
 export type Box = [number, number, number, number];
@@ -13,6 +13,8 @@ export interface C {
   /** レイヤーを作る（id を自動で振る） */
   L: <T extends Layer["type"]>(type: T, o: Omit<Extract<Layer, { type: T }>, "type" | "id"> & { id?: string }) => Extract<Layer, { type: T }>;
   sfx: (t: number, sound: string, vol?: number, o?: { pan?: number; rate?: number }) => void;
+  /** 会社の設定。この場面でロゴを使わない時は、logo が無い */
+  brand?: Brand;
 }
 /** 地の色と、その上で使う色 */
 export interface Ground { bg: Fill; layers: Layer[]; fg: Color; ac: Color; sub: Color; dark?: boolean }

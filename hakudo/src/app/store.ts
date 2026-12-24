@@ -15,7 +15,7 @@ export interface UI {
   view: "home" | "edit"; sel: Sel; key: KeySel | null; panel: Panel | null; insp: boolean;
   playing: boolean; autoKey: boolean; snap: boolean; safe: boolean; grid: boolean; loop: [number, number] | null;
   tlZoom: number; tlH: number; open: string[]; quality: "auto" | "full" | "half" | "third";
-  zoom: number; editing: string | null; stab: "song" | "sfx" | "narr"; dialog: null | "export" | "help" | "projects" | "ease" | "ace" | "captions";
+  zoom: number; editing: string | null; stab: "song" | "sfx" | "narr"; dialog: null | "export" | "help" | "projects" | "ease" | "ace" | "captions" | "brand"; /** 直す会社の id。新しく作る時は空 */ brand?: string;
   toast: { id: number; text: string; kind: "ok" | "bad"; undo?: boolean } | null; saved: "saved" | "saving" | "off"; busy: string | null;
 }
 interface State { p: Project; ui: UI }

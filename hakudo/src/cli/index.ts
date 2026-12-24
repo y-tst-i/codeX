@@ -18,6 +18,8 @@ import { allLines, fileKey, keyOf, match, narrOf, newNames, placeTakes, sheet, s
 import { blanks, heroes, review } from "../kit/direct";
 import { inspect, say, type Find } from "../kit/inspect";
 import { starNote } from "../kit/watch";
+import { brandFile } from "../engine/brand";
+import { inlineBrand, loadBrand, tellBrand } from "./brand";
 import { look, readRef } from "./look";
 import { withSong } from "../kit/song";
 import { styleOf } from "../kit/styles";
@@ -30,8 +32,10 @@ function read(f: string): { p: Project; notes: string[]; assets: FileAsset[] } {
   const x = pickJson(readFileSync(resolve(f), "utf8")) as Record<string, unknown>, notes: string[] = [], files = (Array.isArray(x.assets) ? x.assets : []) as { id?: string; file?: string; name?: string }[];
   const assets = files.filter((a) => typeof a.file === "string" && a.id).map((a): FileAsset => { const e = extname(a.file!).slice(1).toLowerCase(), m = MIME[e]; if (!m) die(`素材 ${a.file} の形式には対応していません`); const abs = isAbsolute(a.file!) ? a.file! : join(dirname(resolve(f)), a.file!); if (!existsSync(abs)) die(`素材 ${a.file} がありません`); return { id: a.id!, name: a.name ?? basename(a.file!), kind: m![0], mime: m![1], file: abs }; });
   const full = x.hakudo === 1 && Array.isArray(x.scenes) && (x.scenes as { layers?: unknown }[]).every((s) => Array.isArray(s.layers));
+  // 会社の設定。ファイルの名前でも、中身をそのまま書いてもよい
+  if (typeof x.brand === "string") { const b = x.brand; x.brand = loadBrand(isAbsolute(b) ? b : join(dirname(resolve(f)), b), die); } else if (x.brand && typeof x.brand === "object") x.brand = inlineBrand(x.brand as Record<string, unknown>, dirname(resolve(f)), die);
   let raw: unknown = x; if (!full) { const s = readStory(x), r = storyProject(s.story, assets); notes.push(...s.notes, ...r.notes); raw = r.project; }
-  if (assets.length) (raw as { assets: unknown }).assets = assets; const s = sanitize(raw); notes.push(...s.notes); return { p: s.project, notes, assets };
+  if (full && assets.length) (raw as { assets: unknown }).assets = [...assets, ...files.filter((a) => !assets.some((q) => q.id === a.id))]; const s = sanitize(raw); notes.push(...s.notes); return { p: s.project, notes, assets };
 }
 const sum = (p: Project): string => { let t = 0; return `「${p.name}」 ${p.w}×${p.h} ${p.fps}fps ${p.scenes.reduce((a, s) => a + s.dur, 0).toFixed(1)}秒 作風:${p.style} 曲:${p.audio.bgm?.src ?? "なし"}\n` + p.scenes.map((s, i) => { const r = `${String(i + 1).padStart(2)}  ${t.toFixed(2)}秒〜  ${s.dur.toFixed(2)}秒  ${s.recipe?.id ?? "手作り"}  ${s.name ?? ""}`; t += s.dur; return r; }).join("\n"); };
 /** 曲の感じ。台本の指定が無ければ作風から決める */
@@ -61,10 +65,15 @@ switch (cmd) {
   case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); const F = inspect(r.p), K = starNote(r.p); if (K) console.log("\n" + (K.ok ? "★ " : "✗ ") + K.text); if (F.length) console.log("\n見る人が困る所（✗は必ず直す。▲はたぶん直す。△は気にとめる）\n" + F.map(say).join("\n")); const v = review(r.p), b = blanks(r.p), H = heroes(r.p); if (H.length) console.log("\n使っている飾りの絵（題材とつながる理由を言えない物は、替えるか外す）\n" + H.map((h) => `  ${h.i + 1}番目　${h.name}`).join("\n")); if (v.length) console.log("\n演出で気になる所（直すか、わざとなら理由を持って残す）\n" + v.map((n) => "◇ " + n).join("\n")); if (b.length) console.log("\n差し替えてもらう所\n" + b.map((n) => "○ " + n).join("\n")); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
   case "html": {
     // 作品を埋め込んだ、開けばそのまま編集・書き出しできる1ファイルを作る
-    if (!rest[0] || !rest[1]) die("使い方: html 台本.json 出力.html"); const r = read(rest[0]!), app = [join(HERE, "../assets/HAKUDO.html"), join(HERE, "HAKUDO.html"), join(HERE, "../../dist/HAKUDO.html"), join(HERE, "../dist/HAKUDO.html")].find((f) => existsSync(f)) ?? die("HAKUDO.html がありません");
-    const esc = (s: string) => s.replace(/</g, "\\u003c"), as = Object.fromEntries(r.assets.map((a) => [a.id, `data:${a.mime};base64,${readFileSync(a.file!).toString("base64")}`])), h = readFileSync(app!, "utf8"), i = h.lastIndexOf("</body>");
-    const tag = `<script type="application/json" id="hk-project">${esc(JSON.stringify(r.p))}</script>` + (r.assets.length ? `<script type="application/json" id="hk-assets">${esc(JSON.stringify(as))}</script>` : ""), page = h.slice(0, i) + tag + h.slice(i), mb = Buffer.byteLength(page) / 1048576;
+    if (!rest[0] || !rest[1]) die("使い方: html 台本.json 出力.html"); const r = read(rest[0]!), pics = r.p.assets.filter((a) => a.data), app = [join(HERE, "../assets/HAKUDO.html"), join(HERE, "HAKUDO.html"), join(HERE, "../../dist/HAKUDO.html"), join(HERE, "../dist/HAKUDO.html")].find((f) => existsSync(f)) ?? die("HAKUDO.html がありません");
+    const esc = (s: string) => s.replace(/</g, "\\u003c"), as = Object.fromEntries([...r.assets.map((a) => [a.id, `data:${a.mime};base64,${readFileSync(a.file!).toString("base64")}`]), ...pics.map((a) => [a.id, a.data!])]), h = readFileSync(app!, "utf8"), i = h.lastIndexOf("</body>");
+    const tag = `<script type="application/json" id="hk-project">${esc(JSON.stringify({ ...r.p, assets: r.p.assets.map(({ data: _d, ...a }) => a) }))}</script>` + (Object.keys(as).length ? `<script type="application/json" id="hk-assets">${esc(JSON.stringify(as))}</script>` : ""), page = h.slice(0, i) + tag + h.slice(i), mb = Buffer.byteLength(page) / 1048576;
     writeFileSync(resolve(rest[1]!), page); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); console.log(`✓ ${rest[1]}  ${mb.toFixed(1)}MB${mb > 16 ? "（16MB を超えたので、アーティファクトには載せられません。素材を小さくしてください）" : ""}`); break;
+  }
+  case "brand": {
+    // 会社の設定を確かめて、ロゴの絵まで入った1つのファイルにする
+    if (!rest[0]) die("使い方: brand 会社の設定.json [出力.hakudo-brand.json]"); const x = loadBrand(rest[0]!, die), t = tellBrand(x) ?? die("会社の色（colors.main）が必要です。例 {\"name\":\"会社名\",\"colors\":{\"main\":\"#1a4fd6\"},\"logo\":{\"file\":\"logo.png\"}}")!; console.log(t.text);
+    if (rest[1]) { const L = x.logo as { data?: string; light?: { data?: string } } | undefined, b = t.brand, d: Record<string, string | undefined> = b.logo ? { [b.logo.src]: L?.data, ...(b.logo.light ? { [b.logo.light.src]: L?.light?.data } : {}) } : {}; writeFileSync(resolve(rest[1]), JSON.stringify(brandFile(b, d), null, 1)); console.log("✓", rest[1]); } break;
   }
   case "scene": {
     // 型が組んだ中身を、番号つきで見せる（tune で直すため）

@@ -9,6 +9,7 @@ import { buildProject } from "../kit/build";
 import { RECIPES } from "../kit/recipes";
 import { STYLES, styleOf } from "../kit/styles";
 import { AskPanel } from "./AskPanel";
+import { BrandPick } from "./BrandPanel";
 import { addCaption, addCue, addLayer, addScene, addBlankScene, addVoice, setBpm, setStyle, useSong, type NewLayer } from "./commands";
 import { L_CHART, L_GEN, L_MAT, L_PART, L_SHAPE, L_SOLID, L_VIZ, mmss, songName } from "./labels";
 import NarrPanel from "./NarrPanel";
@@ -27,6 +28,8 @@ async function pump(): Promise<void> {
   if (busy) return; busy = true;
   try { while (queue.length) { const q = queue.shift()!; if (q.dead()) continue; const hit = cache.get(q.k); if (hit) { q.on(hit); continue; } cv ??= document.createElement("canvas"); R ??= new Renderer(cv); const p = q.p(); await ensureFonts(fontNeeds(p)); if (q.dead()) continue; R.render(p, q.t, sm.env, { scale: q.w / p.w }); const u = cv.toDataURL("image/jpeg", 0.82); cache.set(q.k, u); q.on(u); await new Promise((r) => setTimeout(r, U_PLAY() ? 120 : 4)); } } catch (e) { console.error(e); } finally { busy = false; }
 }
+/** 見本の絵で使う素材を入れておく（会社のロゴ） */
+export async function preview(a: [string, Blob, string][]): Promise<void> { for (const [id, blob, name] of a) if (!sm.assets.has(id)) await sm.add({ id, name, kind: "image", mime: blob.type }, blob).catch(() => undefined); }
 /** 見本をその場で動かす。返り値を呼ぶと止まる */
 export function livePreview(p: Project, to: HTMLCanvasElement): () => void {
   cv ??= document.createElement("canvas"); R ??= new Renderer(cv); let on = true, last = -1; const t0 = performance.now(), D = p.scenes.reduce((a, s) => a + s.dur, 0), w = to.parentElement!.clientWidth * Math.min(1.5, devicePixelRatio || 1), k = Math.min(1, w / p.w), g = to.getContext("2d")!;
@@ -132,7 +135,7 @@ export async function importSong(f: File, fit = true): Promise<void> { ui({ busy
 /* ---------- 作風 ---------- */
 function Styles() {
   const p = useP(), st = styleOf(p.style), W = p.w >= p.h ? 1920 : 1080, H = Math.round((W * p.h) / p.w), set = (k: keyof Project["palette"], c: string) => edit("配色", (d) => { d.palette = { ...d.palette, [k]: c }; }, "pal" + k), NM: [keyof Project["palette"], string][] = [["bg", "地"], ["fg", "文字"], ["a", "主役"], ["b", "2色目"], ["c", "3色目"], ["d", "4色目"]];
-  return <div className="pb"><Sec title="配色" id="pal"><div className="pal">{NM.map(([k, n]) => <label key={k}><ColorBtn v={p.palette[k]} tokens={false} alpha={false} label={n} on={(c) => { if (c) set(k, c); }} end={seal} /><span>{n}</span></label>)}</div>
+  return <div className="pb"><Sec title="会社の設定（色・書体・ロゴ）" id="brd"><BrandPick doc /></Sec><Sec title="配色" id="pal"><div className="pal">{NM.map(([k, n]) => <label key={k}><ColorBtn v={p.palette[k]} tokens={false} alpha={false} label={n} on={(c) => { if (c) set(k, c); }} end={seal} /><span>{n}</span></label>)}</div>
       <div className="alts">{[{ name: "標準", palette: st.palette }, ...st.alts].map((a) => <button type="button" key={a.name} title={a.name} className={JSON.stringify(a.palette) === JSON.stringify(p.palette) ? "on" : ""} onClick={() => edit("配色", (d) => { d.palette = { ...a.palette }; })}>{(["bg", "fg", "a", "b", "c"] as const).map((k) => <i key={k} style={{ background: a.palette[k] }} />)}</button>)}</div></Sec>
     <Sec title="書体" id="fnt"><Row label="見出し"><FontPick set={false} v={p.fonts.head} on={(f) => edit("書体", (d) => { d.fonts.head = f; })} /></Row><Row label="本文"><FontPick set={false} v={p.fonts.body} on={(f) => edit("書体", (d) => { d.fonts.body = f; })} /></Row><Row label="数字"><FontPick set={false} v={p.fonts.num} on={(f) => edit("書体", (d) => { d.fonts.num = f; })} /></Row></Sec>
     <Sec title="作風を丸ごと着せ替える" id="sty"><div className={"tiles " + (p.h > p.w ? "c3" : "c2")}>{STYLES.map((s) => <Tile key={s.id} label={s.label} cls={s.id === p.style ? "cur" : ""} on={() => { setStyle(s.id); toast(`作風を「${s.label}」にしました`, "ok", true); }}><Shot k={`st|${s.id}|${p.w > p.h ? "w" : p.h > p.w ? "t" : "q"}`} ratio={p.w / p.h} t={2.4} w={240} p={() => one("title", s.id, s.palette, s.fonts, W, H, 0)} /></Tile>)}</div><p className="hint">型から作った場面は、組み方・飾り・動き・効果音まで変わります。手で直した所は残ります。</p></Sec></div>;

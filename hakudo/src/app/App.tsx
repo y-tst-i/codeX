@@ -4,6 +4,7 @@ import Timeline from "./Timeline";
 import Inspector from "./Inspector";
 import Library, { Rail } from "./Library";
 import Home, { Logo } from "./Home";
+import { BrandDialog } from "./BrandPanel";
 import { AceDialog, CaptionsDialog, EaseDialog, HelpDialog } from "./Dialogs";
 import ExportDialog, { saveStill } from "./ExportDialog";
 import { copySel, curScene, duplicateScene, duplicateSel, eachSel, nudgeOrder, paste, removeSel, rides, selectAll, setSize, splitScene, writeNum } from "./commands";
@@ -69,5 +70,5 @@ function Editor() {
     {!solo && <><div className="split" role="separator" aria-orientation="horizontal" aria-label="タイムラインの高さ" tabIndex={0} onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); e.stopPropagation(); ui({ tlH: Math.max(150, Math.min(innerHeight * 0.65, U().tlH + (e.key === "ArrowUp" ? 16 : -16))) }); } }} onPointerDown={(e) => { drag.current = { y: e.clientY, h: H }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { const d = drag.current; if (d) ui({ tlH: Math.max(150, Math.min(innerHeight * 0.65, d.h + d.y - e.clientY)) }); }} onPointerUp={() => { drag.current = null; }} /><div className="tlw" style={{ height: H }}><Timeline /></div></>}
     {!solo && slim && <div className="bar0"><Rail /><button type="button" className={"setb" + (sheet ? " on" : "")} aria-pressed={sheet} onClick={() => { ui({ panel: null }); setSheet(!sheet); }}><Icon n="tune" s={21} /><span>設定</span></button></div>}</div>;
 }
-const Dialogs = () => { const d = useUI("dialog"); return d === "export" ? <ExportDialog /> : d === "help" ? <HelpDialog /> : d === "ace" ? <AceDialog /> : d === "captions" ? <CaptionsDialog /> : d === "ease" ? <EaseDialog /> : null; };
+const Dialogs = () => { const d = useUI("dialog"); return d === "export" ? <ExportDialog /> : d === "help" ? <HelpDialog /> : d === "ace" ? <AceDialog /> : d === "captions" ? <CaptionsDialog /> : d === "ease" ? <EaseDialog /> : d === "brand" ? <BrandDialog /> : null; };
 export default function App() { const v = useUI("view"), busy = useUI("busy"); return <>{v === "home" ? <Home /> : <Editor />}<Dialogs /><Toast />{busy && <div className="busy" role="status"><span className="spin" />{busy}</div>}</>; }

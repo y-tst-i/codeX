@@ -1,7 +1,8 @@
 import { uid } from "../engine/rng";
 import { duration } from "../engine/render";
 import { DEFAULT_PALETTE } from "../engine/sanitize";
-import type { Fill, Key, Layer, Num, Project, Scene, SfxCue } from "../engine/types";
+import type { Brand, Fill, Key, Layer, Num, Project, Scene, SfxCue } from "../engine/types";
+import { brandFonts, brandPalette } from "./brand";
 import { rebuildScene, type Over } from "./build";
 import { styleOf } from "./styles";
 
@@ -48,7 +49,7 @@ export function rebuildKeep(p: Project, sc: Scene, i: number, over: Over = {}): 
   if (!at) return next;
   const W = over.w ?? p.w, H = over.h ?? p.h, conv = <T>(l: T): T => (W === at.w && H === at.h ? l : reframeLayer(l as unknown as Layer, at.w, at.h, W, H) as unknown as T);
   const s: Obj = { ...next.scene }, b = base.scene as unknown as Obj, m = sc as unknown as Obj;
-  for (const k of ["bg", "cam", "air", "fx", "name", "note", "say", "accent", "star", "still"]) if (!eq(b[k], m[k])) { if (m[k] === undefined) delete s[k]; else s[k] = m[k]; }
+  for (const k of ["bg", "cam", "air", "fx", "name", "note", "say", "accent", "star", "still", "logo"]) if (!eq(b[k], m[k])) { if (m[k] === undefined) delete s[k]; else s[k] = m[k]; }
   if (!over.style || over.style === at.style) { if (sc.trans) s.trans = sc.trans; else delete s.trans; }
   s.layers = merge3(base.scene.layers, sc.layers, next.scene.layers, conv, ...(turn ? [true] : []));
   return { scene: s as unknown as Scene, sfx: merge3(base.sfx, mineSfx, next.sfx, (x) => x) };
@@ -92,9 +93,15 @@ export function resizeProject(p: Project, W: number, H: number): Project {
 /** 作風を丸ごと着せ替える */
 export function restyleProject(p: Project, style: string, alt = -1): Project {
   const st = styleOf(style), pal = alt >= 0 ? st.alts[alt]?.palette ?? st.palette : st.palette, sfx = new Map<string, SfxCue[]>();
-  const q: Project = { ...p, style: st.id, palette: { ...DEFAULT_PALETTE, ...pal }, fonts: { ...st.fonts }, finish: structuredClone(st.finish) };
+  const q: Project = { ...p, style: st.id, palette: { ...DEFAULT_PALETTE, ...(p.brand ? brandPalette(p.brand, st) : pal) }, fonts: p.brand ? brandFonts(p.brand, st) : { ...st.fonts }, finish: structuredClone(st.finish) };
   const scenes = p.scenes.map((s, i) => { const r = rebuildKeep(q, s, i, { style: st.id }); if (!r) return s; sfx.set(s.id, r.sfx); if (i === 0) delete r.scene.trans; return r.scene; });
   return { ...q, scenes, audio: { ...p.audio, sfx: swapSfx(p, sfx) } };
+}
+/** 会社の設定を付ける・替える・外す（null）。型から作った場面は組み直し、手で直した所は残す */
+export function brandProject(p: Project, brand: Brand | null): Project {
+  const st = styleOf(p.style), sfx = new Map<string, SfxCue[]>(), was = p.brand?.was, { was: _w, ...b0 } = brand ?? ({} as Brand), b: Brand | null = brand ? { ...b0, was: was ?? { ...(p.style ? { style: p.style } : {}), palette: p.palette, fonts: p.fonts } } : null, back = !b && was && was.style === p.style ? was : null;
+  const scenes = p.scenes.map((s, i) => { const r = rebuildKeep(p, s, i, { brand: b }); if (!r) return s; sfx.set(s.id, r.sfx); if (s.link) r.scene.link = s.link; return r.scene; });
+  const { brand: _b, ...q } = p; return { ...q, palette: b ? brandPalette(b, st) : back?.palette ?? { ...DEFAULT_PALETTE, ...st.palette }, fonts: b ? brandFonts(b, st) : back?.fonts ?? { ...st.fonts }, ...(b ? { brand: b } : {}), scenes, audio: { ...p.audio, sfx: swapSfx(p, sfx) } };
 }
 const times = (v: unknown, k: number): unknown => (Array.isArray(v) && v.length && typeof v[0] === "object" && v[0] && "t" in v[0] && "v" in v[0] ? (v as Key[]).map((q) => ({ ...q, t: q.t * k })) : v);
 /** レイヤーの中の時刻をまとめて伸び縮みさせる */

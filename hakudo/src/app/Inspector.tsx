@@ -187,6 +187,7 @@ function ScenePanel({ sc, i }: { sc: Scene; i: number }) {
     <CamSec sc={sc} i={i} />
     <FxList tag="s" title="場面全体の効果" fx={sc.fx ?? []} on={(g, tag) => set("場面の効果", (s) => { const n = g(s.fx ?? []); if (n.length) s.fx = n; else delete s.fx; }, tag)} />
     <Sec title="見せ場の音" id="acc0" open={!!sc.accent}><Tog v={!!sc.accent} on={(v) => { const at = +Math.max(0, Math.min(sc.dur - 0.05, time() - (sceneStarts(P())[i] ?? 0))).toFixed(3); set("見せ場の音", (s) => { if (v) s.accent = { t: at }; else delete s.accent; }); if (v) ui({ sel: { kind: "cue", id: sc.id + "_al" } }); }}>いまの時刻に、強い音を当てる</Tog><p className="hint">当たる直前だけ、曲と効果音が止まります。</p></Sec>
+    {p.brand?.logo && <Sec title="会社のロゴ" id="blg" open={sc.logo !== undefined}><Row label="この場面では"><Seg v={sc.logo === undefined ? "a" : sc.logo ? "y" : "n"} label="この場面のロゴ" o={[["a", "設定どおり"], ["y", "出す"], ["n", "出さない"]]} on={(v) => edit("ロゴ", (d) => { const s = d.scenes[i]!; if (v === "a") delete s.logo; else s.logo = v === "y"; })} /></Row></Sec>}
     <Sec title="読み上げる文" id="say" open={!!sc.say}><SayRow s={sc} i={i} title={false} /><Btn kind="wide" i="mic" onClick={() => ui({ panel: "sound", stab: "narr" })}>声の設定・まとめて吹き込む</Btn></Sec>
     <Sec title="メモ" open={false}><Text rows={3} v={sc.note ?? ""} ph="ねらいや、撮る物の覚え書き" label="メモ" on={(v) => set("メモ", (s) => { if (v) s.note = v; else delete s.note; }, "nt")} /></Sec><p className="hint pad">作風は「{st.label}」です。左の「作風」で丸ごと着せ替えられます。</p></>;
 }
