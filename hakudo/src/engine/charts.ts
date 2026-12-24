@@ -24,7 +24,7 @@ export function drawMore(ctx: Ctx, l: ChartLayer, pal: Palette, set: FontSet, t:
 
   switch (l.kind) {
     case "radar": {
-      const R = Math.min(W * 0.36, (H - fs * 3) / 2), cx = W / 2, cy = H / 2, m = Math.max(3, n), max = l.max ?? Math.max(...D.map((d) => Math.max(d.value, d.v2 ?? 0)), 1e-6), at = (i: number, r: number): [number, number] => { const a = (i / m) * Math.PI * 2 - Math.PI / 2; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+      font(600, fs * 0.72); const lg = (l.series ?? []).reduce((a, s) => a + ctx.measureText(s).width + fs * 1.7, 0) > W / 2 - fs * 1.4 && (H - Math.min(W * 0.72, H - fs * 3)) / 2 < fs * 2.4 ? fs * 0.75 : 0, R = Math.min(W * 0.36, (H - fs * 3) / 2 - lg), cx = W / 2, cy = H / 2 + lg, m = Math.max(3, n), max = l.max ?? Math.max(...D.map((d) => Math.max(d.value, d.v2 ?? 0)), 1e-6), at = (i: number, r: number): [number, number] => { const a = (i / m) * Math.PI * 2 - Math.PI / 2; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
       const poly = (f: (i: number) => number) => { ctx.beginPath(); for (let i = 0; i < m; i++) { const [x, y] = at(i, f(i)); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.closePath(); };
       const g = ease("outCubic", prog(t, 0, 0.6)); ctx.lineJoin = "round"; ctx.lineWidth = 2;
       for (let k = 1; k <= 4; k++) { ctx.strokeStyle = al(inkC, k === 4 ? 0.4 : 0.15); poly(() => ((R * k) / 4) * g); ctx.stroke(); }

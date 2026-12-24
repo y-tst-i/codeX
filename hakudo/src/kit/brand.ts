@@ -59,10 +59,16 @@ export function fitWeight(L: Layer[], from: Project["fonts"], to: Project["fonts
 const flatFill = (f: Fill, p: Palette): RGBA[] => (typeof f === "string" ? [resolve(f, p)] : f.stops.map(([, c]) => resolve(c, p)));
 const over = (g: RGBA, c: RGBA, k = 1): RGBA => { const m = mix(g, [c[0], c[1], c[2], 1], Math.min(1, c[3] * k)); m[3] = 1; return m; };
 const worst = (c: RGBA, G: RGBA[]): number => Math.min(...G.map((g) => contrast(over(g, c), g)));
+/** 目に映るはっきりさ（0〜108。APCA の式）。朱色や橙の地では、比率の上では黒い字が勝っても、目には白い字の方がはっきり見える */
+const Ys = (c: RGBA): number => { const y = 0.2126729 * (c[0] / 255) ** 2.4 + 0.7151522 * (c[1] / 255) ** 2.4 + 0.072175 * (c[2] / 255) ** 2.4; return y < 0.022 ? y + (0.022 - y) ** 1.414 : y; };
+const seen = (c: RGBA, G: RGBA[]): number => Math.min(...G.map((g) => { const b = Ys(g), t = Ys(over(g, c)); return 114 * (b > t ? Math.max(0, b ** 0.56 - t ** 0.57) : Math.max(0, t ** 0.62 - b ** 0.65)); }));
+/** 沈んで見える字か。ほかに、はっきり見える白か明るい地の色がある時だけ、そう言う */
+const sinks = (c: RGBA, G: RGBA[], p: Palette): boolean => seen(c, G) < 42 && ["$bg", "#ffffff"].some((q) => worst(resolve(q, p), G) >= 3 && seen(resolve(q, p), G) > seen(c, G) * 1.5);
+const lift = (G: RGBA[], p: Palette): Color => (seen(resolve("$bg", p), G) > 58 ? "$bg" : "#ffffff");
 /** 地の色に対して、字・差し色が読めるようにする */
 export function readableGround(k: Ground, p: Palette): Ground {
   const G = flatFill(k.bg, p).map((c) => over(WHITE, c)), al = (c: Color): string => /\/[\d.]+$/.exec(c)?.[0] ?? "", ok = (c: Color, n: number) => worst(resolve(c, p), G) >= n, best = (): Color => ["$fg", "$bg", "#ffffff"].reduce((a, c) => (worst(resolve(c, p), G) > worst(resolve(a, p), G) * 1.05 ? c : a));
-  const fg = ok(k.fg, 4.2) ? k.fg : best(), sub = ok(k.sub, 3.6) ? k.sub : fg + (al(k.sub) && worst(resolve(fg, p), G) > 7 ? al(k.sub) : ""), ac = ok(k.ac, 1.5) && k.ac !== fg ? k.ac : ["$a", "$b", "$c", "$d"].find((c) => ok(c, 2) && resolve(c, p).join() !== resolve(fg, p).join()) ?? fg;
+  const dim = sinks(resolve(k.fg, p), G, p), fg = dim ? lift(G, p) : ok(k.fg, 4.2) ? k.fg : best(), sub = ok(k.sub, 3.6) && !dim ? k.sub : fg + (al(k.sub) && worst(resolve(fg, p), G) > 7 ? al(k.sub) : ""), ac = ok(k.ac, 1.5) && k.ac !== fg ? k.ac : ["$a", "$b", "$c", "$d"].find((c) => ok(c, 2) && resolve(c, p).join() !== resolve(fg, p).join()) ?? fg;
   return { ...k, fg, sub, ac, dark: G.every((g) => lum(g) < 0.22) ? true : G.every((g) => lum(g) > 0.4) ? false : k.dark };
 }
 /** 地の色を1つの色で。グラデーションは平均 */
@@ -106,7 +112,7 @@ export function readable(p: Project, i: number): Scene {
     const [a, b] = shown(p, i, l), op = (q: number): number => val(l.opacity, Math.max(0, q - (l.start ?? 0)), 1), t = isKeyed(l.opacity as never) ? Array.from({ length: 25 }, (_, k) => a + ((b - a) * (k + 0.5)) / 25).reduce((m, q) => (op(q) > op(m) + 0.05 ? q : m), a + (b - a) * 0.55) : a + (b - a) * 0.55, P = guess(p, s, l, t, t); if (!P) return l;
     const box = l.box?.color ? over(WHITE, resolve(l.box.color, pal)) : null, at = (u: number, v: number): [number, number] => [0, 1].map((k) => (P[0]![k]! * (1 - u) + P[1]![k]! * u) * (1 - v) + (P[3]![k]! * (1 - u) + P[2]![k]! * u) * v) as [number, number];
     const ring = l.curve?.type === "circle" ? l.curve.r : 0, G = box ? [box] : ([[0.5, 0.5], [0.14, 0.5], [0.86, 0.5]] as const).map(([u, v], j) => { const m = at(0.5, 0.5), [x, y] = ring ? [m[0] + [0, -ring, ring][j]!, m[1] - (j ? 0 : ring)] : at(u, v); return groundAt(p, i, t, Math.max(1, Math.min(p.w - 1, x)), Math.max(1, Math.min(p.h - 1, y)), l); }).filter((g): g is RGBA => !!g); if (!G.length) return l;
-    const small = val(l.size, t, 80) < U * 0.05, need = small ? 4.3 : 3, st = l.stroke && !l.stroke.only ? over(G[0]!, resolve(l.stroke.color, pal)) : null, ok = (c: Color, n = need): boolean => worst(resolve(c, pal), G) >= n || (!!st && contrast(resolve(c, pal), st) >= n), o: TextLayer = { ...l }; let n = 0;
+    const small = val(l.size, t, 80) < U * 0.05, need = small ? 4.3 : 3, st = l.stroke && !l.stroke.only ? over(G[0]!, resolve(l.stroke.color, pal)) : null, ok = (c: Color, n = need): boolean => { const q = resolve(c, pal), w = worst(q, G); return (w >= n && !sinks(q, G, pal)) || (w >= 3 && seen(q, G) >= 58) || (!!st && contrast(q, st) >= n); }, o: TextLayer = { ...l }; let n = 0;
     if (l.stroke?.only) { if (worst(resolve(l.stroke.color, pal), G) < 2) { o.stroke = { ...l.stroke, color: pickText(G, pal) }; n++; } } else if (!ok(l.color)) { o.color = pickText(G, pal); n++; }
     // 縁取りが字と同じ色になって、つぶれるのを防ぐ
     if (l.stroke && !l.stroke.only && st && contrast(over(G[0]!, resolve(o.color as string, pal)), st) < 2.2) { o.stroke = { ...l.stroke, color: pickText([over(WHITE, resolve(o.color as string, pal))], pal) }; n++; }
@@ -118,7 +124,7 @@ export function readable(p: Project, i: number): Scene {
 }
 /** 会社の色を、地の上で読める濃さまで動かした物 */
 const shades = (b: Brand | undefined, G: RGBA[], need: number): (readonly [string, number])[] => (b ? [b.colors.accent, b.colors.sub, b.colors.main] : []).flatMap((h) => { if (!h) return []; const L = lum(rgb(h)), up = G.reduce((a, g) => a + lum(g), 0) / G.length < 0.2; for (let i = 1; i < 14; i++) { const q = toLum(h, up ? Math.min(0.9, L + i * 0.05) : Math.max(0, L - i * 0.03)); if (worst(rgb(q), G) >= need) return [[q, sat(rgb(q)) - Math.abs(lum(rgb(q)) - L) * 1.5] as const]; } return []; }).sort((x, y) => y[1] - x[1]);
-const pickText = (G: RGBA[], p: Palette): Color => ["$fg", "$bg", "#ffffff", "#000000"].reduce((a, c, i) => (worst(resolve(c, p), G) > worst(resolve(a, p), G) * (i === 3 ? 1.6 : 1.12) ? c : a));
+const pickText = (G: RGBA[], p: Palette): Color => (sinks(resolve("$fg", p), G, p) ? lift(G, p) : ["$fg", "$bg", "#ffffff", "#000000"].reduce((a, c, i) => (worst(resolve(c, p), G) > worst(resolve(a, p), G) * (i === 3 ? 1.6 : 1.12) ? c : a)));
 
 /* ---------- ロゴ ---------- */
 /** その地の上で、ロゴがそのまま見えるか。いちばん多い色がはっきり見え、ほかの色も消えない事 */

@@ -7,7 +7,7 @@ export interface Slot { k: string; label: string; kind: SlotKind; def: unknown; 
 
 /** 場面を組む時の材料。大きさは画面の px、時間は秒 */
 export interface C {
-  w: number; h: number; U: number; P: boolean; M: number;
+  w: number; h: number; U: number; /** 上下に積む組み方か（縦長と、正方形で積む方が読みやすい型） */ P: boolean; /** 投稿用の細長い縦（9:16 など） */ T: boolean; /** 正方形に近い */ Q: boolean; M: number;
   /** 1拍の長さ */
   b: number; dur: number; S: Style; i: number; seed: number;
   /** レイヤーを作る（id を自動で振る） */

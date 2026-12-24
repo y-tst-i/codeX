@@ -2,7 +2,7 @@ import type { Color, Key, Layer, ShapeKind } from "../engine/types";
 import { smooth } from "../engine/shapes";
 import { area, body, box, circ, flat, head, inset, keys, line, list, on, split, str, to, txt, type Box, type Recipe } from "./core";
 import { al, cap, hot, hues, lw, pair, pink, plate, rad, stroke } from "./diagrams";
-import { big, ch, full, HERO, heroOf, image, img, items, kick, long, t } from "./parts";
+import { big, ch, full, HERO, heroOf, image, img, items, kick, long, t, tall, wideZ } from "./parts";
 
 /* 動きそのものが見どころの型 */
 const SHAPES: ShapeKind[] = ["ellipse", "star", "rect", "heart", "polygon", "blob", "burst", "drop"];
@@ -76,7 +76,7 @@ export const MOTIONS: Recipe[] = [
         c.L("shape", { shape: "ring", x: x + H * 0.5, y: y + H * 0.46, w: H * 0.3, h: H * 0.3, inner: 0.72, fill: hot(k) === "#ffffff" ? ink : hot(k), in: { type: "pop", dur: 0.4, delay: 0.1 } }), c.L("shape", { shape: "rect", x: x + H * 0.66, y: y + H * 0.63, w: H * 0.17, h: H * 0.055, r: H * 0.03, rot: 45, fill: hot(k) === "#ffffff" ? ink : hot(k), in: { type: "pop", dur: 0.4, delay: 0.1 } }),
         c.L("text", { text: q, font: "$body", weight: 700, size: z, tsume: 0, color: ink, x: x + H * 1, y: y + H / 2, ax: 0, tin: { type: "type", by: "char", gap: gp, dur: 0.02, delay: t0 } }), c.L("shape", { shape: "rect", x: keys(...Q.flatMap((_, i): [number, number, "hold"][] => [[i ? t0 + i * gp : 0, x + H * 1.04 + W_(Q.slice(0, i)) * z, "hold"]]), [t0 + Q.length * gp, x + H * 1.04 + W_(Q) * z]), y: y + H / 2, w: Math.max(2, H * 0.025), h: z * 1.2, fill: ink, opacity: Array.from({ length: Math.ceil(c.dur / 0.5) + 1 }, (_, i) => ({ t: i * 0.5, v: i % 2 ? 0 : 1, e: "hold" as const })) }),
         ...L.map((v, i) => txt(c, v, [x + H * 1, y + H + rh * i, W - H * 1.3, rh], z * 0.82, { font: "$body", weight: 500, color: "#1a1c20/0.78", start: t1, end: t2 - 0.12, tin: { type: "rise", by: "line", dur: 0.3, delay: 0.1 + i * 0.07 }, tout: { type: "fade", by: "all", dur: 0.15 } })),
-        ...(s.answer ? [head(c, k, str(s.answer), [a[0], y + H * 1.7, a[2], a[1] + a[3] - y - H * 1.7], big(c, str(s.answer), 0.16, 0.07), { align: "center", start: t2, v: c.P ? "top" : "mid" })] : [])];
+        ...(s.answer ? [head(c, k, tall(c, str(s.answer), 4), [a[0], y + H * (c.T ? 2.2 : 1.7), a[2], a[1] + a[3] - y - H * (c.T ? 2.2 : 1.7)], c.T ? wideZ(c, k, tall(c, str(s.answer), 4), a[2], 0.21) : big(c, str(s.answer), 0.16, 0.07), { align: "center", start: t2, v: c.P ? "top" : "mid" })] : [])];
     }
   },
   {

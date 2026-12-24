@@ -1,7 +1,7 @@
 import type { ChartLayer, Color, Ease, Key, Layer, ShapeLayer } from "../engine/types";
 import { smooth } from "../engine/shapes";
 import { area, body, box, circ, head, keys, line, list, on, split, str, to, txt, type Box, type C, type Ground, type Recipe, type Slot } from "./core";
-import { big, ch, items, long, num, pr, t } from "./parts";
+import { big, ch, items, long, num, pr, t, tall, wideZ } from "./parts";
 
 /* 図解の型。どれも「題を読む → 図が順に組み上がる → 大事な1つが強調色になる」の順で見せる */
 
@@ -43,7 +43,7 @@ function onTop(c: C, k: Ground, title: string, max = 0.1): [Layer[], Box] {
 function aside(c: C, k: Ground, title: string, note: string, r = 0.4): [Layer[], Box] {
   const a = area(c); c.sfx(0.05, c.S.s.move, 0.7);
   if (!title && !note) return [[], a];
-  if (c.P) { const h = a[3] * (note ? 0.27 : 0.17); return [[head(c, k, title, [a[0], a[1], a[2], a[3] * 0.16], big(c, title, 0.115, 0.06), { v: "top" }), ...(note ? [body(c, k, note, [a[0], a[1] + a[3] * 0.175, a[2], a[3] * 0.09], c.U * 0.042, { v: "top" })] : [])], [a[0], a[1] + h + a[3] * 0.02, a[2], a[3] * 0.98 - h]]; }
+  if (c.P) { const t = c.Q ? 0.22 : 0.16, h = a[3] * (note ? t + 0.11 : t + 0.01); return [[head(c, k, title, [a[0], a[1], a[2], a[3] * t], big(c, title, 0.115, 0.06), { v: "top" }), ...(note ? [body(c, k, note, [a[0], a[1] + a[3] * (t + 0.015), a[2], a[3] * 0.09], c.U * 0.042, { v: "top" })] : [])], [a[0], a[1] + h + a[3] * 0.02, a[2], a[3] * 0.98 - h]]; }
   const [l, g] = split(a, false, r, 0.05); return [[head(c, k, title, [l[0], l[1] + l[3] * (note ? 0.14 : 0.2), l[2], l[3] * (note ? 0.44 : 0.6)], big(c, title, 0.115, 0.055), { v: note ? "bot" : "mid" }), ...(note ? [body(c, k, note, [l[0], l[1] + l[3] * 0.63, l[2], l[3] * 0.32], c.U * 0.042, { v: "top" })] : [])], g];
 }
 const TITLE = (d: string): Slot => t("title", "見出し", d), NOTE = (d = ""): Slot => long("note", "説明", d);
@@ -152,7 +152,7 @@ export const DIAGRAMS: Recipe[] = [
     id: "mindmap", label: "ひろがり", group: "図解", desc: "真ん中の言葉から、枝が四方へ伸びる", beats: 12,
     slots: [t("center", "真ん中", "朝ごはん"), items("items", "枝", ["パン", "季節の果物", "コーヒー", "家族の時間", "散歩の帰り", "手みやげ"], "3〜8個", 8)],
     build: (c, k, s) => {
-      const a = area(c), L = list(s.items).slice(0, 8), n = Math.max(1, L.length), cx = c.w / 2, cy = a[1] + a[3] / 2, rx = a[2] * (c.P ? 0.34 : 0.38), ry = a[3] * (c.P ? 0.4 : 0.38), cw = c.U * 0.42, chh = c.U * 0.2, bw = Math.min(c.U * (c.P ? 0.36 : 0.42), a[2] * 0.32), bh = c.U * 0.105, st = c.b, gp = Math.min(c.b * 0.5, 0.35), W = lw(c), cols = [hot(k), "$b", "$c", "$d"]; c.sfx(0.05, c.S.s.title, 0.8);
+      const a = area(c), L = list(s.items).slice(0, 8), n = Math.max(1, L.length), cx = c.w / 2, cy = a[1] + a[3] / 2, rx = a[2] * (c.P ? 0.34 : 0.38), ry = a[3] * (c.P ? 0.4 : 0.38), cw = c.U * (c.Q ? 0.3 : 0.42), chh = c.U * (c.Q ? 0.16 : 0.2), bw = Math.min(c.U * (c.P ? 0.36 : 0.42), a[2] * (c.Q ? 0.27 : 0.32)), bh = c.U * 0.105, st = c.b, gp = Math.min(c.b * 0.5, 0.35), W = lw(c), cols = [hot(k), "$b", "$c", "$d"]; c.sfx(0.05, c.S.s.title, 0.8);
       const up = Math.ceil(n / 2), at = (i: number): [number, number, number] => {
         if (!c.P) { const u = ((i + 0.5) / n) * Math.PI * 2 - Math.PI / 2; return [Math.max(a[0] + bw / 2, Math.min(a[0] + a[2] - bw / 2, cx + Math.cos(u) * rx)), cy + Math.sin(u) * ry, u]; }
         // 縦長は上下に分けて、2つずつの段で並べる
@@ -180,7 +180,7 @@ export const DIAGRAMS: Recipe[] = [
     id: "people", label: "人の数で", group: "図解", desc: "10人のうち何人かを、人の絵で見せる", beats: 8,
     slots: [num("value", "何人", 7), num("all", "全部で", 10), long("title", "言葉", "10人に*7人*が、\nまた来たいと答えた"), NOTE("")],
     build: (c, k, s) => { const a = area(c), n = Math.max(1, Math.min(100, Number(s.all) || 10)), v = Math.max(0, Math.min(n, Number(s.value) || 0)), gh = a[3] * (c.P ? 0.42 : 0.5); c.sfx(0.05, c.S.s.move, 0.7); for (let i = 0; i < Math.min(v, 10); i++) c.sfx(0.9 + i * (n > 20 ? 0.03 : 0.16), c.S.s.data, 0.6, { rate: 1 + i * 0.05 });
-      return [c.L("chart", { kind: "picto", data: [{ label: "", value: v }], max: n, x: a[0] + a[2] / 2, y: a[1] + gh / 2 + a[3] * (c.P ? 0.06 : 0), w: a[2], h: gh, hi: hot(k), ink: k.fg }), head(c, k, str(s.title), [a[0], a[1] + gh + a[3] * (c.P ? 0.12 : 0.06), a[2], a[3] * (c.P ? 0.3 : s.note ? 0.32 : 0.42)], big(c, str(s.title), 0.12, 0.06), { align: "center" }), ...(s.note ? [body(c, k, str(s.note), [a[0], a[1] + a[3] * 0.9, a[2], a[3] * 0.1], c.U * 0.036, { align: "center" })] : [])]; }
+      return [c.L("chart", { kind: "picto", data: [{ label: "", value: v }], max: n, x: a[0] + a[2] / 2, y: a[1] + gh / 2 + a[3] * (c.P ? 0.06 : 0), w: a[2], h: gh, hi: hot(k), ink: k.fg }), head(c, k, tall(c, str(s.title), 3), [a[0], a[1] + gh + a[3] * (c.P ? 0.12 : 0.06), a[2], a[3] * (c.T ? 0.36 : c.P ? 0.3 : s.note ? 0.32 : 0.42)], c.T ? wideZ(c, k, tall(c, str(s.title), 3), a[2], 0.16) : big(c, str(s.title), 0.12, 0.06), { align: "center" }), ...(s.note ? [body(c, k, str(s.note), [a[0], a[1] + a[3] * 0.9, a[2], a[3] * 0.1], c.U * 0.036, { align: "center" })] : [])]; }
   },
   chartR("share", "内訳の帯", "帯の中の割合が、年ごとにどう変わったか", [TITLE("お店の売上が、6割をこえた"), items("series", "内訳の名前", ["店", "通販", "卸", "その他"], "左から順に", 5), items("items", "行（名前, 数, 数, …）", ["2024年, 38, 34, 18, 10", "2025年, 47, 28, 16, 9", "2026年, 61, 21, 12, 6, *"], "", 6), NOTE("")], (s) => ({ data: rows(s.items).map((q) => ({ label: q.label, value: 0, parts: q.n.length ? q.n : [1], ...(q.hi ? { hi: true } : {}) })), series: list(s.series), r: 0 }), "stack", { snd: (i) => i * 0.16 }),
   chartR("combo", "棒と折れ線", "量は棒、割合は線。2つの数を1枚で見せる", [TITLE("売上も、利益率も上がった"), items("items", "行（名前, 棒, 線, *）", ["1月, 40, 12", "2月, 58, 13", "3月, 55, 16", "4月, 76, 21", "5月, 74, 28", "6月, 98, 37, *"], "", 12), t("lb", "棒の名前", "売上"), t("la", "線の名前", "利益率"), t("unit", "棒の単位", ""), NOTE("")], (s) => ({ data: rows(s.items).map((q) => ({ label: q.label, value: q.n[0] ?? 0, v2: q.n[1] ?? 0, ...(q.hi ? { hi: true } : {}) })), series: [str(s.la), str(s.lb)], unit: str(s.unit) }), "combo", { snd: (i) => 0.25 + i * 0.12 }),

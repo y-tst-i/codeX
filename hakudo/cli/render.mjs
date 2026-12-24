@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // HAKUDO コマンドライン書き出し。作品（.hakudo / JSON）や台本 JSON を、画面を開かずに動画にする。
-// 使い方: node cli/render.mjs 作品.json 出力.mp4 [--size 1920x1080] [--scale 2] [--fps 60] [--blur 8] [--from 0 --to 5] [--crf 18] [--gpu] [--jobs 4]
+// 使い方: node cli/render.mjs 作品.json 出力.mp4 [--size 1920x1080] [--scale 2] [--fps 60] [--blur 8] [--from 0 --to 5] [--crf 18] [--gpu] [--jobs 4] [--shape wide|tall|square]
 //   見直し: node cli/render.mjs 作品.json 見直し.png --review （自動の検査と、場面・切り替わり・小さい白黒の一覧）　--alts （見せ場の案を並べる）　動画の書き出しでは、前後に自動で検査が入る（--no-review で飛ばす）
 //   出力の拡張子で形式が決まる: .mp4（H.264）/ .mov（ProRes 4444・透過）/ .webm（VP9・透過は --alpha）/ .gif / .png（--at 秒 の1枚）/ .wav / .json（検査ずみの作品）
 import { spawn, spawnSync } from "node:child_process";
@@ -27,6 +27,7 @@ function unzip(b) { const o = new Map(); let e = b.length - 22; while (e >= 0 &&
 const files = new Map(); let text; const buf = readFileSync(input);
 if (buf.subarray(0, 2).toString() === "PK") { const z = unzip(buf), k = [...z.keys()].find((n) => /project\.json$/.test(n)); if (!k) die("作品のデータが入っていません"); text = z.get(k).toString("utf8"); for (const [n, d] of z) { const m = /^(?:media|assets)\/(.+)$/.exec(n); if (m) files.set(m[1].replace(/\.[^.]*$/, ""), { d, name: n }); } }
 else { text = buf.toString("utf8"); try { const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); for (const a of j.assets ?? []) if (typeof a.file === "string") { const f = isAbsolute(a.file) ? a.file : join(dirname(input), a.file); if (existsSync(f)) files.set(a.id, { d: readFileSync(f), name: f }); else console.error(`! 素材 ${a.file} がありません`); } for (const a of j.assets ?? []) { const e = extname(a.file ?? "").slice(1).toLowerCase(), m = MIME[e]; if (m) { a.mime ??= m; a.kind ??= m.split("/")[0]; a.name ??= a.file.split("/").pop(); } } const dir = dirname(input), pic = (q, d) => { if (!q || typeof q.file !== "string") return; const f = isAbsolute(q.file) ? q.file : join(d, q.file); if (!existsSync(f)) die(`ロゴ ${q.file} がありません`); q.data = `data:${MIME[extname(f).slice(1).toLowerCase()] ?? "image/png"};base64,${readFileSync(f).toString("base64")}`; delete q.file; }; let bd = dir;
+  if (opt.shape) { const z = { wide: [16, 9], tall: [9, 16], square: [1, 1] }[opt.shape]; if (!z) die("--shape は wide（横長）・tall（縦長）・square（正方形）のどれかです"); if (j.hakudo === 1) { const u = Math.min(j.w, j.h) / Math.min(...z); opt.size ??= z.map((v) => 2 * Math.round((v * u) / 2)).join("x"); } else j.shape = opt.shape; }
   if (typeof j.brand === "string") { const f = isAbsolute(j.brand) ? j.brand : join(dir, j.brand); if (!existsSync(f)) die(`会社の設定 ${j.brand} がありません`); j.brand = JSON.parse(readFileSync(f, "utf8")); bd = dirname(f); } if (j.brand?.logo) { pic(j.brand.logo, bd); pic(j.brand.logo.light, bd); }
   text = JSON.stringify(j); } catch { /* 台本に文が混ざっている時は画面側が読み取る */ } }
 

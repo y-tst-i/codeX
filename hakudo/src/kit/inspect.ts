@@ -12,7 +12,7 @@ export type Pts = [number, number][];
 export type Geo = (p: Project, s: Scene, l: Layer, tl: number, tAbs: number) => Pts | null;
 
 const NOENV = { beat: () => ({ since: 1, index: 0, len: 0.5 }), band: () => 0 } as unknown as Env, last = (v: Num | undefined, d: number): number => (v === undefined ? d : typeof v === "number" ? v : v[v.length - 1]?.v ?? d);
-const plain = (l: TextLayer): string => l.text.replace(/\*/g, "").replace("{n}", l.count ? (l.count.sep !== false ? Math.round(l.count.to).toLocaleString("en-US") : String(l.count.to)) : ""), wide = (s: string): number => [...s].reduce((a, c) => a + (/[ -~]/.test(c) ? 0.6 : 1), 0), count = (s: string): number => [...s.replace(/[\s、。・：:「」『』,.…—\-–?!？！“”"'’‘（）()\[\]/／→↓←↑×]/g, "")].length;
+export const plain = (l: TextLayer): string => l.text.replace(/\*/g, "").replace("{n}", l.count ? (l.count.sep !== false ? Math.round(l.count.to).toLocaleString("en-US") : String(l.count.to)) : ""), wide = (s: string): number => [...s].reduce((a, c) => a + (/[ -~]/.test(c) ? 0.6 : 1), 0), count = (s: string): number => [...s.replace(/[\s、。・：:「」『』,.…—\-–?!？！“”"'’‘（）()\[\]/／→↓←↑×]/g, "")].length;
 /** 字の数から見積もった四隅（画面の無い環境用） */
 export const guess: Geo = (p, s, l, tl, tAbs) => {
   if (l.parent) return null; const q = l as { w?: Num; h?: Num }, t = tl - (l.start ?? 0); let w = val(q.w, t, 0), h = val(q.h, t, 0);
@@ -76,7 +76,7 @@ export function inspect(p: Project, geo: Geo = guess): Find[] {
         const m = D.reduce((a, c1) => (c1[0] > a[0] ? c1 : a)); if (!far) { if (m[0] > out) { out = m[0]; side = m[1]; ot = t; } if (-m[0] < near) { near = -m[0]; nt = t; } }
         if (far) { out = Infinity; ot = t; side = "外"; }
         if (!flow) L.forEach((z, k) => { if (z === q.l || z.parent === q.l.id || q.l.parent === z.id) return; const [a, d] = shown(p, i, z); if (t < a || t > d) return;
-          const txt = z.type === "text" ? 1 : 0, f = txt ? (count(plain(z as TextLayer)) && val(z.opacity, t, 1) > 0.3 ? 1 : 0) : solid(p, z, t - (z.start ?? 0)); if (!f) return; const dz = last(z.z, 0) - last(q.l.z, 0), above = isStage(s) && run[k] === run[q.k] && Math.abs(dz) > 1 ? dz < 0 : k > q.k; if (!txt && !above) return; if (txt && k < q.k) return;
+          const txt = z.type === "text" ? 1 : 0, f = txt ? (count(plain(z as TextLayer)) && val(z.opacity, t, 1) > 0.3 ? 1 : 0) : solid(p, z, t - (z.start ?? 0)); if (!f || (txt && plain(z as TextLayer) === plain(q.l))) return; const dz = last(z.z, 0) - last(q.l.z, 0), above = isStage(s) && run[k] === run[q.k] && Math.abs(dz) > 1 ? dz < 0 : k > q.k; if (!txt && !above) return; if (txt && k < q.k) return;
           const Z = geo(p, s, z, t, st[i]! + t); if (!Z) return; let zb = box(Z); const kx = (1 - f) / 2; zb = inset(zb, (zb[2] - zb[0]) * kx, (zb[3] - zb[1]) * kx); if (txt) zb = inset(zb, px * 0.05, Math.min(px * 0.08, (zb[3] - zb[1]) * 0.1));
           const r = cross(g, zb) / Math.max(1, Math.min(area(g), txt ? area(zb) : Infinity)); if (r > hit) { hit = r; ht = t; by = txt ? `「${short(plain(z as TextLayer))}」` : (s.link ?? []).some((n) => n.to === z.tag || n.to === z.id) ? "前の場面から残した物" : z.type === "image" ? "写真" : z.type === "solid" ? "立体" : "図形"; } });
       }

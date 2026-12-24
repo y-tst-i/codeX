@@ -26,14 +26,16 @@ const last = (v: Num | undefined): number => (v === undefined ? 0 : typeof v ===
 const heavy = (x: SfxCue): boolean => /^(hit|impact|boom|braam|kick|stamp)_/.test(x.sound);
 /** その場面でいちばん強い、重い音。T を渡すと、その時刻の物だけを見る */
 export const strongest = (l: SfxCue[], T?: number): SfxCue | undefined => l.filter((x) => (T === undefined ? heavy(x) || !l.some(heavy) : Math.abs(x.t - T) < 0.08 && heavy(x))).sort((p, q) => (q.vol ?? 1) - (p.vol ?? 1))[0];
+/** 正方形で、左右に分けると言葉が切れる型。縦長と同じように上下に積む */
+const STACKED = new Set("title3d ring venn circles pyramid cycle matrix list chat funnel radar gauge treemap explode app behind lyric viz info device product split stats steps flow price spread".split(" "));
 export interface Frame { w: number; h: number; style: string; bpm: number; brand?: Brand }
 
 /** 型から1場面を組み立てる。sfx は場面に紐づいた時刻で返す */
 export function buildScene(f: Frame, sp: SceneSpec, i: number, id = uid("s"), st: Style = brandStyle(styleOf(f.style), f.brand)): { scene: Scene; sfx: SfxCue[] } {
-  const b = 60 / f.bpm, r = sp.recipe ? recipeOf(sp.recipe) : undefined, dur = sp.dur ?? (sp.beats ?? r?.beats ?? 8) * b, U = Math.min(f.w, f.h);
+  const b = 60 / f.bpm, r = sp.recipe ? recipeOf(sp.recipe) : undefined, dur = sp.dur ?? (sp.beats ?? r?.beats ?? 8) * b, U = Math.min(f.w, f.h), Q = f.h <= f.w * 1.05 && f.h > f.w * 0.85;
   let n = 0; const sfx: SfxCue[] = [];
   const c: C = {
-    w: f.w, h: f.h, U, P: f.h > f.w * 1.05, M: U * 0.075, b, dur, S: st, i, seed: i + 1,
+    w: f.w, h: f.h, U, P: f.h > f.w * 1.05 || (Q && STACKED.has(r?.id ?? "")), T: f.h > f.w * 1.5, Q, M: U * 0.075, b, dur, S: st, i, seed: i + 1,
     L: ((type: string, o: object) => { const q = { id: `${id}_${++n}`, type, ...o } as Record<string, unknown>; for (const k of Object.keys(q)) if (q[k] === undefined) delete q[k]; return q; }) as unknown as C["L"],
     sfx: (t, sound, vol = 1, o = {}) => { if (t < dur - 0.05) sfx.push({ id: `${id}_c${sfx.length + 1}`, sc: id, t: Math.max(0, +t.toFixed(3)), sound, ...(vol === 1 ? {} : { vol: +vol.toFixed(2) }), ...o }); },
     ...(f.brand ? { brand: sp.logo === false || f.brand.logo?.show === "none" ? { ...f.brand, logo: undefined } : f.brand } : {})

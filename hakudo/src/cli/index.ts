@@ -21,11 +21,15 @@ import { starNote } from "../kit/watch";
 import { brandFile } from "../engine/brand";
 import { inlineBrand, loadBrand, tellBrand } from "./brand";
 import { look, readRef } from "./look";
+import { resizeProject } from "../kit/edit";
+import { shapeSize, SHAPES, type Shape } from "../kit/shape";
 import { withSong } from "../kit/song";
 import { styleOf } from "../kit/styles";
 import { makeTemplate, TEMPLATES } from "../kit/templates";
 
 const [cmd, ...rest] = process.argv.slice(2), HERE = dirname(fileURLToPath(import.meta.url)), die = (m: string): never => { console.error("✗ " + m); process.exit(1); };
+/** --shape：同じ台本を、その形で読む。どの命令にも付けられる */
+const shape = ((): Shape | undefined => { const i = rest.indexOf("--shape"); if (i < 0) return undefined; const k = rest.splice(i, 2)[1] ?? ""; return Object.hasOwn(SHAPES, k) ? (k as Shape) : die(`--shape は ${Object.entries(SHAPES).map(([a, b]) => `${a}（${b}）`).join("・")} のどれかです`); })();
 const MIME: Record<string, [AssetMeta["kind"], string]> = { png: ["image", "image/png"], jpg: ["image", "image/jpeg"], jpeg: ["image", "image/jpeg"], webp: ["image", "image/webp"], svg: ["image", "image/svg+xml"], mp4: ["video", "video/mp4"], webm: ["video", "video/webm"], mov: ["video", "video/quicktime"], mp3: ["audio", "audio/mpeg"], wav: ["audio", "audio/wav"], m4a: ["audio", "audio/mp4"], ogg: ["audio", "audio/ogg"] };
 type FileAsset = AssetMeta & { file?: string };
 function read(f: string): { p: Project; notes: string[]; assets: FileAsset[] } {
@@ -34,8 +38,8 @@ function read(f: string): { p: Project; notes: string[]; assets: FileAsset[] } {
   const full = x.hakudo === 1 && Array.isArray(x.scenes) && (x.scenes as { layers?: unknown }[]).every((s) => Array.isArray(s.layers));
   // 会社の設定。ファイルの名前でも、中身をそのまま書いてもよい
   if (typeof x.brand === "string") { const b = x.brand; x.brand = loadBrand(isAbsolute(b) ? b : join(dirname(resolve(f)), b), die); } else if (x.brand && typeof x.brand === "object") x.brand = inlineBrand(x.brand as Record<string, unknown>, dirname(resolve(f)), die);
-  let raw: unknown = x; if (!full) { const s = readStory(x), r = storyProject(s.story, assets); notes.push(...s.notes, ...r.notes); raw = r.project; }
-  if (full && assets.length) (raw as { assets: unknown }).assets = [...assets, ...files.filter((a) => !assets.some((q) => q.id === a.id))]; const s = sanitize(raw); notes.push(...s.notes); return { p: s.project, notes, assets };
+  let raw: unknown = x; if (!full) { if (shape) x.shape = shape; const s = readStory(x), r = storyProject(s.story, assets); notes.push(...s.notes, ...r.notes); raw = r.project; }
+  if (full && assets.length) (raw as { assets: unknown }).assets = [...assets, ...files.filter((a) => !assets.some((q) => q.id === a.id))]; const s = sanitize(raw); notes.push(...s.notes); return { p: full && shape ? resizeProject(s.project, ...shapeSize(shape, s.project.w, s.project.h)) : s.project, notes, assets };
 }
 const sum = (p: Project): string => { let t = 0; return `「${p.name}」 ${p.w}×${p.h} ${p.fps}fps ${p.scenes.reduce((a, s) => a + s.dur, 0).toFixed(1)}秒 作風:${p.style} 曲:${p.audio.bgm?.src ?? "なし"}\n` + p.scenes.map((s, i) => { const r = `${String(i + 1).padStart(2)}  ${t.toFixed(2)}秒〜  ${s.dur.toFixed(2)}秒  ${s.recipe?.id ?? "手作り"}  ${s.name ?? ""}`; t += s.dur; return r; }).join("\n"); };
 /** 曲の感じ。台本の指定が無ければ作風から決める */
@@ -149,5 +153,6 @@ switch (cmd) {
                                 --aivis [--speaker 番号] [--cast "母=番号"]   このパソコンの AivisSpeech に読ませる
                                 --take hakudo_voice.json   ブラウザの AivisSpeech のページで作った声を入れる
   voice <台本.json> <命令.js> --page [--speaker 番号] [--cast "母=番号"]   そのページの中で動かす命令を作る
-  html <台本.json> <出力.html>   作品入りの編集画面（1ファイル）を作る`);
+  html <台本.json> <出力.html>   作品入りの編集画面（1ファイル）を作る
+  どの命令にも --shape wide|tall|square を付けると、同じ台本を横長・縦長・正方形に組み直して使う`);
 }
