@@ -36,7 +36,7 @@ describe("カメラの指示（shot）", () => {
     const { project: p, notes } = film([{ dur: 4, layers: [pot, ...cup(), word], shot: spec(t) }, ...rest]), s = p.scenes[0]!; expect(notes).toEqual([]); expect(isStage(s)).toBe(true); expect(travel(p, 0)).toBeGreaterThan(0.12); expect(s.layers.find((l) => l.id === "w")!.depth).toBe(0); expect(kinds(p, 0).filter((k) => ["still", "overlap", "out"].includes(k))).toEqual([]);
     if (t !== "push") { const z = s.cam!.z as { v: number }[], k = 1 / (1 - z.at(-1)!.v / ((40 / 36) * 1920)); expect(k).toBeGreaterThan(1); expect(k).toBeLessThan(1.15); expect(Math.abs((s.cam!.x as { v: number }[]).at(-1)!.v)).toBeLessThan(1); }
     // 1つの物は、ばらばらにならない
-    const Z = s.layers.filter((l) => l.tag === "cup").map((l) => l.z); expect(new Set(Z).size).toBe(1);
+    const Z = s.layers.filter((l) => l.tag === "cup").map((l) => l.z); expect(new Set(Z).size).toBe(1); expect(s.layers.filter((l) => l.tag === "cup").every((l) => l.dof === 0)).toBe(true);
   });
   it("ふちまである絵は、どの向きでも画面を埋めたまま", () => {
     const table = { id: "t", type: "shape", shape: "rect", x: 960, y: 980, w: 1920, h: 200, fill: "$d" } as Layer; for (const t of T) { const p = film([{ dur: 4, layers: [table, pot, ...cup()], shot: spec(t) }]).project, s = p.scenes[0]!; for (let u = 0; u < 4; u += 0.25) { const b = boxOf(p, s, s.layers.find((l) => l.id === "t")!, u)!; expect(`${t} ${u} ${b[0] <= 8 && b[2] >= 1912 && b[3] >= 1072}`).toBe(`${t} ${u} true`); } }
