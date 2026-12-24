@@ -43,7 +43,7 @@ const swiss: Style = {
   },
   card: (c, k, b, d) => [line(c, b[0], b[1], b[2], Math.max(4, c.U * 0.006), k.fg, d)],
   num: () => ({ weight: 800, ls: -0.05 }), dw: [0.626, 0.318], mood: "tunnel",
-  s: { title: "hit_title", move: "swish_flick", pop: "tick_wood", data: "tick", trans: ["whoosh_fast", "swoosh_in"], end: "boom_short", hit: "kick_deep" }
+  s: { title: "hit_title", move: "swish_flick", pop: "chop", data: "tick", trans: ["whoosh_fast", "swoosh_in"], end: "boom_short", hit: "kick_deep" }
 };
 
 /** 両端がなだらかに消える山なみ */
@@ -82,7 +82,7 @@ const mincho: Style = {
   },
   card: (c, k, b, d) => [line(c, b[0], b[1], b[2], Math.max(1.5, c.U * 0.0018), k.fg + (k.fg.includes("/") ? "" : "/0.5"), d)],
   num: () => ({ weight: 500, ls: -0.01 }), dw: [0.63, 0.24], dim: "$bg", mood: "print",
-  s: { title: "sting_soft", move: "swish_soft", pop: "drop", data: "tick_wood", trans: ["whoosh_cloth", "page"], end: "k_bell", hit: "boom_wide" }
+  s: { title: "sting_soft", move: "swish_soft", pop: "drop", data: "chop", trans: ["whoosh_cloth", "page"], end: "k_bell", hit: "boom_wide" }
 };
 
 /* ================= 孔版（リソグラフ） ================= */
@@ -130,7 +130,7 @@ const riso: Style = {
   },
   card: (c, k, b, d) => [box(c, b, k.dark ? "$bg/0.14" : "$c", { r: c.U * 0.02, blend: k.dark ? "normal" : "multiply", in: { type: "pop", dur: 0.45, delay: d } })],
   num: () => ({ weight: 400, ls: -0.02 }), dw: [0.772, 0.379], dim: "$bg", mood: "metaball",
-  s: { title: "pop_pluck", move: "swish_soft", pop: "pop_soft", data: "pluck", trans: ["card", "tear"], end: "bell_shop", hit: "clap_hands" }
+  s: { title: "book_place", move: "swish_soft", pop: "stamp_press", data: "pluck", trans: ["card", "tear"], end: "bell_shop", hit: "clap_hands" }
 };
 
 /* ================= 映画 ================= */
@@ -167,7 +167,7 @@ const cinema: Style = {
   card: (c, _k, b, d) => [line(c, b[0], b[1], b[2], Math.max(1.5, c.U * 0.002), "$a/0.7", d)],
   trim: (c) => (c.P ? [] : [box(c, [0, 0, c.w, c.h * 0.106], "#000000", { depth: 0 }), box(c, [0, c.h * 0.894, c.w, c.h * 0.106], "#000000", { depth: 0 })]),
   num: () => ({ weight: 500, ls: -0.01 }), dw: [0.63, 0.24], dim: "#0a0b0d", mood: "smoke", pad: (c) => (c.P ? [0, 0] : [c.h * 0.075, c.h * 0.075]),
-  s: { title: "impact_deep", move: "whoosh_deep", pop: "k_metal", data: "tick_glass", trans: ["riser_snatch", "whoosh_deep"], end: "braam_hit", hit: "impact_classic" }
+  s: { title: "impact_deep", move: "whoosh_deep", pop: "k_metal", data: "tick", trans: ["riser_snatch", "whoosh_deep"], end: "braam_hit", hit: "impact_classic" }
 };
 
 /* ================= ポップ商店 ================= */
@@ -250,7 +250,7 @@ const tech: Style = {
       ...(c.P ? [] : [c.L("text", { text: `HKD-${String(c.i + 1).padStart(3, "0")}`, font: "$num", weight: 500, size: c.U * 0.018, color: k.sub, x: c.w - m - s, y: m, ax: 1, align: "right", depth: 0, tin: { type: "scramble", by: "char", dur: 0.4 } })])];
   },
   num: () => ({ weight: 600, ls: -0.05 }), dw: [0.6, 0.6], dim: "$c", mood: "topo",
-  s: { title: "glitch_data", move: "swish_flick", pop: "tap_tone", data: "tick", trans: ["scroll", "swish_flick"], end: "confirm", hit: "boom_deep" }
+  s: { title: "glitch_data", move: "swish_flick", pop: "latch", data: "tick", trans: ["scroll", "swish_flick"], end: "confirm", hit: "boom_deep" }
 };
 
 /* ================= 切り紙 ================= */
@@ -298,7 +298,7 @@ const kami: Style = {
   },
   card: (c, _k, b, d) => [box(c, b, "$d", { r: c.U * 0.034, shadow: { color: "#0c2a33/0.24", blur: c.U * 0.026, y: c.U * 0.008 }, in: { type: "pop", dur: 0.5, delay: d } })],
   num: () => ({ weight: 900, ls: -0.03 }), dw: [0.655, 0.286], mood: "waves", pad: (c) => [0, c.U * 0.045], cardInk: () => ({ fg: "$fg", ac: "$a" }),
-  s: { title: "pop_pluck", move: "swish_soft", pop: "pop_bubble", data: "drop", trans: ["page", "card"], end: "twinkle", hit: "thump_soft" }
+  s: { title: "book_place", move: "swish_soft", pop: "book_open", data: "drop", trans: ["page", "card"], end: "twinkle", hit: "thump_soft" }
 };
 
 /* ================= 立体スタジオ ================= */
@@ -330,7 +330,7 @@ const studio: Style = {
   },
   card: (c, k, b, d) => [box(c, b, k.dark ? "#ffffff/0.1" : "$c/0.85", { r: c.U * 0.03, shadow: { color: "#0a1024/0.14", blur: c.U * 0.04, y: c.U * 0.014 }, in: { type: "rise", dur: 0.7, delay: d } })],
   num: () => ({ weight: 800, ls: -0.05 }), dw: [0.671, 0.304], mood: "silk", cardInk: (k) => (k.dark ? { fg: k.fg, ac: k.ac } : { fg: "$fg", ac: "$a" }),
-  s: { title: "boom_deep", move: "whoosh_airy", pop: "tap_tone", data: "tick_glass", trans: ["whoosh_soft", "whoosh_fast"], end: "logo_bloom", hit: "impact_punch" }
+  s: { title: "boom_deep", move: "whoosh_airy", pop: "k_plank", data: "click", trans: ["whoosh_soft", "whoosh_fast"], end: "logo_bloom", hit: "impact_punch" }
 };
 
 /* ================= 音盤 ================= */
@@ -410,7 +410,7 @@ const rosen: Style = {
   },
   card: (c, k, b, d) => [box(c, b, k.dark ? "#ffffff/0.14" : "#ffffff", { r: c.U * 0.02, stroke: k.dark ? null : { color: "$fg/0.14", w: Math.max(2, c.U * 0.0022) }, in: { type: "rise", dur: 0.5, delay: d } })],
   num: () => ({ weight: 800, ls: -0.04 }), dw: [0.652, 0.27], dim: "#d9dee2", mood: "ribbons", cardInk: (k) => (k.dark ? { fg: k.fg, ac: k.ac } : { fg: "$fg", ac: "$a" }),
-  s: { title: "bong", move: "swish_soft", pop: "select", data: "tap_tone", trans: ["whoosh_soft", "swoosh_out"], end: "confirm2", hit: "boom_short" }
+  s: { title: "bong", move: "swish_soft", pop: "select", data: "click", trans: ["whoosh_soft", "swoosh_out"], end: "confirm2", hit: "boom_short" }
 };
 
 export const STYLES: Style[] = [studio, swiss, mincho, riso, pop, cinema, tech, kami, onban, rosen, ...MORE_STYLES];

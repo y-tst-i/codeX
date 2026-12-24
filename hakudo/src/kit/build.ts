@@ -8,6 +8,7 @@ import { brandStyle, fitWeight, readable, readableGround } from "./brand";
 import { deepen } from "./depth";
 import { RECIPES, recipeOf } from "./recipes";
 import type { ShotSpec } from "./shot";
+import { match, ROLES } from "./sound";
 import { styleOf } from "./styles";
 
 export interface SceneSpec {
@@ -33,9 +34,9 @@ export interface Frame { w: number; h: number; style: string; bpm: number; brand
 /** 型から1場面を組み立てる。sfx は場面に紐づいた時刻で返す */
 export function buildScene(f: Frame, sp: SceneSpec, i: number, id = uid("s"), st: Style = brandStyle(styleOf(f.style), f.brand)): { scene: Scene; sfx: SfxCue[] } {
   const b = 60 / f.bpm, r = sp.recipe ? recipeOf(sp.recipe) : undefined, dur = sp.dur ?? (sp.beats ?? r?.beats ?? 8) * b, U = Math.min(f.w, f.h), Q = f.h <= f.w * 1.05 && f.h > f.w * 0.85;
-  let n = 0; const sfx: SfxCue[] = [];
+  let n = 0, sfx: SfxCue[] = [];
   const c: C = {
-    w: f.w, h: f.h, U, P: f.h > f.w * 1.05 || (Q && STACKED.has(r?.id ?? "")), T: f.h > f.w * 1.5, Q, M: U * 0.075, b, dur, S: st, i, seed: i + 1,
+    w: f.w, h: f.h, U, P: f.h > f.w * 1.05 || (Q && STACKED.has(r?.id ?? "")), T: f.h > f.w * 1.5, Q, M: U * 0.075, b, dur, S: { ...st, s: { ...st.s, ...ROLES } }, i, seed: i + 1,
     L: ((type: string, o: object) => { const q = { id: `${id}_${++n}`, type, ...o } as Record<string, unknown>; for (const k of Object.keys(q)) if (q[k] === undefined) delete q[k]; return q; }) as unknown as C["L"],
     sfx: (t, sound, vol = 1, o = {}) => { if (t < dur - 0.05) sfx.push({ id: `${id}_c${sfx.length + 1}`, sc: id, t: Math.max(0, +t.toFixed(3)), sound, ...(vol === 1 ? {} : { vol: +vol.toFixed(2) }), ...o }); },
     ...(f.brand ? { brand: sp.logo === false || f.brand.logo?.show === "none" ? { ...f.brand, logo: undefined } : f.brand } : {})
@@ -55,9 +56,10 @@ export function buildScene(f: Frame, sp: SceneSpec, i: number, id = uid("s"), st
   };
   if (f.brand) scene.layers = fitWeight(scene.layers, styleOf(f.style).fonts, st.fonts); if (f.brand) scene.layers = readable({ w: f.w, h: f.h, palette: st.palette, fonts: st.fonts, brand: f.brand, scenes: [scene] } as unknown as Project, 0).layers;
   const tr = sp.trans === "auto" || (sp.trans === undefined && i > 0) ? st.trans[(i - 1 + st.trans.length) % st.trans.length] : sp.trans === "cut" ? undefined : sp.trans;
-  if (tr && tr.type !== "cut" && i > 0) {
+  const turn = tr && tr.type !== "cut" && i > 0 ? st.s.trans[(i - 1) % st.s.trans.length]! : undefined; sfx = match(st, i, res.layers, sfx, turn);
+  if (tr && turn) {
     scene.trans = { ...tr }; const d = tr.dur ?? 0.6, at = d * (0.5 - (tr.lead ?? 0));
-    sfx.unshift({ id: `${id}_c0`, sc: id, t: +at.toFixed(3), sound: st.s.trans[(i - 1) % st.s.trans.length]!, vol: 0.7 });
+    sfx.unshift({ id: `${id}_c0`, sc: id, t: +at.toFixed(3), sound: turn, vol: 0.7 });
   }
   if (sp.accent) {
     // いちばん強い音の所を山にする。もとの重い音はそのまま下の音に使い、短い高い音を足す

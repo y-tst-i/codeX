@@ -360,6 +360,8 @@ export interface Scene {
   note?: string;
   /** 見せ場の主役。of=絵の名前（tag）、what=見る人が待っていた物を言葉で */
   star?: { of: string; what?: string };
+  /** まだ無い音。鳴らさずに、欲しい音を言葉で残した所（t は場面の頭から） */
+  need?: { t: number; of: string; what: string }[];
   /** わざと止めて見せる場面の、理由 */
   still?: string;
   /** 会社のロゴを、この場面のすみに出すか。書かなければ会社の設定どおり */
@@ -381,7 +383,7 @@ export interface BrandLogo extends LogoArt { /** 暗い地で使う版 */ light?
 export interface Brand { id: string; name: string; colors: { /** 会社の色 */ main: string; sub?: string; accent?: string; /** 明るい地 */ paper?: string; /** 字と、暗い地 */ ink?: string }; fonts: { head?: string; body?: string; num?: string }; logo?: BrandLogo; /** 設定を外した時に戻す、もとの配色と書体 */ was?: { style?: string; palette: Palette; fonts: FontSet } }
 
 /** sc（シーンの id）があれば t はそのシーンの頭からの秒。無ければ動画の頭からの秒。音の「合わせどころ」が t に来る */
-export interface SfxCue { id: string; t: number; sc?: string; sound: string; vol?: number; pan?: number; rate?: number }
+export interface SfxCue { id: string; t: number; sc?: string; sound: string; vol?: number; pan?: number; rate?: number; /** 画面の何の音か。レイヤーの id・絵の tag・画面の言葉 */ of?: string }
 /** sc は一緒に動く場面の id（t は動画の頭からの秒のまま）。key は吹き込んだ時の声と文。文が変わったかを調べるのに使う */
 export interface Voice { id: string; src: string; t: number; vol?: number; from?: number; dur?: number; text?: string; sc?: string; key?: string }
 /** vo は元になった声の id */

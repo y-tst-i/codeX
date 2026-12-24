@@ -62,7 +62,8 @@ export function applyLinks(p0: Project, specs: { link?: unknown; trans?: unknown
     }
     if (!done.length) return; s.link = done; const auto = x.trans === undefined || x.trans === "auto", fill = done.some((n) => linkKind(n) === "fill");
     if (auto && !fill && (!s.trans || WILD.has(s.trans.type))) s.trans = { ...(styleOf(p.style).trans.find((t) => t.type !== "cut" && !WILD.has(t.type)) ?? { type: "fade", dur: 0.4, lead: 0.5, ease: "inOut" }) }; else if (fill) delete s.trans;
-    if (!p.audio.sfx.some((c) => c.id === `${s.id}_c0`)) p.audio.sfx.push({ id: `${s.id}_c0`, sc: s.id, t: 0, sound: styleOf(p.style).s.trans[0]!, vol: 0.6 });
+    // 物が動いて残る切り替えでは、画面が替わる音ではなく、その物が動く音を鳴らす
+    const S = styleOf(p.style).s, c0 = p.audio.sfx.findIndex((c) => c.id === `${s.id}_c0`), snd = fill ? S.trans[(i - 1) % S.trans.length]! : S.move; if (c0 < 0) p.audio.sfx.push({ id: `${s.id}_c0`, sc: s.id, t: 0, sound: snd, vol: 0.6 }); else if (!fill) p.audio.sfx[c0] = { ...p.audio.sfx[c0]!, sound: snd };
   });
   return { project: p, notes };
 }

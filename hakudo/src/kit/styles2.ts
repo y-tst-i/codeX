@@ -41,7 +41,7 @@ const keynote: Style = {
   },
   card: (c, k, b, d) => [box(c, b, { type: "linear", angle: 60, stops: k.dark ? [[0, "#ffffff/0.14"], [1, "#ffffff/0.04"]] : [[0, "#ffffff/0.95"], [1, "#ffffff/0.7"]] }, { r: c.U * 0.032, stroke: { color: k.dark ? "#ffffff/0.2" : "$fg/0.1", w: Math.max(1.5, c.U * 0.0018) }, in: { type: "rise", dur: 0.8, delay: d } })],
   num: () => ({ weight: 700, ls: -0.045 }), dw: [0.655, 0.29], mood: "silk",
-  s: { title: "logo_bloom", move: "whoosh_soft", pop: "pop_soft", data: "tick_glass", trans: ["whoosh_airy", "swish_soft"], end: "sting_reveal", hit: "impact_deep" }
+  s: { title: "logo_bloom", move: "whoosh_soft", pop: "thump_soft", data: "click", trans: ["whoosh_airy", "swish_soft"], end: "sting_reveal", hit: "impact_deep" }
 };
 
 /* ================= クレヨン ================= */
@@ -75,7 +75,7 @@ const crayon: Style = {
   },
   card: (c, _k, b, d) => [box(c, b, "#ffffff/0.9", { r: c.U * 0.03, stroke: { color: "$fg", w: c.U * 0.007 }, rot: ((c.i * 7 + Math.round(b[0])) % 3) - 1, in: { type: "pop", dur: 0.35, delay: d } })],
   num: () => ({ weight: 400 }), dw: [0.6, 0.24], mood: "terrazzo", cardInk: () => ({ fg: "$fg", ac: "$a" }),
-  s: { title: "pop_pluck", move: "pen", pop: "pop_bubble", data: "k_wood", trans: ["page", "crumple"], end: "twinkle", hit: "clap_hands" }
+  s: { title: "book_place", move: "pen", pop: "card", data: "k_wood", trans: ["page", "crumple"], end: "twinkle", hit: "clap_hands" }
 };
 
 /* ================= 金の装飾 ================= */
@@ -110,7 +110,7 @@ const deco: Style = {
   card: (c, k, b, d) => { const w = Math.max(1.5, c.U * 0.0024), m = c.U * 0.012; return [box(c, b, k.dark ? "#000000/0.28" : "#ffffff/0.4", { stroke: { color: k.ac, w }, in: { type: "fade", dur: 0.5, delay: d } }), box(c, [b[0] + m, b[1] + m, b[2] - 2 * m, b[3] - 2 * m], null, { stroke: { color: `${k.ac.includes("(") ? "$a" : k.ac}/0.5`, w: w * 0.7 }, trim: { to: to(0, 1, d + 0.1, 0.9, "inOut") } })]; },
   trim: (c, k) => { const m = c.M * 0.46, s = c.U * 0.045, w = Math.max(1.5, c.U * 0.0026), W = c.w - 2 * m, H = c.h - 2 * m, f = (o: number, q: number): string => { const a = o, e = q; return `M${a + e} ${a}H${W - a - e}V${a + e / 2}H${W - a - e / 2}V${a + e}H${W - a}V${H - a - e}H${W - a - e / 2}V${H - a - e / 2}H${W - a - e}V${H - a}H${a + e}V${H - a - e / 2}H${a + e / 2}V${H - a - e}H${a}V${a + e}H${a + e / 2}V${a + e / 2}H${a + e}Z`; }; return [0, 1].map((i) => c.L("shape", { shape: "path", d: f(i * c.U * 0.011, s), vb: [W, H], x: c.w / 2, y: c.h / 2, w: W, h: H, fill: null, stroke: { color: i ? `${k.ac.includes("(") ? "$a" : k.ac}/0.5` : k.ac, w: i ? w * 0.7 : w }, trim: { to: to(0, 1, i * 0.12, 1.3, "inOut") }, depth: 0 } as never)); },
   num: () => ({ weight: 400, ls: 0 }), dw: [0.71, 0.334], mood: "scales",
-  s: { title: "glass_ring", move: "whoosh_cloth", pop: "tick_glass", data: "k_glass", trans: ["whoosh_soft", "sweep_noise"], end: "logo_bloom", hit: "bell_desk" }
+  s: { title: "k_bell", move: "whoosh_cloth", pop: "latch", data: "k_glass", trans: ["whoosh_soft", "sweep_noise"], end: "logo_bloom", hit: "bell_desk" }
 };
 
 /* ================= ドット絵 ================= */
@@ -144,7 +144,7 @@ const pixel: Style = {
     return [box(c, [cx - s * 0.32, b[1] + s * 0.965, s * 0.64, s * 0.04], "#000000/0.3"), ...sprite(c, id, cx, cy, s * 0.9, { y: jump as never, in: { type: "pop", dur: 0.25 } }), ...(id === "cat" ? sprite(c, "heart", b[0] + s * 0.95, b[1] + s * 0.12, s * 0.2, { in: { type: "pop", dur: 0.2, delay: c.b * 2 }, loop: { type: "beat", amt: 1.6 } }) : [1, 2, 3].map((i) => c.L("shape", { shape: "plus", x: b[0] + s * [0.04, 0.98, 0.9][i - 1]!, y: b[1] + s * [0.2, 0.3, 0.86][i - 1]!, w: s * 0.07, h: s * 0.07, inner: 0.34, fill: k.dark ? "#ffffff" : "$c", in: { type: "pop", dur: 0.1, delay: i * c.b }, loop: { type: "beatFlash", amt: 1 } })))]; },
   card: (c, _k, b, d) => { const w = c.U * 0.0075; return [box(c, b, "$bg", { stroke: { color: "$bg", w: w * 3.4 }, in: { type: "stretch", dur: 0.22, delay: d } }), box(c, [b[0] + w, b[1] + w, b[2] - 2 * w, b[3] - 2 * w], "$bg", { stroke: { color: "$fg", w }, in: { type: "stretch", dur: 0.22, delay: d } })]; },
   num: () => ({ weight: 400, ls: -0.06 }), dw: [1, 1], dim: "#8a86a8", mood: "tunnel", cardInk: () => ({ fg: "$fg", ac: "$c" }), pad: (c) => [0, c.P ? 0 : c.U * 0.03],
-  s: { title: "coins", move: "swish_flick", pop: "pop_pluck", data: "type_run", trans: ["glitch_short", "scroll"], end: "success", hit: "hit_crit" }
+  s: { title: "coins", move: "swish_flick", pop: "type_key", data: "type_run", trans: ["glitch_short", "scroll"], end: "success", hit: "hit_crit" }
 };
 
 /* ================= 夜のネオン ================= */
@@ -174,7 +174,7 @@ const neon: Style = {
     return [...tube(c, { shape: "heart", x: x + s / 2, y: y + s / 2, w: s * 0.84, h: s * 0.8 }, "$a", w * 1.2, 0.1), ...tube(c, p("M4 74L30 60M70 38L96 24M96 24L86 24M96 24L92 34"), "$b", w, 0.4)]; },
   card: (c, k, b, d) => [box(c, b, "#ffffff/0.05", { r: c.U * 0.024, in: { type: "fade", dur: 0.4, delay: d } }), ...tube(c, { shape: "rect", x: b[0] + b[2] / 2, y: b[1] + b[3] / 2, w: b[2], h: b[3], r: c.U * 0.024 }, k.ac === "$b" ? "$a" : "$b", Math.max(2, c.U * 0.0034), d)],
   num: () => ({ weight: 400 }), dw: [0.56, 0.26], mood: "bokeh",
-  s: { title: "glitch_dropout", move: "whoosh_airy", pop: "k_plate", data: "tap_tone", trans: ["glitch_short", "swish_zing"], end: "sting_soft", hit: "hit_metal" }
+  s: { title: "glitch_dropout", move: "whoosh_airy", pop: "k_plate", data: "click", trans: ["glitch_short", "swish_zing"], end: "sting_soft", hit: "hit_metal" }
 };
 
 /* ================= 木版 ================= */
@@ -204,7 +204,7 @@ const ukiyo: Style = {
       ...Array.from({ length: 11 }, (_, i) => { const a = -62 + i * 12.4; return c.L("shape", { shape: "path", d: "M50 100L18 0H82Z", vb: [100, 100], x: x + s * 0.5, y: y + s * 0.78, ay: 1, w: s * 0.186, h: s * 0.58, rot: to(0, a, 0.15, 1, "outBack"), fill: i % 2 ? "$c" : k.bg === "$bg" ? "#fbf3df" : "$bg", stroke: { color: ink, w: ln * 0.8 }, clip: { type: "rect", x: 0, y: 0, w: s * 0.3, h: s * 0.36 } } as never); }), ...Array.from({ length: 11 }, (_, i) => c.L("shape", { shape: "rect", x: x + s * 0.5, y: y + s * 0.78, ay: 1, w: s * 0.01, h: s * 0.26, fill: ink, rot: to(0, -62 + i * 12.4, 0.15, 1, "outBack") })), circ(c, x + s * 0.5, y + s * 0.37, s * 0.2, "$a", { in: { type: "scale", dur: 0.7, delay: 0.75 } }), circ(c, x + s * 0.5, y + s * 0.78, s * 0.035, ink)]; },
   card: (c, k, b, d) => [box(c, b, k.dark ? "#f7eed8" : "#fbf5e4", { stroke: { color: "$fg", w: c.U * 0.0045 }, in: { type: "wipeD", dur: 0.5, delay: d } }), box(c, [b[0], b[1], b[2], c.U * 0.018], "$b", { in: { type: "wipeR", dur: 0.5, delay: d + 0.15 } })],
   num: () => ({ weight: 800, ls: -0.01 }), dw: [0.7, 0.3], mood: "print", cardInk: () => ({ fg: "$fg", ac: "$a" }),
-  s: { title: "hit_wood", move: "whoosh_cloth", pop: "k_wood", data: "tick_wood", trans: ["whoosh_cloth", "page"], end: "bong", hit: "hit_drop" }
+  s: { title: "hit_wood", move: "whoosh_cloth", pop: "k_wood", data: "chop", trans: ["whoosh_cloth", "page"], end: "bong", hit: "hit_drop" }
 };
 
 /* ================= 漫画 ================= */
@@ -260,7 +260,7 @@ const blueprint: Style = {
   card: (c, k, b, d) => { const w = Math.max(1.5, c.U * 0.0022), e = c.U * 0.014; return [box(c, b, `${k.fg}/0.06`, { in: { type: "fade", dur: 0.5, delay: d + 0.2 } }), c.L("shape", { shape: "path", d: `M${-e} 0H${b[2] + e}M${-e} ${b[3]}H${b[2] + e}M0 ${-e}V${b[3] + e}M${b[2]} ${-e}V${b[3] + e}`, vb: [b[2], b[3]], x: b[0] + b[2] / 2, y: b[1] + b[3] / 2, w: b[2], h: b[3], fill: null, stroke: { color: `${k.fg}/0.85`, w, cap: "butt" }, trim: { to: to(0, 1, d, 0.7, "inOut") } } as never)]; },
   trim: (c, k) => { const m = c.M * 0.42, w = Math.max(1.5, c.U * 0.002), f = `${k.fg}/0.75`, z = c.U * 0.02, W = c.U * 0.3, H = c.U * 0.044; return [box(c, [m, m, c.w - 2 * m, c.h - 2 * m], null, { stroke: { color: f, w }, trim: { to: to(0, 1, 0, 1.2, "inOut") }, depth: 0 }), ...(c.P ? [] : [box(c, [c.w - m - W, c.h - m - H, W, H], typeof k.bg === "string" ? k.bg : "$bg", { stroke: { color: f, w }, depth: 0, in: { type: "fade", dur: 0.4, delay: 0.8 } }), c.L("text", { text: `図 ${String(c.i + 1).padStart(2, "0")}　縮尺 1:${[50, 20, 100, 10][c.i % 4]}`, font: "$body", weight: 600, size: z, color: k.fg, x: c.w - m - W / 2, y: c.h - m - H / 2, align: "center", depth: 0, tin: { type: "type", by: "char", dur: 0.02, gap: 0.03, delay: 1 } })])]; },
   num: () => ({ weight: 400, ls: -0.02 }), dw: [0.54, 0.54], mood: "topo", pad: (c) => (c.P ? [0, 0] : [0, c.U * 0.012]),
-  s: { title: "pen", move: "swish_soft", pop: "k_soft", data: "tick_wood", trans: ["page", "whoosh_cloth"], end: "confirm", hit: "stamp_press" }
+  s: { title: "pen", move: "swish_soft", pop: "k_soft", data: "chop", trans: ["page", "whoosh_cloth"], end: "confirm", hit: "stamp_press" }
 };
 
 export const MORE_STYLES: Style[] = [keynote, crayon, deco, pixel, neon, ukiyo, manga, blueprint];

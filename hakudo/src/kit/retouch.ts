@@ -7,7 +7,7 @@ import { half, wrap } from "./parts";
 type Box = [number, number, number, number];
 const box = (P: Pts): Box => [Math.min(...P.map((q) => q[0])), Math.min(...P.map((q) => q[1])), Math.max(...P.map((q) => q[0])), Math.max(...P.map((q) => q[1]))], norm = (s: string): string => s.normalize("NFKC").replace(/[\s*、。，．]/g, "");
 /** 画面の言葉・番号（_3）・tag で、直す物を探す。同じ言葉を含む物が何枚かあれば、いちばん短い（ぴったりの）物 */
-function find(s: Scene, key: string): Layer[] {
+export function find(s: Scene, key: string): Layer[] {
   if (/^_\d+$/.test(key)) return s.layers.filter((l) => l.id === s.id + key); const tag = s.layers.filter((l) => l.tag === key); if (tag.length) return tag;
   const k = norm(key), T = s.layers.filter((l): l is TextLayer => l.type === "text" && !l.hidden && !!k && norm(plain(l)).includes(k)), n = Math.min(...T.map((l) => norm(plain(l)).length)); return T.filter((l) => norm(plain(l)).length === n);
 }

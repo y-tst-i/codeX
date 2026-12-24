@@ -61,3 +61,4 @@ for r in R:
 open(os.path.join(ROOT, "public", "sfx.bin"), "wb").write(blob)
 json.dump(idx, open(os.path.join(ROOT, "src", "audio", "sfx-index.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print(len(idx), "音", round(len(blob) / 1024), "KB")
+subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "ear.py")], check=True)

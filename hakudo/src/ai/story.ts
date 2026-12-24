@@ -7,6 +7,7 @@ import { applyShot, readShot, SHOTS, type ShotSpec } from "../kit/shot";
 import { DEEP } from "../kit/depth";
 import { applyLinks, readLinks } from "../kit/link";
 import { calm, resize, shift } from "../kit/retouch";
+import { bindSounds, readSounds, type SoundSpec } from "../kit/sound";
 import { toShape } from "../kit/shape";
 import { rebuildKeep, resizeProject, restyleProject, retempoProject } from "../kit/edit";
 import { follow } from "../kit/narrate";
@@ -16,7 +17,7 @@ import { OPENS, readMusic, sanitize, TRANS } from "../engine/sanitize";
 import { uid } from "../engine/rng";
 import type { Brand, Layer, Music, Project, Scene, SfxCue, Transition } from "../engine/types";
 
-export interface StoryScene extends SceneSpec { id?: string; /** 動きと音だけを静かにする */ calm?: boolean }
+export interface StoryScene extends SceneSpec { id?: string; /** 絵や言葉に付ける音（kit/sound.ts） */ sounds?: SoundSpec[]; /** 動きと音だけを静かにする */ calm?: boolean }
 export interface Story { name: string; style: string; alt: number; w: number; h: number; fps?: number; song: string | null; bpm?: number; music?: Music; /** 全部の場面を静かにする */ calm?: boolean; /** 会社の設定と、そのロゴの絵 */ brand?: Brand; art?: ArtAsset[]; scenes: StoryScene[] }
 
 /** 返事の文章から JSON を取り出す。前後の説明や ``` が付いていても読む。途中で切れていたら閉じて読む */
@@ -75,7 +76,7 @@ function readFlat(o: Record<string, unknown>, base?: Partial<Story>): { story: S
     const blank = !!layers && !r && typeof q.id === "string" && !!base?.scenes?.some((x) => x.id === q.id && !x.recipe);
     if (!r && !layers?.length && !blank) { notes.push(`${i + 1}番目の場面の型「${String(q.recipe ?? "")}」はないので飛ばしました`); return []; }
     const given = (q.slots && typeof q.slots === "object" ? q.slots : {}) as Record<string, unknown>;
-    return [{ ...(typeof q.id === "string" ? { id: q.id } : {}), ...(r ? { recipe: r.id, slots: fill(r.id, r.slots, given, typeof q.id === "string", i, notes) } : {}), beats: q.dur !== undefined && q.beats === undefined ? undefined : num(q.beats, r?.beats ?? 8, 1, 128), ...(q.dur !== undefined && q.beats === undefined ? { dur: num(q.dur, 4, 0.3, 120) } : {}), ...(q.ground !== undefined ? { ground: Math.round(num(q.ground, i, 0, 9)) } : {}), trans: trans(q.trans), ...(typeof q.deep === "boolean" ? { deep: q.deep } : {}), ...(typeof q.calm === "boolean" ? { calm: q.calm } : {}), ...(typeof q.accent === "boolean" || (q.accent && typeof q.accent === "object" && !Array.isArray(q.accent)) ? { accent: q.accent as SceneSpec["accent"] } : {}), ...(readStar(q.star) ? { star: readStar(q.star)! } : {}), ...(typeof q.still === "string" && q.still.trim() ? { still: q.still.trim() } : {}), ...(typeof q.logo === "boolean" ? { logo: q.logo } : {}), ...(shotOf(q.shot, i, notes) ? { shot: shotOf(q.shot, i)! } : {}), ...(readLinks(q.link).length ? { link: readLinks(q.link) } : {}), ...(typeof q.name === "string" ? { name: q.name } : {}), ...(typeof q.note === "string" ? { note: q.note } : {}), ...(q.say !== undefined ? { say: text(Array.isArray(q.say) ? q.say.join("\n") : q.say, 2000) } : {}), ...(layers ? { layers } : {}), ...(q.tune && typeof q.tune === "object" && !Array.isArray(q.tune) ? { tune: q.tune as Record<string, unknown> } : {}), ...(q.bg ? { bg: q.bg as Scene["bg"] } : {}), ...(q.cam ? { cam: q.cam as Scene["cam"] } : {}), ...(Array.isArray(q.fx) ? { fx: q.fx as Scene["fx"] } : {}) }];
+    return [{ ...(typeof q.id === "string" ? { id: q.id } : {}), ...(r ? { recipe: r.id, slots: fill(r.id, r.slots, given, typeof q.id === "string", i, notes) } : {}), beats: q.dur !== undefined && q.beats === undefined ? undefined : num(q.beats, r?.beats ?? 8, 1, 128), ...(q.dur !== undefined && q.beats === undefined ? { dur: num(q.dur, 4, 0.3, 120) } : {}), ...(q.ground !== undefined ? { ground: Math.round(num(q.ground, i, 0, 9)) } : {}), trans: trans(q.trans), ...(typeof q.deep === "boolean" ? { deep: q.deep } : {}), ...(typeof q.calm === "boolean" ? { calm: q.calm } : {}), ...(typeof q.accent === "boolean" || (q.accent && typeof q.accent === "object" && !Array.isArray(q.accent)) ? { accent: q.accent as SceneSpec["accent"] } : {}), ...(readStar(q.star) ? { star: readStar(q.star)! } : {}), ...(typeof q.still === "string" && q.still.trim() ? { still: q.still.trim() } : {}), ...(typeof q.logo === "boolean" ? { logo: q.logo } : {}), ...(shotOf(q.shot, i, notes) ? { shot: shotOf(q.shot, i)! } : {}), ...(readLinks(q.link).length ? { link: readLinks(q.link) } : {}), ...(readSounds(q.sounds).length ? { sounds: readSounds(q.sounds) } : {}), ...(typeof q.name === "string" ? { name: q.name } : {}), ...(typeof q.note === "string" ? { note: q.note } : {}), ...(q.say !== undefined ? { say: text(Array.isArray(q.say) ? q.say.join("\n") : q.say, 2000) } : {}), ...(layers ? { layers } : {}), ...(q.tune && typeof q.tune === "object" && !Array.isArray(q.tune) ? { tune: q.tune as Record<string, unknown> } : {}), ...(q.bg ? { bg: q.bg as Scene["bg"] } : {}), ...(q.cam ? { cam: q.cam as Scene["cam"] } : {}), ...(Array.isArray(q.fx) ? { fx: q.fx as Scene["fx"] } : {}) }];
   });
   if (!scenes.length) throw new Error("台本に場面が1つもありませんでした");
   const br = o.brand && typeof o.brand === "object" ? readBrand(o.brand) : null, art = br?.brand ? brandArt(o.brand) : []; if (typeof o.brand === "string") notes.push(`会社の設定「${o.brand}」のファイルが見つかりませんでした。設定なしで作りました`); notes.push(...(br?.notes ?? []));
@@ -100,6 +101,7 @@ export function storyProject(s: Story, assets: Project["assets"] = []): { projec
   nudge("size", resize);
   // カメラの指示は、手直しと、残した物の置き場所が決まってから当てる
   s.scenes.forEach((x, i) => { if (!x.shot || !r.project.scenes[i]) return; const k = applyShot(r.project, i, x.shot); notes.push(...k.notes); r = sanitize({ ...r.project, scenes: r.project.scenes.map((q, j) => (j === i ? k.scene : q)) }); notes.push(...r.notes); });
+  { const k = bindSounds(r.project, s.scenes, (i) => s.scenes[i]?.calm ?? !!s.calm); notes.push(...k.notes); r = sanitize(k.project); notes.push(...r.notes); }
   // 残した物や手直しで置き場所の変わった字を、会社の色でもう一度見る
   if (s.brand) { r = { ...r, project: { ...r.project, scenes: r.project.scenes.map((_, i) => readable(r.project, i)) } }; notes.push(...logoMarks(r.project).notes); }
   return { project: r.project, notes };
@@ -127,7 +129,8 @@ export function applyStory(p0: Project, s: Story): Project {
     } else { const r = buildScene({ w: p.w, h: p.h, style: s.style, bpm: p.audio.bpm, ...(p.brand ? { brand: p.brand } : {}) }, x, i, uid("s")); scenes.push(r.scene); cues.push(...r.sfx); }
   });
   p = { ...p, scenes, audio: { ...p.audio } }; if (p.scenes[0]) delete p.scenes[0].trans; p.audio.sfx = cues; if (s.music) p.audio.music = s.music; p.name = s.name;
-  const q = sanitize(follow(p0, p)).project; return s.scenes.some((x) => x.link) ? sanitize(applyLinks(q, s.scenes.map((x, i) => (q.scenes[i]?.link && JSON.stringify(q.scenes[i]!.link) === JSON.stringify(x.link) ? {} : x))).project).project : q;
+  const q = sanitize(follow(p0, p)).project, z = s.scenes.some((x) => x.link) ? sanitize(applyLinks(q, s.scenes.map((x, i) => (q.scenes[i]?.link && JSON.stringify(q.scenes[i]!.link) === JSON.stringify(x.link) ? {} : x))).project).project : q;
+  return s.scenes.some((x) => x.sounds) ? sanitize(bindSounds(z, s.scenes).project).project : z;
 }
 
 /* ---------- 1場面だけの手直し ---------- */

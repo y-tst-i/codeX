@@ -2,7 +2,7 @@ import index from "./sfx-index.json" with { type: "json" };
 import songs from "./songs.json" with { type: "json" };
 
 /** 内蔵の効果音と曲の目録。画面のない所（コマンドラインなど）でも読める */
-export interface SfxInfo { id: string; cat: string; label: string; src: string; dur: number; sync: number; peaks: number[]; at: number; len: number }
+export interface SfxInfo { id: string; cat: string; label: string; src: string; dur: number; sync: number; peaks: number[]; at: number; len: number; /** 耳での聞こえやすさ（dB。全体の真ん中が 0）。scripts/sfx/ear.py */ ear?: number }
 export const SFX = index as SfxInfo[];
 export const SFX_CATS = [...new Set(SFX.map((s) => s.cat))];
 const BY = new Map(SFX.map((s) => [s.id, s]));
