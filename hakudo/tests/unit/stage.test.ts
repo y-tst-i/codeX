@@ -6,6 +6,7 @@ import type { Env, ImageLayer, Layer, Project, TextLayer } from "../../src/engin
 import { buildProject } from "../../src/kit/build";
 import { inspect } from "../../src/kit/inspect";
 import { STYLES } from "../../src/kit/styles";
+import { hollow, travel } from "../../src/kit/watch";
 
 const NO = { beat: () => ({ since: 1, index: 0, len: 0.5 }), band: () => 0 } as unknown as Env;
 const mk = (recipe: string, slots: Record<string, unknown> = {}, w = 1920, h = 1080, style = "swiss", beats?: number): Project => buildProject({ name: "t", style, w, h, scenes: [{ recipe, slots, ...(beats ? { beats } : {}) }] }, "p");
@@ -19,6 +20,9 @@ describe("カメラが芝居をする型", () => {
   });
   it("検査で、直す・たぶん直すが出ない（全部の作風と大きさ）", () => {
     for (const [id, sl] of [["spread", {}], ["app", {}], ["app", { frame: "browser" }], ["behind", {}], ["behind", { v: "1" }]] as const) for (const [w, h] of SIZES) for (const s of STYLES) expect(inspect(mk(id, sl, w, h, s.id)).filter((f) => f.sev > 1).map((f) => `${id} ${w}x${h} ${s.id} ${f.msg}`)).toEqual([]);
+  });
+  it("弱い3つ：カメラが動き、切り替わってすぐ真ん中に見る物があり、真っ黒を挟まない", () => {
+    for (const [id, sl] of [["spread", {}], ["app", {}], ["app", { frame: "browser" }], ["behind", { src: "x" }]] as const) for (const [w, h] of SIZES) for (const s of STYLES) { const p = buildProject({ name: "t", style: s.id, w, h, scenes: [{ recipe: "statement", slots: {} }, { recipe: id, slots: sl }] }, "p"), at0 = `${id} ${w}x${h} ${s.id}`; expect(travel(p, 1), `${at0} 動き`).toBeGreaterThanOrEqual(0.12); expect(hollow(p, 1), `${at0} 空き`).toBeLessThanOrEqual(0.5); }
   });
   it("3段で広がる：最初の1枚が画面を覆い、9枚が収まり、最後は画面の外まで続く", () => {
     for (const [w, h] of SIZES) {
