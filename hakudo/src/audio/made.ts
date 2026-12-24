@@ -35,12 +35,12 @@ export function audible(ch: Float32Array[], sr: number): number {
   return (lev(A) + lev((f) => A(f) / Math.sqrt(1 + (400 / f) ** 6))) / 2;
 }
 
-export interface Tidy { ch: Float32Array[]; sr: number; dur: number; /** 当たる瞬間（秒）。ここが、画面の動きに合う */ sync: number; /** 切った長さ（秒） */ head: number; tail: number; /** 鳴らす時の大きさ。ファイルに入りきらない分を、ここで足す */ vol: number; notes: string[] }
-/** 1つの音を整える。want は頼んだ長さ（秒）、only は使う所 */
-export function tidy(src: Float32Array[], sr: number, want = 0.8, only?: Hit): Tidy | null {
-  const all = hits(src, sr), notes: string[] = []; if (!all.length) return null;
+export interface Tidy { ch: Float32Array[]; sr: number; dur: number; /** 当たる瞬間（秒）。ここが、画面の動きに合う */ sync: number; /** 切った長さ（秒） */ head: number; tail: number; /** 鳴らす時の大きさ。ファイルに入りきらない分を、ここで足す */ vol: number; /** はっきり鳴り続ける長さ（秒） */ live: number; notes: string[]; /** 合格にできない点 */ faults: string[] }
+/** 1つの音を整えて、測れる条件を調べる。want は頼んだ長さ（秒）、only は使う所、hold ははっきり鳴り続けてほしい長さ（秒） */
+export function tidy(src: Float32Array[], sr: number, want = 0.8, only?: Hit, hold = 0.03): Tidy | null {
+  const all = hits(src, sr), notes: string[] = [], faults: string[] = []; if (!all.length) return null;
   let h = only; if (!h) { const top = Math.max(...all.map((x) => x.top)), loud = all.filter((x) => x.top > top * 0.3); h = loud[0]!; if (loud.length > 1) notes.push(`${loud.length}回鳴っていたので、最初の1回だけを使った`); }
-  const N = src[0]!.length, sq = clipped(src); if (sq > 0.001) notes.push("音が割れている所がある");
+  const N = src[0]!.length, sq = clipped(src); if (sq > 0.001) faults.push("音が割れている");
   // 鳴り始め。はっきり聞こえる最初の所から、つながって小さくなっていく所までさかのぼる。離れた所の小さな「プツ」は、頭の無音の一部とみなす
   const Q = level(src, sr), f0 = Math.floor(h.from / F), f1 = Math.min(Q.length, Math.ceil(h.to / F)), big = Math.max(...Q.slice(f0, f1)); let k0 = f0; while (k0 < f1 - 1 && Q[k0]! < big * 0.05) k0++; const loud0 = k0; while (k0 > f0 && Q[k0 - 1]! >= big * 0.01) k0--;
   let pk = 0; const a0 = Math.max(0, Math.round((k0 - 1) * F * sr)), z0 = Math.min(N, Math.round(h.to * sr)); for (const c of src) for (let i = a0; i < z0; i++) pk = Math.max(pk, Math.abs(c[i]!)); let a = a0; while (a < loud0 * F * sr && !src.some((c) => Math.abs(c[a]!) > pk / 60)) a++; a = Math.max(0, a - Math.round(0.002 * sr));
@@ -50,8 +50,8 @@ export function tidy(src: Float32Array[], sr: number, want = 0.8, only?: Hit): T
   const gain = (g: number): void => { for (const c of ch) for (let i = 0; i < n; i++) c[i]! *= g; }, need = AIM + EAR0 - audible(ch, sr), room = dB(0.89) - dB(truePeak(ch)), up = Math.min(need, room + 3); gain(10 ** (up / 20)); if (up > room) limit(ch, 0.89, sr);
   const vol = +Math.min(2, 0.9 * 10 ** ((need - up) / 20)).toFixed(2); if (need - up > 11) notes.push("低い音か、とても短い音なので、スマホでは聞こえにくい");
   const L = level(ch, sr), top = Math.max(...L), at = L.indexOf(top), half = L.findIndex((v) => v >= top * 0.5), sync = at * F <= 0.25 ? Math.min(half * F, n / sr) : 0;
-  // はっきり鳴っている長さ（いちばん大きい所から20dB以内）
-  const live = L.filter((v) => v >= top * 0.1).length * F; if (live < want * 0.15) notes.push(`はっきり鳴るのは${live.toFixed(2)}秒だけ（頼んだのは約${want}秒）。「カチッ」と短く聞こえるかもしれない`);
-  const out = Q.filter((_, i) => i * F < h!.from - 0.02 || i * F > h!.to + 0.02); if (out.length > 20 && all.length === 1) { const s = [...out].sort((x, y) => x - y)[Math.floor(out.length / 2)]!; if (s > h.top * 0.02) notes.push("後ろで、別の音か雑音が鳴っている"); }
-  return { ch, sr, dur: n / sr, sync: +sync.toFixed(3), head: a / sr, tail: Math.max(0, (N - z) / sr), vol, notes };
+  // はっきり鳴り続ける長さ。いちばん大きい所から20dB以内の、最初から最後まで（細かく切れる音は、切れ目も入れて数える）
+  const live = +((L.findLastIndex((v) => v >= top * 0.1) - L.findIndex((v) => v >= top * 0.1) + 1) * F).toFixed(3); if (n / sr < want * 0.4) faults.push(`全体で${(n / sr).toFixed(2)}秒しかない（頼んだのは約${want}秒）`); else if (live < hold) faults.push(`はっきり鳴るのが${live.toFixed(2)}秒だけで、短く切れて聞こえる（${hold}秒以上続いてほしい）`);
+  const out = Q.filter((_, i) => i * F < h!.from - 0.02 || i * F > h!.to + 0.02); if (out.length > 20 && all.length === 1) { const s = [...out].sort((x, y) => x - y)[Math.floor(out.length / 2)]!; if (s > h.top * 0.02) faults.push("後ろで、別の音か雑音が鳴っている"); }
+  return { ch, sr, dur: n / sr, sync: +sync.toFixed(3), head: a / sr, tail: Math.max(0, (N - z) / sr), vol, live, notes, faults };
 }

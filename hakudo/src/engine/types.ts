@@ -361,7 +361,7 @@ export interface Scene {
   /** 見せ場の主役。of=絵の名前（tag）、what=見る人が待っていた物を言葉で */
   star?: { of: string; what?: string };
   /** この動画のために作ってもらう音（t は場面の頭から）。made は、届いて入っている音の素材の id */
-  need?: { t: number; of: string; what: string; dur?: number; made?: string }[];
+  need?: { t: number; of: string; what: string; dur?: number; made?: string; /** 作り方を考え直してもらう、難しい音 */ hard?: boolean; /** はっきり鳴り続けてほしい秒数 */ hold?: number; /** 聞いて決める、合格の条件 */ pass?: string; /** 入っている音の、だめな点。頼み直す */ fault?: string }[];
   /** わざと止めて見せる場面の、理由 */
   still?: string;
   /** 会社のロゴを、この場面のすみに出すか。書かなければ会社の設定どおり */

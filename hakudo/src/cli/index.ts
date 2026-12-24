@@ -68,7 +68,7 @@ function song(f: string): Song {
 }
 const out = (p: Project, assets: FileAsset[]): string => JSON.stringify({ ...p, assets: p.assets.map((a) => ({ ...a, ...(assets.find((x) => x.id === a.id)?.file ? { file: assets.find((x) => x.id === a.id)!.file } : {}) })) });
 /** 渡す時に伝える、まだ無い音と、次の動画のための控え */
-const tellSounds = (p: Project): void => { const N = wishNotes(p); if (N.length) console.log("まだ届いていない音\n" + N.map((n) => "  " + n).join("\n")); const U = usedSounds(p); if (U.length) console.log(`音の控え（次の動画の --before に書く）：${U.join(",")}`); };
+const tellSounds = (p: Project): void => { const N = wishNotes(p); if (N.length) console.log("この動画だけの音で、まだ頼む物\n" + N.map((n) => "  " + n).join("\n")); const U = usedSounds(p); if (U.length) console.log(`音の控え（次の動画の --before に書く）：${U.join(",")}`); };
 switch (cmd) {
   case "guide": console.log(storyGuide()); break;
   case "layers": console.log(LAYER_DOC); break;
@@ -159,6 +159,7 @@ switch (cmd) {
   music <台本.json> <曲…> <出力.json>   できた曲を入れ、場面の切れ目を拍に合わせる。何曲か渡すと、合う1曲を選ぶ
   sounds <台本.json> [頼み文.txt]   手持ちに無い音を2〜4個見つけて、ChatGPT の「Sound」に貼る頼み文を出す
   sounds <台本.json> <届いた音…> <出力.json>   届いた音（ファイル・フォルダ・zip）を整えて、決めた所に入れる
+  sounds <台本.json> --again <番号> [だめな点] [頼み直し文.txt]   だめだった1つだけの、頼み直し文を出す
   sounds <台本.json> --before <前の動画か、音の id> [出力.json]   小さな音を、前の動画と違う物にする
   lines <台本.json> [出力.txt]   読み上げる文だけを取り出す（AivisSpeech の「テキスト読み込み」に使う）
   voice <台本.json> <出力.json> --wav <フォルダ>   書き出した WAV を場面に入れ、長さを合わせる

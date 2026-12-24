@@ -49,14 +49,14 @@ describe("届いた音を整える", () => {
     const lev = (t: typeof a) => audible(t.ch, t.sr) + 20 * Math.log10(t.vol); expect(Math.abs(lev(a) - lev(b))).toBeLessThan(1); for (const t of [a, b]) expect(Math.max(...t.ch[0]!.map(Math.abs))).toBeLessThanOrEqual(0.9);
   });
   it("頭の無音の途中にある小さなプツは切る。はっきり鳴る所が短すぎる時は知らせる", () => {
-    const x = join(quiet(0.05), tone(0.003, 0.018, 4000), quiet(0.047), tone(0.05, 1), quiet(0.4)), t = tidy([x], SR, 0.6)!; expect(t.head).toBeGreaterThan(0.09); expect(t.head).toBeLessThan(0.105); expect(t.sync).toBeLessThan(0.02); expect(t.notes.join()).toMatch(/はっきり鳴るのは0\.0\d秒だけ/);
+    const x = join(quiet(0.05), tone(0.003, 0.018, 4000), quiet(0.047), tone(0.05, 1), quiet(0.4)), t = tidy([x], SR, 0.2)!; expect(t.head).toBeGreaterThan(0.09); expect(t.head).toBeLessThan(0.105); expect(t.sync).toBeLessThan(0.02); expect(t.faults).toEqual([]); expect(tidy([x], SR, 0.2, undefined, 0.25)!.faults.join()).toMatch(/はっきり鳴るのが0\.0\d秒だけ/); expect(tidy([x], SR, 0.6)!.faults.join()).toMatch(/しかない/);
     const soft = Float32Array.from({ length: SR }, (_, i) => 0.5 * Math.min(1, i / SR / 0.3) * Math.sin(i * 0.3)); expect(tidy([join(quiet(0.2), soft)], SR, 1)!.head).toBeLessThan(0.225); // だんだん大きくなる音の出だしは、切り落とさない
   });
   it("くり返しは最初の1回、長すぎる物は切り、無音は受け取らない。割れと雑音は知らせる", () => {
     const x = tone(0.3), r = tidy([join(x, quiet(0.6), x, quiet(0.6), x)], SR, 0.4)!; expect(r.dur).toBeLessThan(0.5); expect(r.notes.join()).toContain("3回鳴っていた");
     expect(tidy([Float32Array.from({ length: SR * 5 }, (_, i) => 0.3 * Math.sin(i * 0.2))], SR, 0.6)!.dur).toBeCloseTo(1.4, 1); expect(tidy([quiet(1)], SR)).toBeNull();
-    expect(tidy([Float32Array.from({ length: SR / 2 }, (_, i) => Math.max(-1, Math.min(1, 3 * Math.sin(i * 0.2))))], SR)!.notes.join()).toContain("割れて");
-    let s = 7; const noisy = join(quiet(1), tone(0.4), quiet(1)).map((v) => v + ((s = (s * 16807) % 2147483647) / 2147483647 - 0.5) * 0.06); expect(tidy([noisy], SR, 0.5)!.notes.join()).toContain("雑音");
+    expect(tidy([Float32Array.from({ length: SR / 2 }, (_, i) => Math.max(-1, Math.min(1, 3 * Math.sin(i * 0.2))))], SR)!.faults.join()).toContain("割れて");
+    let s = 7; const noisy = join(quiet(1), tone(0.4), quiet(1)).map((v) => v + ((s = (s * 16807) % 2147483647) / 2147483647 - 0.5) * 0.06); expect(tidy([noisy], SR, 0.5)!.faults.join()).toContain("雑音");
   });
 });
 describe("この動画のために作ってもらう音", () => {
@@ -64,6 +64,15 @@ describe("この動画のために作ってもらう音", () => {
   it("台本の need を頼み文にする。仮の音があれば鳴らし、無ければ無音で知らせる", () => {
     const { p, notes } = make([need]), { pick } = wishes(p); expect(notes).toEqual([]); expect(pick.map((w) => [w.n, w.temp.length, w.dur, w.found])).toEqual([[1, 0, 0.6, false], [2, 1, 0.8, false]]);
     const t = askSheet(p)!; expect(t).toContain("短い効果音を2つ作って"); expect(t).toContain("oto_2.wav"); expect(t).toContain("パンの耳を割る音。"); expect(p.audio.sfx.some((c) => c.of === "かりっと")).toBe(false); expect(p.audio.sfx.find((c) => c.of === "じゅわっと")!.sound).toBe("tape"); expect(wishNotes(p).join()).toMatch(/今は無音.*今は仮の音/s);
+  });
+  it("音ごとに、合格の条件と「簡単／難しい」の印を付ける。印は台本でも決められる", () => {
+    const { p } = make([{ ...say, sounds: [{ of: "かりっと", need: "木の板を台に置く音", dur: 0.5 }, { of: "じゅわっと", need: "バターがだんだんとける音", dur: 1, pass: "揚げ物に聞こえない" }] }]), { pick } = wishes(p); expect(pick.map((w) => [w.hard, w.hold])).toEqual([[false, 0.1], [true, 0.35]]);
+    const t = askSheet(p)!; for (const x of ["（印：簡単）", "（印：難しい）", "Astra Ultra", "はっきり鳴る所が0.35秒以上続く。揚げ物に聞こえない。", "次を全部満たしたら合格"]) expect(t).toContain(x);
+    const easy = make([{ ...say, sounds: [{ of: "かりっと", need: "だんだんとける音", hard: false }, { of: "じゅわっと", sound: "tape" }] }]).p; expect(askSheet(easy)).not.toContain("Astra Ultra");
+  });
+  it("だめだった1つだけを頼み直す。今の音は残し、よいと決まれば一覧から消える", () => {
+    const q = (fault?: string) => ({ ...need, sounds: need.sounds.map((s, i) => ({ ...s, made: `oto_${i + 1}`, ...(i || !fault ? {} : { fault }) })) }), go = (f?: string) => storyProject(readStory({ name: "音", style: "riso", song: null, scenes: [q(f)] }).story, [asset("oto_1"), asset("oto_2")]).project, a = go("短く切れて聞こえる"), t = askSheet(a)!;
+    expect(t).toContain("oto_1.wav を、1つだけ作り直して"); expect(t).toContain("だめな点：短く切れて聞こえる。"); expect(t).not.toContain("oto_2.wav"); expect(a.audio.sfx.some((c) => c.sound === "oto_1")).toBe(true); expect(wishNotes(a)).toHaveLength(1); expect(askSheet(go())).toBeNull(); expect(askSheet(a, 2)).toBeNull();
   });
   it("need を書き忘れても、手持ちに合う音の無い言葉を見つける。音を書いた所と、意味の合う音がある所は拾わない", () => {
     const f = (o: object) => wishes(make([o]).p).pick; expect(f(say).every((w) => w.found)).toBe(true); expect(f(say).map((w) => w.places[0]!.of).sort()).toEqual(["かりっと", "じゅわっと"].sort()); expect(f({ ...say, sounds: [{ of: "かりっと", sound: "crumple" }] }).map((w) => w.places[0]!.of)).toEqual(["じゅわっと"]);
