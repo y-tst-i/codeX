@@ -48,6 +48,10 @@ describe("届いた音を整える", () => {
     const a = tidy([join(quiet(0.8), tone(0.5, 0.02), quiet(1.2))], SR, 0.5)!, b = tidy([tone(0.5, 0.9)], SR, 0.5)!; expect(a.head).toBeGreaterThan(0.78); expect(a.head).toBeLessThan(0.805); expect(a.tail).toBeGreaterThan(1); expect(a.sync).toBeLessThan(0.02); expect(a.notes).toEqual([]);
     const lev = (t: typeof a) => audible(t.ch, t.sr) + 20 * Math.log10(t.vol); expect(Math.abs(lev(a) - lev(b))).toBeLessThan(1); for (const t of [a, b]) expect(Math.max(...t.ch[0]!.map(Math.abs))).toBeLessThanOrEqual(0.9);
   });
+  it("頭の無音の途中にある小さなプツは切る。はっきり鳴る所が短すぎる時は知らせる", () => {
+    const x = join(quiet(0.05), tone(0.003, 0.018, 4000), quiet(0.047), tone(0.05, 1), quiet(0.4)), t = tidy([x], SR, 0.6)!; expect(t.head).toBeGreaterThan(0.09); expect(t.head).toBeLessThan(0.105); expect(t.sync).toBeLessThan(0.02); expect(t.notes.join()).toMatch(/はっきり鳴るのは0\.0\d秒だけ/);
+    const soft = Float32Array.from({ length: SR }, (_, i) => 0.5 * Math.min(1, i / SR / 0.3) * Math.sin(i * 0.3)); expect(tidy([join(quiet(0.2), soft)], SR, 1)!.head).toBeLessThan(0.225); // だんだん大きくなる音の出だしは、切り落とさない
+  });
   it("くり返しは最初の1回、長すぎる物は切り、無音は受け取らない。割れと雑音は知らせる", () => {
     const x = tone(0.3), r = tidy([join(x, quiet(0.6), x, quiet(0.6), x)], SR, 0.4)!; expect(r.dur).toBeLessThan(0.5); expect(r.notes.join()).toContain("3回鳴っていた");
     expect(tidy([Float32Array.from({ length: SR * 5 }, (_, i) => 0.3 * Math.sin(i * 0.2))], SR, 0.6)!.dur).toBeCloseTo(1.4, 1); expect(tidy([quiet(1)], SR)).toBeNull();

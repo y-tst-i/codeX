@@ -41,14 +41,17 @@ export function tidy(src: Float32Array[], sr: number, want = 0.8, only?: Hit): T
   const all = hits(src, sr), notes: string[] = []; if (!all.length) return null;
   let h = only; if (!h) { const top = Math.max(...all.map((x) => x.top)), loud = all.filter((x) => x.top > top * 0.3); h = loud[0]!; if (loud.length > 1) notes.push(`${loud.length}回鳴っていたので、最初の1回だけを使った`); }
   const N = src[0]!.length, sq = clipped(src); if (sq > 0.001) notes.push("音が割れている所がある");
-  // 鳴り始めは、いちばん大きい所の 1/60 を超える最初の標本まで詰める
-  let pk = 0; const a0 = Math.max(0, Math.round((h.from - F) * sr)), z0 = Math.min(N, Math.round(h.to * sr)); for (const c of src) for (let i = a0; i < z0; i++) pk = Math.max(pk, Math.abs(c[i]!)); let a = a0; while (a < z0 && !src.some((c) => Math.abs(c[a]!) > pk / 60)) a++; a = Math.max(0, a - Math.round(0.002 * sr));
+  // 鳴り始め。はっきり聞こえる最初の所から、つながって小さくなっていく所までさかのぼる。離れた所の小さな「プツ」は、頭の無音の一部とみなす
+  const Q = level(src, sr), f0 = Math.floor(h.from / F), f1 = Math.min(Q.length, Math.ceil(h.to / F)), big = Math.max(...Q.slice(f0, f1)); let k0 = f0; while (k0 < f1 - 1 && Q[k0]! < big * 0.05) k0++; const loud0 = k0; while (k0 > f0 && Q[k0 - 1]! >= big * 0.01) k0--;
+  let pk = 0; const a0 = Math.max(0, Math.round((k0 - 1) * F * sr)), z0 = Math.min(N, Math.round(h.to * sr)); for (const c of src) for (let i = a0; i < z0; i++) pk = Math.max(pk, Math.abs(c[i]!)); let a = a0; while (a < loud0 * F * sr && !src.some((c) => Math.abs(c[a]!) > pk / 60)) a++; a = Math.max(0, a - Math.round(0.002 * sr));
   const cap = Math.max(want * 2, want + 0.8), long = z0 - a > cap * sr, z = long ? a + Math.round(cap * sr) : Math.min(N, z0 + Math.round(0.04 * sr)), n = z - a; if (long) notes.push(`長かったので、${cap.toFixed(1)}秒で消えるようにした`);
   const ch = src.slice(0, 2).map((c) => { let m = 0; for (let i = a; i < z; i++) m += c[i]!; m /= n; const o = new Float32Array(n), fi = Math.min(Math.round(0.002 * sr), a), fo = Math.round(long ? n * 0.4 : Math.min(n * 0.2, 0.05 * sr)); for (let i = 0; i < n; i++) { const e = Math.min(1, fi ? i / fi : 1), q = Math.min(1, (n - 1 - i) / Math.max(1, fo)); o[i] = (c[i + a]! - m) * e * q * q * (3 - 2 * q); } return o; });
   // 大きさ。細かくはじける音は、とがった先を少しだけ丸めて上げる
   const gain = (g: number): void => { for (const c of ch) for (let i = 0; i < n; i++) c[i]! *= g; }, need = AIM + EAR0 - audible(ch, sr), room = dB(0.89) - dB(truePeak(ch)), up = Math.min(need, room + 3); gain(10 ** (up / 20)); if (up > room) limit(ch, 0.89, sr);
   const vol = +Math.min(2, 0.9 * 10 ** ((need - up) / 20)).toFixed(2); if (need - up > 11) notes.push("低い音か、とても短い音なので、スマホでは聞こえにくい");
   const L = level(ch, sr), top = Math.max(...L), at = L.indexOf(top), half = L.findIndex((v) => v >= top * 0.5), sync = at * F <= 0.25 ? Math.min(half * F, n / sr) : 0;
-  const q = level(src, sr), out = q.filter((_, i) => i * F < h!.from - 0.02 || i * F > h!.to + 0.02); if (out.length > 20 && all.length === 1) { const s = [...out].sort((x, y) => x - y)[Math.floor(out.length / 2)]!; if (s > h.top * 0.02) notes.push("後ろで、別の音か雑音が鳴っている"); }
+  // はっきり鳴っている長さ（いちばん大きい所から20dB以内）
+  const live = L.filter((v) => v >= top * 0.1).length * F; if (live < want * 0.15) notes.push(`はっきり鳴るのは${live.toFixed(2)}秒だけ（頼んだのは約${want}秒）。「カチッ」と短く聞こえるかもしれない`);
+  const out = Q.filter((_, i) => i * F < h!.from - 0.02 || i * F > h!.to + 0.02); if (out.length > 20 && all.length === 1) { const s = [...out].sort((x, y) => x - y)[Math.floor(out.length / 2)]!; if (s > h.top * 0.02) notes.push("後ろで、別の音か雑音が鳴っている"); }
   return { ch, sr, dur: n / sr, sync: +sync.toFixed(3), head: a / sr, tail: Math.max(0, (N - z) / sr), vol, notes };
 }

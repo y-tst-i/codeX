@@ -34,7 +34,7 @@ const number = (f: string): number | undefined => { const m = /(?:^|[^a-z])oto[\
 interface Put { w: Wish; g: Got; only?: Hit; how: string }
 /** どのファイルが、どの頼みの音か */
 function pair(G: { g: Got; n?: number }[], L: Wish[], die: Die): Put[] {
-  const out: Put[] = [], left: Got[] = []; for (const { g, n } of G) { const k = n ?? number(g.name), w = L.find((x) => x.n === k) ?? L.find((x) => x.places.some((q) => g.name.normalize("NFKC").includes(q.of.normalize("NFKC")))); if (w) out.push({ w, g, how: "" }); else if (n) die(`${n}番の音は頼んでいません。頼んだのは ${L.map((x) => `${x.n}（${x.places[0]!.of}）`).join("・")} です`); else left.push(g); }
+  const out: Put[] = [], left: Got[] = []; for (const { g, n } of G) { const k = n ?? number(g.name), w = L.find((x) => x.n === k) ?? L.find((x) => x.places.some((q) => g.name.normalize("NFKC").includes(q.of.normalize("NFKC")))); if (w) out.push({ w, g, how: !n && !/oto[\s_-]*\d/i.test(g.name) && number(g.name) === w.n ? `名前の番号だけで決めた。「${w.places[0]!.of}」の音でなければ、「番号=ファイル」で指定し直す` : "" }); else if (n) die(`${n}番の音は頼んでいません。頼んだのは ${L.map((x) => `${x.n}（${x.places[0]!.of}）`).join("・")} です`); else left.push(g); }
   const rest = L.filter((w) => !out.some((o) => o.w === w)), parts = left.length === 1 && rest.length > 1 ? loudHits(left[0]!) : [];
   if (left.length && left.length === rest.length) left.forEach((g, i) => out.push({ w: rest[i]!, g, how: left.length > 1 ? "名前に番号が無いので、順番で入れた" : "" }));
   else if (parts.length === rest.length && parts.length > 1) rest.forEach((w, i) => out.push({ w, g: left[0]!, only: parts[i]!, how: `1つのファイルに${parts.length}つ入っていたので、${i + 1}つ目を使った` }));
