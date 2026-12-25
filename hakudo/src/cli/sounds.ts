@@ -9,7 +9,7 @@ import { hits, tidy, voice, type Hit, type Tidy } from "../audio/made";
 import { doubts } from "../audio/sfx-fit";
 import { wavBlob } from "../audio/mix";
 import type { AssetMeta, Project } from "../engine/types";
-import { soundName, usedSounds } from "../kit/sound";
+import { soundCheck, soundName, soundPlan, usedSounds } from "../kit/sound";
 import { askSheet, MOST, wishes, wishNotes, type Wish } from "../kit/wish";
 
 /* 動画ごとの音：頼み文を出す・届いたファイルを整えて入れる・前の動画と音を変える */
@@ -67,6 +67,7 @@ function patchProject(p: Project, w: Wish, id: string, vol: number | undefined, 
 /** Windows のメモ帳でも読める形で書く */
 export const sheet = (f: string, s: string): void => writeFileSync(resolve(f), "\ufeff" + s.replace(/\n/g, "\r\n") + "\r\n");
 export async function soundsCommand(rest: string[], read: Read, die: Die, write: (p: Project, a: FileAsset[]) => string): Promise<void> {
+  if (rest.includes("--plan")) { const a = rest.filter((x) => x !== "--plan"), r = read(a[0] ?? die("使い方: sounds 台本.json --plan [一覧.txt]")), t = soundPlan(r.p), M = soundCheck(r.p).filter((q) => q.must).length, x = `${t}\n${M ? `✗ 必ず直す所が${M}個あります（check で見る）` : "○ 必ず直す所はありません"}`; if (a[1]) { writeFileSync(resolve(a[1]), "\ufeff" + x); console.log("✓", a[1]); } else console.log(x); return; }
   const h = rest.indexOf("--ok"), good = h >= 0 ? rest.splice(h).slice(1).flatMap((x) => x.split(/[,、\s]+/)).filter(Boolean) : undefined, g = rest.indexOf("--again"), again = g >= 0 ? rest.splice(g, 2)[1] ?? die("--again の後に、頼み直す音の番号を書いてください") : undefined, b = rest.indexOf("--before"), prev = b >= 0 ? rest.splice(b, 2)[1] ?? die("--before の後に、前の動画の台本・HTML か、音の id を書いてください") : undefined, src = rest[0] ?? die("使い方: sounds 台本.json [頼み文.txt] ／ sounds 台本.json 届いた音… 出力.json ／ sounds 台本.json --before 前の動画 [出力.json]");
   const raw = load(src) as Obj, full = raw.hakudo === 1, o = rest.length > 1 ? rest.at(-1)! : undefined;
   if (prev !== undefined) {

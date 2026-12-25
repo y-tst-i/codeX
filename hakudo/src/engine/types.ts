@@ -358,7 +358,7 @@ export interface Air { color?: Color; amt?: Num; from?: number; to?: number }
 /** 型を組んだ時の条件。あとで組み直す時、手で直した所だけを見分けて残すために使う */
 export interface BuiltAt { w: number; h: number; dur: number; bpm: number; style: string; i: number; /** 奥行きのカメラ付きで組んだか */ deep?: boolean }
 
-export interface Accent { t?: number; gap?: number; /** 無音の前に、音がだんだん消える秒数。絵が暗くなる長さに合わせる */ fade?: number; duck?: number; low?: string; high?: string; vol?: number }
+export interface Accent { t?: number; gap?: number; /** 無音の前に、音がだんだん消える秒数。絵が暗くなる長さに合わせる */ fade?: number; duck?: number; low?: string; /** 重ねる短い高い音。"" なら重ねない。省くと鉄片 */ high?: string; vol?: number; /** 低い音・高い音を重ねる理由 */ why?: string }
 export interface Scene {
   /** 見せ場の音の重ね方。t 秒の所で、直前の gap 秒を静かにし、重い音に短い高い音を重ね、曲を一瞬下げる */
   accent?: Accent;
@@ -404,7 +404,7 @@ export interface BrandLogo extends LogoArt { /** 暗い地で使う版 */ light?
 export interface Brand { id: string; name: string; colors: { /** 会社の色 */ main: string; sub?: string; accent?: string; /** 明るい地 */ paper?: string; /** 字と、暗い地 */ ink?: string }; fonts: { head?: string; body?: string; num?: string }; logo?: BrandLogo; /** 設定を外した時に戻す、もとの配色と書体 */ was?: { style?: string; palette: Palette; fonts: FontSet } }
 
 /** sc（シーンの id）があれば t はそのシーンの頭からの秒。無ければ動画の頭からの秒。音の「合わせどころ」が t に来る */
-export interface SfxCue { id: string; t: number; sc?: string; sound: string; vol?: number; pan?: number; rate?: number; /** 画面の何の音か。レイヤーの id・絵の tag・画面の言葉 */ of?: string; /** 音の見立て（audio/sfx-fit.ts）。「物／材質／動き／大きさ／近さ／秒」 */ real?: string }
+export interface SfxCue { id: string; t: number; sc?: string; sound: string; vol?: number; pan?: number; rate?: number; /** 画面の何の音か。レイヤーの id・絵の tag・画面の言葉 */ of?: string; /** 音の見立て（audio/sfx-fit.ts）。「物／材質／動き／大きさ／近さ／秒」 */ real?: string; /** コードで作った音を使う理由。画面の何の勢いか */ why?: string }
 /** sc は一緒に動く場面の id（t は動画の頭からの秒のまま）。key は吹き込んだ時の声と文。文が変わったかを調べるのに使う */
 export interface Voice { id: string; src: string; t: number; vol?: number; from?: number; dur?: number; text?: string; sc?: string; key?: string }
 /** vo は元になった声の id */

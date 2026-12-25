@@ -23,11 +23,12 @@ export function sceneStarts(p: Project): number[] {
   for (const s of p.scenes) { out.push(t); t += s.dur; }
   return out;
 }
+/** 見せ場で自動で重なる音。効果音の一覧（audio.sfx）には入らないので、音を数える時・調べる時は必ずいっしょに見る。"" なら、その音は重ねない */
+export const accentCues = (s: Scene): SfxCue[] => { const a = s.accent; if (!a) return []; const t = a.t ?? 0, v = a.vol ?? 1, w = a.why ? { why: a.why } : {}; return ([{ id: s.id + "_al", sc: s.id, t, sound: a.low ?? "impact_punch", vol: 1.1 * v, ...w }, { id: s.id + "_ah", sc: s.id, t: t + 0.012, sound: a.high ?? "k_metal", vol: 0.8 * v, ...w }] as SfxCue[]).filter((c) => c.sound); };
 /** 効果音の時刻を動画の時間に直す */
 export function cueTimes(p: Project): (SfxCue & { at: number })[] {
   const st = sceneStarts(p), m = new Map(p.scenes.map((s, i) => [s.id, st[i]!]));
-  const hit = p.scenes.flatMap((s) => { const a = s.accent; if (!a) return []; const t = a.t ?? 0, v = a.vol ?? 1; return [{ id: s.id + "_al", sc: s.id, t, sound: a.low ?? "impact_punch", vol: 1.1 * v }, { id: s.id + "_ah", sc: s.id, t: t + 0.012, sound: a.high ?? "k_metal", vol: 0.8 * v }] as SfxCue[]; });
-  return [...p.audio.sfx, ...hit].filter((c) => !c.sc || m.has(c.sc)).map((c) => ({ ...c, at: c.t + (c.sc ? m.get(c.sc)! : 0) })).sort((a, b) => a.at - b.at);
+  return [...p.audio.sfx, ...p.scenes.flatMap(accentCues)].filter((c) => !c.sc || m.has(c.sc)).map((c) => ({ ...c, at: c.t + (c.sc ? m.get(c.sc)! : 0) })).sort((a, b) => a.at - b.at);
 }
 /** 音の印が見せ場の音なら、その場面。効果音の一覧（audio.sfx）には入っていない */
 export const accentScene = (p: Project, id: string): Scene | undefined => p.scenes.find((s) => s.accent && (id === s.id + "_al" || id === s.id + "_ah"));

@@ -103,8 +103,9 @@ export function storyProject(s0: Story, assets: Project["assets"] = []): { proje
   nudge("size", resize);
   // カメラの指示は、手直しと、残した物の置き場所が決まってから当てる
   s.scenes.forEach((x, i) => { if (!x.shot || !r.project.scenes[i]) return; const k = applyShot(r.project, i, x.shot); notes.push(...k.notes); r = sanitize({ ...r.project, scenes: r.project.scenes.map((q, j) => (j === i ? k.scene : q)) }); notes.push(...r.notes); });
-  { const k = bindSounds(r.project, s.scenes, (i) => s.scenes[i]?.calm ?? !!s.calm); notes.push(...k.notes); r = sanitize(vary(ground(k.project), s.before ?? [])); notes.push(...r.notes); }
+  // 頼んだ画像の予定を先に入れる。音は、画像が届いた後の姿（本物らしい絵か）に合わせて選ぶ
   if (s.scenes.some((x) => x.pics)) { const k = bindPics(r.project, s.scenes); notes.push(...k.notes); r = sanitize(k.project); notes.push(...r.notes); }
+  { const k = bindSounds(r.project, s.scenes, (i) => s.scenes[i]?.calm ?? !!s.calm); notes.push(...k.notes); r = sanitize(vary(ground(k.project), s.before ?? [])); notes.push(...r.notes); }
   // 残した物や手直しで置き場所の変わった字を、会社の色でもう一度見る
   if (s.brand) { r = { ...r, project: { ...r.project, scenes: r.project.scenes.map((_, i) => readable(r.project, i)) } }; notes.push(...logoMarks(r.project).notes); }
   return { project: r.project, notes };
@@ -133,7 +134,7 @@ export function applyStory(p0: Project, s: Story): Project {
   });
   p = { ...p, scenes, audio: { ...p.audio } }; if (p.scenes[0]) delete p.scenes[0].trans; p.audio.sfx = cues; if (s.music) p.audio.music = s.music; p.name = s.name;
   const q = sanitize(follow(p0, p)).project, z = s.scenes.some((x) => x.link) ? sanitize(applyLinks(q, s.scenes.map((x, i) => (q.scenes[i]?.link && JSON.stringify(q.scenes[i]!.link) === JSON.stringify(x.link) ? {} : x))).project).project : q;
-  const u = s.scenes.some((x) => x.sounds) ? sanitize(bindSounds(z, s.scenes).project).project : z; return s.scenes.some((x) => x.pics) ? sanitize(bindPics(u, s.scenes).project).project : u;
+  const u = s.scenes.some((x) => x.pics) ? sanitize(bindPics(z, s.scenes).project).project : z; return s.scenes.some((x) => x.sounds) ? sanitize(bindSounds(u, s.scenes).project).project : u;
 }
 
 /* ---------- 1場面だけの手直し ---------- */
