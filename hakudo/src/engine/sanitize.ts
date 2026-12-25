@@ -6,7 +6,7 @@ import { GEN, TR } from "./glsl";
 
 import { MORE_CHARTS } from "./charts";
 import { uid } from "./rng";
-import type { BuiltAt, Ease, Fx, Key, Layer, Link, Move, Narr, Num, Palette, Project, Scene, TextAnim, Transition, Music } from "./types";
+import type { BuiltAt, DrawPlan, Ease, Fx, Key, Layer, Link, Move, Narr, Num, Palette, Project, Scene, TextAnim, Transition, Music } from "./types";
 
 /**
  * 読み込んだ JSON を必ず描ける形に直す。AI が書いた物や手で直した物は、
@@ -268,6 +268,11 @@ function dropPics(S: Scene[], ids: Set<string>): void {
 }
 
 /** 曲の指示を読む。文字の長さと数の範囲をそろえる */
+/** 絵の作り方。by だけを書いた文字も読む */
+export function readDraw(v: unknown): DrawPlan | undefined {
+  const o = typeof v === "string" ? { by: v } : isObj(v) ? v : {}, by = o.by, S = (x: unknown): string | undefined => (typeof x === "string" && x.trim() ? x.trim().slice(0, 160) : undefined), q = o as Obj;
+  if (by !== "image" && by !== "code" && by !== "mix") return undefined; return { by, ...(S(q.of) ? { of: S(q.of)! } : {}), ...(S(q.why) ? { why: S(q.why)! } : {}) };
+}
 export function readMusic(x: unknown): Music { const o = isObj(x) ? x : {}, t = (k: string, n: number) => (typeof o[k] === "string" && (o[k] as string).trim() ? { [k]: (o[k] as string).trim().slice(0, n) } : {}), b = Number(o.bpm); return { ...t("mood", 20), ...t("caption", 900), ...t("lyrics", 4000), ...t("key", 20), ...(b >= 40 && b <= 220 ? { bpm: Math.round(b) } : {}) }; }
 /** 数でない数（NaN・無限）を捨てて写す */
 function plain(x: unknown, d = 0): unknown { return Array.isArray(x) ? (d > 6 ? [] : x.slice(0, 500).map((v) => plain(v, d + 1)).filter((v) => v !== undefined)) : isObj(x) ? (d > 6 ? {} : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v, d + 1)]).filter((e) => e[1] !== undefined))) : typeof x === "number" ? (Number.isFinite(x) ? x : undefined) : typeof x === "function" || typeof x === "symbol" ? undefined : x; }
@@ -285,6 +290,8 @@ export function sanitize(x: unknown): { project: Project; notes: string[] } {
   const au = isObj(x.audio) ? x.audio : {}, total = scenes.reduce((s, q) => s + q.dur, 0);
   const list = (k: string) => (Array.isArray(au[k]) ? (au[k] as unknown[]) : []).filter(isObj);
   const assets = (Array.isArray(x.assets) ? x.assets : []).filter(isObj).filter((a) => typeof a.id === "string" && ["image", "video", "audio", "font", "svg"].includes(String(a.kind))) as unknown as Project["assets"];
+  // 言葉の所で入れ替わる後の姿（_ato）のファイルが無くなったら、前の姿を最後まで出す
+  for (const q of scenes) for (const l of q.layers) { if (l.type !== "image" || !l.id.endsWith("_ato") || assets.some((a) => a.id === l.src)) continue; const o = q.layers.find((y) => y.id === l.id.slice(0, -4)); if (!o) continue; if (l.end === undefined) delete o.end; else o.end = l.end; if (l.out) o.out = l.out; }
   const bg = isObj(au.bgm) && typeof au.bgm.src === "string" ? au.bgm : null, opt = (o: Obj, k: string, a: number, b: number) => (o[k] === undefined ? {} : { [k]: num(o[k], 0, a, b) });
   const link = (c: Obj) => (typeof c.sc === "string" && scenes.some((q) => q.id === c.sc) ? { sc: c.sc } : {});
   const br = x.brand === undefined || x.brand === null ? null : readBrand(x.brand); for (const n of br?.notes ?? []) f.note(n);
@@ -292,7 +299,7 @@ export function sanitize(x: unknown): { project: Project; notes: string[] } {
     hakudo: 1, id: typeof x.id === "string" ? x.id : uid("p"), name: String(x.name ?? x.title ?? "無題").slice(0, 120), w: W, h: H, fps: [24, 25, 30, 50, 60].includes(Number(x.fps)) ? Number(x.fps) : 30,
     seed: Math.round(num(x.seed, 7, 0, 1e9)), ...(typeof x.style === "string" ? { style: x.style } : {}), palette: pal,
     fonts: { head: font("head", "Zen Kaku Gothic New"), body: font("body", "Zen Kaku Gothic New"), num: font("num", "Archivo"), headWeight: num(fx.headWeight, 900, 100, 900), bodyWeight: num(fx.bodyWeight, 500, 100, 900) },
-    ...(typeof x.look === "string" && x.look.trim() ? { look: x.look.trim().slice(0, 200) } : {}), ...(br?.brand ? { brand: br.brand } : {}), scenes, overlays: (Array.isArray(x.overlays) ? x.overlays : []).map((l) => f.layer(l, W, H)).filter((l): l is Layer => !!l), finish: f.fx(x.finish),
+    ...(typeof x.look === "string" && x.look.trim() ? { look: x.look.trim().slice(0, 200) } : {}), ...(readDraw(x.draw) ? { draw: readDraw(x.draw)! } : {}), ...(br?.brand ? { brand: br.brand } : {}), scenes, overlays: (Array.isArray(x.overlays) ? x.overlays : []).map((l) => f.layer(l, W, H)).filter((l): l is Layer => !!l), finish: f.fx(x.finish),
     audio: {
       ...(bg ? { bgm: { src: bg.src as string, ...(typeof bg.name === "string" ? { name: bg.name } : {}), vol: num(bg.vol, 1, 0, 4), offset: num(bg.offset, 0, 0, 3600), fadeIn: num(bg.fadeIn, 0, 0, 30), fadeOut: num(bg.fadeOut, 1.2, 0, 30), ...(bg.fit === true || bg.loop === true ? { fit: true } : {}), ...(bg.end !== undefined && num(bg.end, 0, 0, 36000) > 0 ? { end: num(bg.end, 0, 0, 36000) } : {}) } } : {}),
       bpm: num(au.bpm, 120, 30, 300), beat0: num(au.beat0, 0, 0, 600), ...(Array.isArray(au.beats) && au.beats.every((b) => typeof b === "number") ? { beats: au.beats as number[] } : {}),

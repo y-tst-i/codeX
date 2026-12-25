@@ -7,19 +7,19 @@ import { applyShot, readShot, SHOTS, type ShotSpec } from "../kit/shot";
 import { DEEP } from "../kit/depth";
 import { applyLinks, readLinks } from "../kit/link";
 import { calm, resize, shift } from "../kit/retouch";
-import { bindPics, fillPics, readPics, type PicSpec } from "../kit/picture";
+import { bindPics, carryPics, fillPics, readPics, type PicSpec } from "../kit/picture";
 import { bindSounds, ground, readSounds, vary, type SoundSpec } from "../kit/sound";
 import { toShape } from "../kit/shape";
 import { rebuildKeep, resizeProject, restyleProject, retempoProject } from "../kit/edit";
 import { follow } from "../kit/narrate";
 import { sfxInfo, SONGS } from "../audio/library-index";
 import { brandArt, readBrand, type ArtAsset } from "../engine/brand";
-import { OPENS, readMusic, sanitize, TRANS } from "../engine/sanitize";
+import { OPENS, readDraw, readMusic, sanitize, TRANS } from "../engine/sanitize";
 import { uid } from "../engine/rng";
-import type { Brand, Layer, Music, Project, Scene, SfxCue, Transition } from "../engine/types";
+import type { Brand, DrawPlan, Layer, Music, Project, Scene, SfxCue, Transition } from "../engine/types";
 
 export interface StoryScene extends SceneSpec { id?: string; /** 絵や言葉に付ける音（kit/sound.ts） */ sounds?: SoundSpec[]; /** この動画のために作ってもらう画像（kit/picture.ts） */ pics?: PicSpec[]; /** 動きと音だけを静かにする */ calm?: boolean }
-export interface Story { name: string; style: string; alt: number; w: number; h: number; fps?: number; song: string | null; bpm?: number; music?: Music; /** 全部の場面を静かにする */ calm?: boolean; /** 前の動画で使った音の id。自動の小さな音は、これを避けて選ぶ */ before?: string[]; /** 会社の設定と、そのロゴの絵 */ brand?: Brand; art?: ArtAsset[]; /** 作ってもらう画像の、そろえる見た目 */ look?: string; scenes: StoryScene[] }
+export interface Story { name: string; style: string; alt: number; w: number; h: number; fps?: number; song: string | null; bpm?: number; music?: Music; /** 全部の場面を静かにする */ calm?: boolean; /** 前の動画で使った音の id。自動の小さな音は、これを避けて選ぶ */ before?: string[]; /** 会社の設定と、そのロゴの絵 */ brand?: Brand; art?: ArtAsset[]; /** 作ってもらう画像の、そろえる見た目 */ look?: string; /** 絵の作り方（kit/way.ts） */ draw?: DrawPlan; scenes: StoryScene[] }
 
 /** 返事の文章から JSON を取り出す。前後の説明や ``` が付いていても読む。途中で切れていたら閉じて読む */
 export function pickJson(s: string): unknown {
@@ -82,14 +82,14 @@ function readFlat(o: Record<string, unknown>, base?: Partial<Story>): { story: S
   if (!scenes.length) throw new Error("台本に場面が1つもありませんでした");
   const br = o.brand && typeof o.brand === "object" ? readBrand(o.brand) : null, art = br?.brand ? brandArt(o.brand) : []; if (typeof o.brand === "string") notes.push(`会社の設定「${o.brand}」のファイルが見つかりませんでした。設定なしで作りました`); notes.push(...(br?.notes ?? []));
   const even = (n: number) => Math.round(n / 2) * 2, before = (Array.isArray(o.before) ? o.before : typeof o.before === "string" ? o.before.split(/[,、\s]+/) : []).filter((x): x is string => typeof x === "string" && !!sfxInfo(x)).slice(0, 80);
-  return { story: { name: text(o.name, 80) || base?.name || "新しい動画", style, alt: Math.round(num(o.alt, base?.alt ?? -1, -1, styleOf(style).alts.length - 1)), w: even(num(o.w, base?.w ?? 1920, 64, 7680)), h: even(num(o.h, base?.h ?? 1080, 64, 7680)), ...(o.fps ? { fps: num(o.fps, 30, 1, 120) } : {}), song, ...(o.bpm ? { bpm: num(o.bpm, 120, 40, 220) } : base?.bpm ? { bpm: base.bpm } : {}), ...(Object.keys(readMusic(o.music)).length ? { music: readMusic(o.music) } : base?.music ? { music: base.music } : {}), ...(br?.brand ? { brand: br.brand } : base?.brand ? { brand: base.brand } : {}), ...(art.length ? { art } : base?.art ? { art: base.art } : {}), ...(o.calm === true ? { calm: true } : {}), ...(before.length ? { before } : {}), ...(typeof o.look === "string" && o.look.trim() ? { look: o.look.trim().slice(0, 200) } : base?.look ? { look: base.look } : {}), scenes }, notes };
+  return { story: { name: text(o.name, 80) || base?.name || "新しい動画", style, alt: Math.round(num(o.alt, base?.alt ?? -1, -1, styleOf(style).alts.length - 1)), w: even(num(o.w, base?.w ?? 1920, 64, 7680)), h: even(num(o.h, base?.h ?? 1080, 64, 7680)), ...(o.fps ? { fps: num(o.fps, 30, 1, 120) } : {}), song, ...(o.bpm ? { bpm: num(o.bpm, 120, 40, 220) } : base?.bpm ? { bpm: base.bpm } : {}), ...(Object.keys(readMusic(o.music)).length ? { music: readMusic(o.music) } : base?.music ? { music: base.music } : {}), ...(br?.brand ? { brand: br.brand } : base?.brand ? { brand: base.brand } : {}), ...(art.length ? { art } : base?.art ? { art: base.art } : {}), ...(o.calm === true ? { calm: true } : {}), ...(before.length ? { before } : {}), ...(typeof o.look === "string" && o.look.trim() ? { look: o.look.trim().slice(0, 200) } : base?.look ? { look: base.look } : {}), ...(readDraw(o.draw) ?? base?.draw ? { draw: readDraw(o.draw) ?? base!.draw! } : {}), scenes }, notes };
 }
 /** 台本から作品を組み立てる */
 export function storyProject(s0: Story, assets: Project["assets"] = []): { project: Project; notes: string[] } {
-  const s: Story = { ...s0, scenes: fillPics(s0.scenes, assets) };
+  const s: Story = { ...s0, scenes: fillPics(carryPics(s0.scenes), assets) };
   const song = s.song ? SONGS.find((x) => x.id === s.song) : undefined, st = styleOf(s.style);
   const p = buildProject({ name: s.name, style: s.style, w: s.w, h: s.h, fps: s.fps, bpm: song?.bpm ?? s.bpm ?? st.bpm, scenes: s.scenes, ...(song ? { song: "song:" + song.id } : {}), ...(s.brand ? { brand: s.brand } : s.alt >= 0 ? { palette: st.alts[s.alt]?.palette } : {}) });
-  p.assets = [...assets, ...(s.art ?? []).filter((a) => !assets.some((q) => q.id === a.id))]; if (s.music) p.audio.music = s.music; if (s.look) p.look = s.look; let r = sanitize(p); const notes = [...r.notes];
+  p.assets = [...assets, ...(s.art ?? []).filter((a) => !assets.some((q) => q.id === a.id))]; if (s.music) p.audio.music = s.music; if (s.look) p.look = s.look; if (s.draw) p.draw = s.draw; let r = sanitize(p); const notes = [...r.notes];
   // 型で組んだ後の手直し。「_3」と書くと、その場面の3番目の物を指す
   s.scenes.forEach((x, i) => { if (!x.tune || !r.project.scenes[i]) return; const sc = r.project.scenes[i]!, full = (id: unknown) => (typeof id === "string" && /^_\d+$/.test(id) ? sc.id + id : id), t = x.tune as Patch, set = (Array.isArray(t.set) ? t.set : []).map((u) => ({ ...u, id: full(u?.id) as string }));
     for (const id of [...set.map((u) => u.id), ...(Array.isArray(t.remove) ? t.remove.map(full) : [])]) if (!sc.layers.some((l) => l.id === id)) notes.push(`${i + 1}番目の場面の手直し：「${String(id)}」はありません（scene で番号を見られます）`);
@@ -113,7 +113,7 @@ export function storyProject(s0: Story, assets: Project["assets"] = []): { proje
 /** いまの作品を台本の形に戻す（書き直しを頼む時に渡す） */
 export function toStory(p: Project): Story {
   const b = 60 / p.audio.bpm, st = styleOf(p.style), alt = st.alts.findIndex((a) => JSON.stringify(a.palette) === JSON.stringify(p.palette));
-  return { name: p.name, style: st.id, alt, w: p.w, h: p.h, song: p.audio.bgm?.src.startsWith("song:") ? p.audio.bgm.src.slice(5) : null, bpm: p.audio.bpm, ...(p.audio.music ? { music: p.audio.music } : {}), ...(p.look ? { look: p.look } : {}), scenes: p.scenes.map((s) => { const { _ground, ...slots } = s.recipe?.slots ?? {}; return { id: s.id, beats: +(s.dur / b).toFixed(2), ...(s.recipe ? { recipe: s.recipe.id, slots, ground: Number(_ground) || 0, ...(DEEP.includes(s.recipe.id) && !s.recipe.at?.deep ? { deep: false } : {}) } : { name: s.name ?? "自由な場面", layers: [] }), ...(s.trans ? { trans: { type: s.trans.type, dur: s.trans.dur, lead: s.trans.lead } } : { trans: "cut" as const }), ...(s.link ? { link: s.link } : {}), ...(s.accent ? { accent: s.accent } : {}), ...(s.star ? { star: s.star } : {}), ...(s.still ? { still: s.still } : {}), ...(s.logo !== undefined ? { logo: s.logo } : {}), ...(s.note ? { note: s.note } : {}), ...(s.say ? { say: s.say } : {}) }; }) };
+  return { name: p.name, style: st.id, alt, w: p.w, h: p.h, song: p.audio.bgm?.src.startsWith("song:") ? p.audio.bgm.src.slice(5) : null, bpm: p.audio.bpm, ...(p.audio.music ? { music: p.audio.music } : {}), ...(p.look ? { look: p.look } : {}), ...(p.draw ? { draw: p.draw } : {}), scenes: p.scenes.map((s) => { const { _ground, ...slots } = s.recipe?.slots ?? {}; return { id: s.id, beats: +(s.dur / b).toFixed(2), ...(s.recipe ? { recipe: s.recipe.id, slots, ground: Number(_ground) || 0, ...(DEEP.includes(s.recipe.id) && !s.recipe.at?.deep ? { deep: false } : {}) } : { name: s.name ?? "自由な場面", layers: [] }), ...(s.trans ? { trans: { type: s.trans.type, dur: s.trans.dur, lead: s.trans.lead } } : { trans: "cut" as const }), ...(s.link ? { link: s.link } : {}), ...(s.accent ? { accent: s.accent } : {}), ...(s.star ? { star: s.star } : {}), ...(s.still ? { still: s.still } : {}), ...(s.logo !== undefined ? { logo: s.logo } : {}), ...(s.note ? { note: s.note } : {}), ...(s.say ? { say: s.say } : {}) }; }) };
 }
 /** 書き直した台本を、いまの作品に重ねる。同じ id の場面は、手で直した所を残したまま中身だけ替える */
 export function applyStory(p0: Project, s: Story): Project {
@@ -132,7 +132,7 @@ export function applyStory(p0: Project, s: Story): Project {
       scenes.push(sc); cues.push(...(r?.sfx ?? p.audio.sfx.filter((c) => c.sc === o.id)));
     } else { const r = buildScene({ w: p.w, h: p.h, style: s.style, bpm: p.audio.bpm, ...(p.brand ? { brand: p.brand } : {}) }, x, i, uid("s")); scenes.push(r.scene); cues.push(...r.sfx); }
   });
-  p = { ...p, scenes, audio: { ...p.audio } }; if (p.scenes[0]) delete p.scenes[0].trans; p.audio.sfx = cues; if (s.music) p.audio.music = s.music; p.name = s.name;
+  p = { ...p, scenes, audio: { ...p.audio } }; if (p.scenes[0]) delete p.scenes[0].trans; p.audio.sfx = cues; if (s.music) p.audio.music = s.music; if (s.draw) p.draw = s.draw; p.name = s.name;
   const q = sanitize(follow(p0, p)).project, z = s.scenes.some((x) => x.link) ? sanitize(applyLinks(q, s.scenes.map((x, i) => (q.scenes[i]?.link && JSON.stringify(q.scenes[i]!.link) === JSON.stringify(x.link) ? {} : x))).project).project : q;
   const u = s.scenes.some((x) => x.pics) ? sanitize(bindPics(z, s.scenes).project).project : z; return s.scenes.some((x) => x.sounds) ? sanitize(bindSounds(u, s.scenes).project).project : u;
 }

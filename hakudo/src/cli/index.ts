@@ -23,7 +23,7 @@ import { brandFile } from "../engine/brand";
 import { inlineBrand, loadBrand, tellBrand } from "./brand";
 import { load } from "./load";
 import { look, readRef } from "./look";
-import { picsCommand } from "./pics";
+import { picsCommand, rough } from "./pics";
 import { sizeOf } from "./png";
 import { soundsCommand } from "./sounds";
 import { resizeProject } from "../kit/edit";
@@ -31,6 +31,7 @@ import { shapeSize, SHAPES, type Shape } from "../kit/shape";
 import { withSong } from "../kit/song";
 import { RETIRED, soundCheck, soundName, soundSheet, usedSounds } from "../kit/sound";
 import { picNotes, spare } from "../kit/picture";
+import { drawNotes, waiting } from "../kit/way";
 import { unheard, wishNotes } from "../kit/wish";
 import { styleOf } from "../kit/styles";
 import { makeTemplate, TEMPLATES } from "../kit/templates";
@@ -40,7 +41,7 @@ const [cmd, ...rest] = process.argv.slice(2), HERE = dirname(fileURLToPath(impor
 const shape = ((): Shape | undefined => { const i = rest.indexOf("--shape"); if (i < 0) return undefined; const k = rest.splice(i, 2)[1] ?? ""; return Object.hasOwn(SHAPES, k) ? (k as Shape) : die(`--shape は ${Object.entries(SHAPES).map(([a, b]) => `${a}（${b}）`).join("・")} のどれかです`); })();
 const MIME: Record<string, [AssetMeta["kind"], string]> = { png: ["image", "image/png"], jpg: ["image", "image/jpeg"], jpeg: ["image", "image/jpeg"], webp: ["image", "image/webp"], svg: ["image", "image/svg+xml"], mp4: ["video", "video/mp4"], webm: ["video", "video/webm"], mov: ["video", "video/quicktime"], mp3: ["audio", "audio/mpeg"], wav: ["audio", "audio/wav"], m4a: ["audio", "audio/mp4"], ogg: ["audio", "audio/ogg"] };
 type FileAsset = AssetMeta & { file?: string };
-function read(f: string): { p: Project; notes: string[]; assets: FileAsset[] } {
+function read(f: string): { p: Project; notes: string[]; assets: FileAsset[]; /** 組み立てた作品ではなく、台本から読んだ */ story: boolean } {
   const x = (() => { try { return load(f); } catch (e) { return die((e as Error).message); } })() as Record<string, unknown>, notes: string[] = [], files = (Array.isArray(x.assets) ? x.assets : []) as { id?: string; file?: string; name?: string; sync?: number; dur?: number; what?: string }[];
   // 届いた効果音（oto_番号）と画像（gazo_番号）のファイルだけは、無くなっていても止めない。届く前の状態に戻して、知らせる
   const at = (g: string): string => (isAbsolute(g) ? g : join(dirname(resolve(f)), g)), lost = files.filter((a) => typeof a.file === "string" && /^(oto|gazo)_\d+$/.test(a.id ?? "") && !existsSync(at(a.file))); for (const a of lost) notes.push(`この動画の${/^gazo/.test(a.id!) ? "画像" : "音"}「${a.name ?? a.id}」のファイル（${a.file}）がありません。届く前の状態に戻しました`); if (lost.length) x.assets = files.filter((a) => !lost.includes(a));
@@ -49,7 +50,7 @@ function read(f: string): { p: Project; notes: string[]; assets: FileAsset[] } {
   // 会社の設定。ファイルの名前でも、中身をそのまま書いてもよい
   if (typeof x.brand === "string") { const b = x.brand; x.brand = loadBrand(isAbsolute(b) ? b : join(dirname(resolve(f)), b), die); } else if (x.brand && typeof x.brand === "object") x.brand = inlineBrand(x.brand as Record<string, unknown>, dirname(resolve(f)), die);
   let raw: unknown = x; if (!full) { if (shape) x.shape = shape; const s = readStory(x), r = storyProject(s.story, assets); notes.push(...s.notes, ...r.notes); raw = r.project; }
-  if (full && assets.length) (raw as { assets: unknown }).assets = [...assets, ...files.filter((a) => !lost.includes(a) && !assets.some((q) => q.id === a.id))]; const s = sanitize(raw); notes.push(...s.notes); return { p: full && shape ? resizeProject(s.project, ...shapeSize(shape, s.project.w, s.project.h)) : s.project, notes, assets };
+  if (full && assets.length) (raw as { assets: unknown }).assets = [...assets, ...files.filter((a) => !lost.includes(a) && !assets.some((q) => q.id === a.id))]; const s = sanitize(raw); notes.push(...s.notes); return { p: full && shape ? resizeProject(s.project, ...shapeSize(shape, s.project.w, s.project.h)) : s.project, notes, assets, story: !full };
 }
 const sum = (p: Project): string => { let t = 0; return `「${p.name}」 ${p.w}×${p.h} ${p.fps}fps ${p.scenes.reduce((a, s) => a + s.dur, 0).toFixed(1)}秒 作風:${p.style} 曲:${p.audio.bgm?.src ?? "なし"}\n` + p.scenes.map((s, i) => { const r = `${String(i + 1).padStart(2)}  ${t.toFixed(2)}秒〜  ${s.dur.toFixed(2)}秒  ${s.recipe?.id ?? "手作り"}  ${s.name ?? ""}`; t += s.dur; return r; }).join("\n"); };
 /** 曲の感じ。台本の指定が無ければ作風から決める */
@@ -74,13 +75,13 @@ const out = (p: Project, assets: FileAsset[]): string => JSON.stringify({ ...p, 
 /** 渡す時に伝える、まだ無い音と、次の動画のための控え */
 const tellSounds = (p: Project): void => { const N = wishNotes(p); if (N.length) console.log("この動画だけの音で、まだ頼む物\n" + N.map((n) => "  " + n).join("\n")); const U = usedSounds(p); if (U.length) console.log(`音の控え（次の動画の --before に書く）：${U.join(",")}`); };
 /** 渡す時に伝える、まだ無い画像 */
-const tellPics = (p: Project): void => { const N = picNotes(p); if (N.length) console.log("この動画だけの画像で、まだ頼む物（このままでも動画は完成する。頼み文は pics 台本.json 頼み文.txt）\n" + N.map((n) => "  " + n).join("\n")); };
+const tellPics = (p: Project): void => { const N = picNotes(p), w = waiting(p); if (N.length) console.log((w ? `✗ まだ仕上げではない：頼んだ画像が、あと${w}枚届いていない（頼み文は pics 台本.json 頼み文.txt、動きだけを見るなら pics 台本.json --kari 仮の絵.json）` : "この動画だけの画像で、まだ頼む物（このままでも動画は完成する。頼み文は pics 台本.json 頼み文.txt）") + "\n" + N.map((n) => "  " + n).join("\n")); };
 switch (cmd) {
   case "guide": console.log(storyGuide()); break;
   case "layers": console.log(LAYER_DOC); break;
   case "list": { const L: Record<string, () => string> = { recipes: recipeDoc, styles: styleDoc, songs: songDoc, sfx: () => sfxDoc(RETIRED), fonts: () => FONTS.map((f) => `${f.family}（${f.tag}）`).join("\n"), templates: () => TEMPLATES.map((t) => `${t.id}｜${t.name}：${t.use}`).join("\n") }; console.log(L[rest[0] ?? "recipes"]?.() ?? die("recipes / styles / songs / sfx / fonts / templates のどれかを指定してください")); break; }
   case "template": { const t = TEMPLATES.find((x) => x.id === rest[0]) ?? die("その見本はありません（list templates で見られます）"); writeFileSync(resolve(rest[1] ?? `${t!.id}.json`), JSON.stringify(makeTemplate(t!.id))); console.log("✓", rest[1] ?? `${t!.id}.json`); break; }
-  case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); const F = inspect(r.p), K = starNote(r.p); if (K) console.log("\n" + (K.ok ? "★ " : "✗ ") + K.text); if (F.length) console.log("\n見る人が困る所（✗は必ず直す。▲はたぶん直す。△は気にとめる）\n" + F.map(say).join("\n")); const v = review(r.p), b = blanks(r.p), H = heroes(r.p); if (H.length) console.log("\n使っている飾りの絵（題材とつながる理由を言えない物は、替えるか外す）\n" + H.map((h) => `  ${h.i + 1}番目　${h.name}`).join("\n")); if (v.length) console.log("\n演出で気になる所（直すか、わざとなら理由を持って残す）\n" + v.map((n) => "◇ " + n).join("\n")); console.log("\n音（画面の何の音か。答えられない物は外す）\n" + soundSheet(r.p).map((n) => "  " + n).join("\n")); const W = soundCheck(r.p); if (W.length) console.log("\n音で直す所（✗は必ず直す。◇は直すか、わざとなら理由を持って残す）\n" + W.map((n) => (n.must ? "✗ " : "◇ ") + n.text).join("\n")); const N = wishNotes(r.p); if (N.length) console.log("\nこの動画のために作ってもらう音（頼み文は sounds で出す。届くまでは、このままで完成する）\n" + N.map((n) => "  " + n).join("\n")); const U = unheard(r.p); if (U.length) console.log("\n耳で確かめてほしい音（数字だけでは合格にしない。本人がよいと言ったら sounds 台本.json --ok 番号）\n" + U.map((n) => "  " + n).join("\n")); const G = picNotes(r.p); if (G.length) console.log("\nこの動画のために作ってもらう画像（頼み文は pics で出す。届くまでは、このままで完成する）\n" + G.map((n) => "  " + n).join("\n")); if (b.length) console.log("\n差し替えてもらう所\n" + b.map((n) => "○ " + n).join("\n")); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
+  case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); /* 頼んだ画像を待っている間は、仮の絵を置いた形で調べる */ const Q = waiting(r.p) ? rough(r.p).p : r.p, D = drawNotes(Q, r.story); if (D.line || D.must.length) console.log("\n絵の作り方" + (D.line ? `：${D.line}` : "") + [...(D.ask ? ["？ " + D.ask] : []), ...D.must.map((n) => "✗ " + n), ...D.soft.map((n) => "◇ " + n)].map((n) => "\n" + n).join("")); const F = inspect(Q), K = starNote(Q); if (K) console.log("\n" + (K.ok ? "★ " : "✗ ") + K.text); if (F.length) console.log("\n見る人が困る所（✗は必ず直す。▲はたぶん直す。△は気にとめる）\n" + F.map(say).join("\n")); const v = review(Q), b = blanks(r.p), H = heroes(r.p); if (H.length) console.log("\n使っている飾りの絵（題材とつながる理由を言えない物は、替えるか外す）\n" + H.map((h) => `  ${h.i + 1}番目　${h.name}`).join("\n")); if (v.length) console.log("\n演出で気になる所（直すか、わざとなら理由を持って残す）\n" + v.map((n) => "◇ " + n).join("\n")); console.log("\n音（画面の何の音か。答えられない物は外す）\n" + soundSheet(r.p).map((n) => "  " + n).join("\n")); const W = soundCheck(r.p); if (W.length) console.log("\n音で直す所（✗は必ず直す。◇は直すか、わざとなら理由を持って残す）\n" + W.map((n) => (n.must ? "✗ " : "◇ ") + n.text).join("\n")); const N = wishNotes(r.p); if (N.length) console.log("\nこの動画のために作ってもらう音（頼み文は sounds で出す。届くまでは、このままで完成する）\n" + N.map((n) => "  " + n).join("\n")); const U = unheard(r.p); if (U.length) console.log("\n耳で確かめてほしい音（数字だけでは合格にしない。本人がよいと言ったら sounds 台本.json --ok 番号）\n" + U.map((n) => "  " + n).join("\n")); const G = picNotes(r.p); if (G.length) console.log("\nこの動画のために作ってもらう画像（頼み文は pics で出す。" + (waiting(r.p) ? "動画を作る前に頼み、そろってから仕上げる" : "届くまでは、このままで完成する") + "）\n" + G.map((n) => "  " + n).join("\n")); if (b.length) console.log("\n差し替えてもらう所\n" + b.map((n) => "○ " + n).join("\n")); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
   case "html": {
     // 作品を埋め込んだ、開けばそのまま編集・書き出しできる1ファイルを作る
     if (!rest[0] || !rest[1]) die("使い方: html 台本.json 出力.html"); const r = read(rest[0]!), old = spare(r.p); if (old.size) { r.p.assets = r.p.assets.filter((a) => !old.has(a.id)); r.assets = r.assets.filter((a) => !old.has(a.id)); } const pics = r.p.assets.filter((a) => a.data), app = [join(HERE, "../assets/HAKUDO.html"), join(HERE, "HAKUDO.html"), join(HERE, "../../dist/HAKUDO.html"), join(HERE, "../dist/HAKUDO.html")].find((f) => existsSync(f)) ?? die("HAKUDO.html がありません");
@@ -174,6 +175,7 @@ switch (cmd) {
   sounds <台本.json> --again <番号> [だめな点] [頼み直し文.txt]   だめだった1つだけの、頼み直し文を出す
   sounds <台本.json> --before <前の動画か、音の id> [出力.json]   小さな音を、前の動画と違う物にする
   pics <台本.json> [頼み文.txt]   足りない画像（変わった後の姿・大きい背景・空いた写真の枠）を見つけて、頼み文を出す
+  pics <台本.json> --kari <仮の絵.json>   画像が届く前に、番号の付いた仮の絵を置いて、動き・長さ・音を見られる作品にする
   pics <台本.json> <届いた画像…> <出力.json>   届いた画像（ファイル・フォルダ・zip）の透けと縁を直し、測って入れる
   pics <台本.json> --again <番号> [だめな点] [頼み直し文.txt]   だめだった1枚だけの、頼み直し文を出す
   pics --clean <画像…> <フォルダ>   台本なしで、もらった画像の透けと縁を直すだけ

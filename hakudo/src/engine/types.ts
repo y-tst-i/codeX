@@ -441,6 +441,8 @@ export interface CaptionStyle { on?: boolean; preset?: string; size?: number; y?
 
 export interface AssetMeta { id: string; name: string; kind: "image" | "video" | "audio" | "font" | "svg"; mime: string; w?: number; h?: number; dur?: number; family?: string; /** 効果音の、当たる瞬間（秒） */ sync?: number; /** 何の絵か（画像を頼む時の説明に使う） */ what?: string; /** 引き伸ばしてある絵の、元の細かさの横（px） */ real?: number; /** ファイルの中身（data: の文字）。開く時に取り出して外す */ data?: string }
 
+/** 絵の作り方：image=画像を主役にする code=コードで描く mix=混ぜる。of=目で見せたい主役 why=そう作ると良くなる理由 */
+export interface DrawPlan { by: "image" | "code" | "mix"; of?: string; why?: string }
 export interface Project {
   hakudo: 1;
   id: string;
@@ -452,6 +454,8 @@ export interface Project {
   fonts: FontSet;
   /** 作ってもらう画像の、そろえる見た目（光・色・質感） */
   look?: string;
+  /** 絵の作り方（kit/way.ts） */
+  draw?: DrawPlan;
   /** 会社の設定 */
   brand?: Brand;
   scenes: Scene[];

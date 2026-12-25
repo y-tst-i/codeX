@@ -9,7 +9,7 @@ import { keepNumbers } from "./wish";
 /* 足りない画像を台本から見つけて、その動画だけの画像を頼む文にする。音（kit/wish.ts）と同じ形。
    見落としやすいのは2つ：言葉では変わったのに絵が変わらない所（前と後の姿）と、寄った時に画面より小さくなる背景 */
 
-/** 1回に頼む数。多いと、見た目がそろわない */
+/** 1回に頼む数。多いと、見た目がそろわない。残りは、この回の分が届いてから次の回で頼む */
 export const PICS = 8;
 /** 外の画像生成から、1枚で届く長い辺の目安（2048 を頼んでも、ここまでのことが多い） */
 export const REACH = 1700;
@@ -79,11 +79,11 @@ export function pictures(p: Project): { pick: PicWish[]; rest: PicWish[]; hints:
   for (const [id, o] of S) { const a = asset(p, id)!, mine = [...W.values()].find((w) => w.made === id); if (o.m <= (o.full ? 1.05 : 1.3)) continue; if (mine) { mine.over = o.m; continue; } if (o.full) put(`${id}<`, { what: `「${called(a)}」と同じ場所・同じ構図・同じ光の背景を、もっと大きく、細かい所まで`, as: "back", found: "size", places: o.places, to: id, swap: false, clear: false, ...o.z, over: o.m, ref: id, score: 50 }); else hints.push(`${o.places.map((q) => `${q.i + 1}番目`).join("・")}の「${called(a)}」：元の${o.m.toFixed(1)}倍に広げて映している（元は横${a.real ?? a.w}px）。小さく置くか、大きく写した1枚を pics で頼む`); }
   // 空いたままの写真の枠
   p.scenes.forEach((s, i) => { if (s.pics) return; const E = empties(s); if (!E.length) return; const z = E.map((l) => reach(p, i, l)).reduce(big, { w: 0, h: 0 }); put(`${i}?`, { what: `「${says(s) || `${i + 1}番目の場面`}」に合う写真`, as: "photo", found: "empty", places: [{ i, t: 0, at: st[i]!, of: says(s) || "写真の枠" }], swap: false, clear: false, ...z, score: 30 }); });
-  const all = [...W.values()].sort((a, b) => b.score - a.score || a.places[0]!.at - b.places[0]!.at), pick = all.slice(0, PICS).sort((a, b) => a.places[0]!.at - b.places[0]!.at || a.places[0]!.i - b.places[0]!.i); keepNumbers(pick, /^gazo_(\d+)$/);
+  const all = [...W.values()].sort((a, b) => b.score - a.score || a.places[0]!.at - b.places[0]!.at), room = ((): number => { let k = PICS; while (k < all.length && all.slice(0, k).every((w) => w.made && !w.fault)) k += PICS; return k; })(), pick = all.slice(0, room).sort((a, b) => a.places[0]!.at - b.places[0]!.at || a.places[0]!.i - b.places[0]!.i); keepNumbers(pick, /^gazo_(\d+)$/);
   for (const w of pick) if (w.swap && !w.ref) { const m = pick.find((x) => x !== w && !x.swap && x.to === w.to && x.places.some((q) => w.places.some((z) => z.i === q.i))); if (m) w.from = m.n; }
   // 同じ物が写る絵は、角度を1つにそろえ、先にできている1枚を見本に付ける
   for (const w of pick) if (w.thing && (!w.view || /^.{0,6}同じ/.test(w.view))) { const m = pick.find((x) => x !== w && x.thing === w.thing && x.view && !/^.{0,6}同じ/.test(x.view)); if (m) w.view = m.view!; }
-  for (const w of pick) if (!w.ref && w.thing) { const m = pick.find((x) => x !== w && x.thing === w.thing && x.made && !x.fault); if (m) w.ref = m.made!; } return { pick, rest: all.slice(PICS), hints };
+  for (const w of pick) if (!w.ref && w.thing) { const m = pick.find((x) => x !== w && x.thing === w.thing && x.made && !x.fault); if (m) w.ref = m.made!; } return { pick, rest: all.slice(room), hints };
 }
 
 const full = (s: string): string => (/[。！]$/.test(s) ? s : s + "。"), mark = (w: PicWish): string => (w.hard ? "難しい" : "簡単"), file = (w: PicWish): string => `gazo_${w.n}.png`, up = (x: number, k: number): number => Math.ceil(x / k) * k;
@@ -118,7 +118,7 @@ export const refsOf = (p: Project, L: PicWish[]): AssetMeta[] => [...new Set(L.m
 /** 本人に渡す、頼み文のファイル。only を書くと、その番号だけ */
 export function picSheet(p: Project, only?: number, folder = "添える画像"): string | null {
   const all = openPics(p), L = all.filter((w) => only === undefined || w.n === only); if (!L.length) return null; const R = refsOf(p, L);
-  return [`「${p.name}」の、画像の${L.every((w) => w.fault) ? "頼み直し文" : "頼み文"}`, "", `1. パソコンの ChatGPT で、ドッツに${R.length ? `、「${folder}」の画像（${R.map(refFile).join("、")}）を付けて、` : ""}貼って送る（下の線の間を、そのまま）。`, "2. できた画像を保存して、動画を頼んだ Claude のチャットに入れる。切り抜いたり、名前を直したりしなくて大丈夫です。", "", ...L.map((w) => `・${file(w)}：${sec(w)}　${mark(w)}　${w.fault ? "作り直し。" : ""}届くまでは${w.fault && w.made ? "今の絵のまま" : now(p, w)}`), "", BAR, askPics(p, L), BAR, ...(L.length > 1 ? ["", "", "まとめて作れなかった時は、1枚ずつ頼む（最初にできた1枚を、次からの見本に付ける）", ...L.flatMap((w) => ["", BAR, askPic(p, w, L), BAR])] : [])].join("\n");
+  return [`「${p.name}」の、画像の${L.every((w) => w.fault) ? "頼み直し文" : "頼み文"}`, "", `1. パソコンの ChatGPT で、ドッツに${R.length ? `、「${folder}」の画像（${R.map(refFile).join("、")}）を付けて、` : ""}貼って送る（下の線の間を、そのまま）。`, `2. できた画像を保存して、動画を頼んだ Claude のチャットに入れる。切り抜いたり、名前を直したりしなくて大丈夫です。${p.draw && p.draw.by !== "code" ? "画像がそろったら、動画を仕上げます。" : ""}`, "", ...L.map((w) => `・${file(w)}：${sec(w)}　${mark(w)}　${w.fault ? "作り直し。" : ""}届くまでは${w.fault && w.made ? "今の絵のまま" : now(p, w)}`), "", BAR, askPics(p, L), BAR, ...(L.length > 1 ? ["", "", "まとめて作れなかった時は、1枚ずつ頼む（最初にできた1枚を、次からの見本に付ける）", ...L.flatMap((w) => ["", BAR, askPic(p, w, L), BAR])] : [])].join("\n");
 }
 /** 検査や書き出しの後に出す、まだ頼む画像の一覧 */
 export const picNotes = (p: Project): string[] => openPics(p).map((w) => (w.fault && !w.made ? `${w.n}　${sec(w)}：届いた画像は使えなかった（${w.fault}）。作り直しを頼む。今は${now(p, w)}` : w.fault ? `${w.n}　${sec(w)}：今の画像は不合格（${w.fault}）。作り直しを頼む。本人が今の画像でよいと言ったら、fault を消す` : `${w.n}　${sec(w)}：今は${now(p, w)}　${w.what}（${mark(w)}）${w.over ? `　寄った時に、元の${w.over.toFixed(2)}倍に広げている` : ""}${w.found === "empty" ? "　※本物の店・人・商品なら、作らずに本人の写真をもらう" : w.found ? `　※自動で見つけた所。${asset(p, w.ref)?.what ? "" : `「${called(asset(p, w.ref))}」が何の絵かを、assets の what に書いてから頼む。`}頼まないなら、その場面に "pics":[] と書く` : w.as === "thing" && !w.view && !w.ref ? "　※角度と形が決まっていない。view に書いてから頼む" : ""}`));
@@ -130,6 +130,13 @@ export function readPics(v: unknown): PicSpec[] | null {
 }
 interface Raw { layers?: Layer[]; slots?: Record<string, unknown>; recipe?: string; pics?: PicSpec[]; tune?: Record<string, unknown> }
 const swapId = (x: unknown, from: string, to: string): unknown => (x === from ? to : Array.isArray(x) ? x.map((y) => swapId(y, from, to)) : x);
+/** 後の姿（after）だけを書いた場面の、前の姿。その絵がまだ空なら、前の場面で同じ所か同じ物（thing）に頼んだ絵を、そのまま使う */
+export function carryPics<T extends Raw>(scenes: T[]): T[] {
+  let last: PicSpec[] = []; return scenes.map((s) => {
+    const Q = s.pics ?? [], more = Q.filter((q) => q.after && q.to && !Q.some((x) => !x.after && x.to === q.to) && (s.layers ?? []).some((l) => l.type === "image" && (l.tag === q.to || l.id === q.to) && !l.src)).flatMap((q) => { const b = [...last].reverse().find((x) => (q.thing && x.thing === q.thing) || x.to === q.to); return b ? [{ ...b, to: q.to! }] : []; });
+    const r = more.length ? { ...s, pics: [...more, ...Q] } : s; last = [...last, ...(r.pics ?? []).filter((q) => !q.after || q.thing)]; return r;
+  });
+}
 /** 組み立てる前に、届いた画像を欄と絵へ入れる。まだの所は、仮の絵のまま。仮も無い絵は、出さない */
 export function fillPics<T extends Raw>(scenes: T[], assets: { id: string }[]): T[] {
   if (!scenes.some((s) => s.pics?.length)) return scenes; const has = (id?: string): id is string => !!id && assets.some((a) => a.id === id), O = scenes.map((s) => ({ ...s, ...(s.layers ? { layers: s.layers.map((l) => ({ ...l })) } : {}), ...(s.slots ? { slots: { ...s.slots } } : {}) })), IMG = (l: Layer, to: string): l is ImageLayer => l.type === "image" && (l.tag === to || l.id === to);
@@ -140,8 +147,8 @@ export function fillPics<T extends Raw>(scenes: T[], assets: { id: string }[]): 
     if (made && has(q.to)) for (const z of O) { for (const l of z.layers ?? []) if (l.type === "image" && l.src === q.to) l.src = made; for (const k of Object.keys(z.slots ?? {})) z.slots![k] = swapId(z.slots![k], q.to, made); }
   })); return O;
 }
-/** 前の姿の絵に、後の姿の絵を重ねて出す。置き場所と動きは、前の姿と同じ */
-export function swapIn(s: Scene, q: Pic): Scene { const L = targets(s, q.to)[0], id = q.made!; if (!L || s.layers.some((l) => l.type === "image" && l.src === id)) return s; const { shadow: _s, cast: _c, out: _o, link: _l, ...r } = L as ImageLayer & Record<string, unknown>, k = s.layers.indexOf(L), n = { ...r, id: `${L.id}_ato`, src: id, in: { type: "fade", dur: 0.8, delay: Math.max(0, q.t - (L.start ?? 0)) } } as unknown as ImageLayer; return { ...s, layers: [...s.layers.slice(0, k + 1), n, ...s.layers.slice(k + 1)] }; }
+/** 前の姿の絵に、後の姿の絵を重ねて出す。置き場所と動きは、前の姿と同じ。前の姿は、替わりきった所で消す（形が変わった時に、後ろからはみ出して見えないように） */
+export function swapIn(s: Scene, q: Pic): Scene { const L = targets(s, q.to)[0], id = q.made!; if (!L || s.layers.some((l) => l.type === "image" && l.src === id)) return s; const { link: _l, ...r } = L as ImageLayer & Record<string, unknown>, { out: _o, ...old } = L as ImageLayer & Record<string, unknown>, k = s.layers.indexOf(L), gone = +(q.t + 0.8).toFixed(3), b4 = { ...old, end: Math.min(gone, L.end ?? Infinity) } as unknown as ImageLayer, n = { ...r, id: `${L.id}_ato`, src: id, in: { type: "fade", dur: 0.8, delay: Math.max(0, q.t - (L.start ?? 0)) } } as unknown as ImageLayer; return { ...s, layers: [...s.layers.slice(0, k), b4, n, ...s.layers.slice(k + 1)] }; }
 /** 組み立てた作品に、頼みの控えを付ける。入れ替わる絵は、言葉の出る時刻に合わせる */
 export function bindPics(p: Project, specs: { pics?: PicSpec[] }[]): { project: Project; notes: string[] } {
   const notes: string[] = []; const has = (id?: string): id is string => !!id && p.assets.some((a) => a.id === id && a.kind === "image");
@@ -149,7 +156,7 @@ export function bindPics(p: Project, specs: { pics?: PicSpec[] }[]): { project: 
     const Q = specs[i]?.pics; if (!Q) return s0; let s: Scene = { ...s0, pics: [] }; const no = (t: string): void => { notes.push(`${i + 1}番目の場面の pics：${t}`); };
     for (const q of Q) {
       const made = has(q.made) ? q.made : undefined, T = s.layers.filter((l): l is TextLayer => l.type === "text"), key = q.after, l = key ? T.find((x) => norm(plain(x)).includes(norm(key))) : undefined, L = targets(s, q.to), back = !L.length && !slotOf(s, q.to) && has(q.to); if (key && !l && q.at === undefined) { no(`「${key}」は画面の言葉に見つかりません。at に秒を書いてください`); }
-      if (q.to && !q.after && !L.length && !slotOf(s, q.to) && !has(q.to) && !(made && s.layers.some((x) => x.type === "image" && x.src === made))) no(`置く所「${q.to}」が見つかりません（${((K) => (K.length ? `この型の写真の欄は ${K.map((x) => x.k).join("・")}` : "絵の tag か、替える素材の id"))(recipeOf(s.recipe?.id ?? "")?.slots.filter((x) => x.kind === "image" || x.kind === "images") ?? [])} で書いてください）`); if (q.after && !L.length) no(`入れ替える絵「${q.to ?? ""}」が見つかりません（to に、前の姿の絵の tag か素材の id を書いてください）`); if (!q.to && !q.after) no("置く所（to）が書かれていません。届いても、画面には出ません");
+      if (q.to && !q.after && !L.length && !slotOf(s, q.to) && !has(q.to) && !(made && s.layers.some((x) => x.type === "image" && x.src === made))) no(`置く所「${q.to}」が見つかりません（${((K) => (K.length ? `この型の写真の欄は ${K.map((x) => x.k).join("・")}` : "絵の tag か、替える素材の id"))(recipeOf(s.recipe?.id ?? "")?.slots.filter((x) => x.kind === "image" || x.kind === "images") ?? [])} で書いてください）`); if (q.after && L.length && !L[0]!.src && !L[0]!.hidden && !Q.some((x) => !x.after && x.to === q.to)) no(`「${q.after}」より前の姿の絵がありません。前の姿も pics に書いてください`); if (q.after && !L.length) no(`入れ替える絵「${q.to ?? ""}」が見つかりません（to に、前の姿の絵の tag か素材の id を書いてください）`); if (!q.to && !q.after) no("置く所（to）が書かれていません。届いても、画面には出ません");
       const ref = q.after ? (L[0]?.src && has(L[0].src) ? L[0].src : undefined) : back ? q.to : undefined, e: Pic = { t: +Math.max(0, q.at ?? (l && key ? wordAt(l, key) + 0.4 : 0)).toFixed(2), of: q.after ?? (says(s) || `${i + 1}番目の場面`), what: q.need!, ...(q.as ? { as: q.as } : back ? { as: "back" as const } : {}), ...(q.to ? { to: q.to } : {}), ...(q.after ? { swap: true } : {}), ...(ref ? { ref } : {}), ...(back ? { was: q.to } : {}), ...(q.thing ? { thing: q.thing } : {}), ...(q.view ? { view: q.view } : {}), ...(q.temp ? { temp: q.temp } : {}), ...(q.clear ? { clear: true } : {}), ...(q.hard !== undefined ? { hard: q.hard } : {}), ...(q.pass ? { pass: q.pass } : {}), ...(made ? { made } : {}), ...(q.fault && (made || !q.made) ? { fault: q.fault } : {}) };
       s = { ...s, pics: [...s.pics!, e] }; if (made && q.after) s = swapIn(s, e);
     } return s;

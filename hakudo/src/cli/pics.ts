@@ -5,11 +5,15 @@ import { readPx, writePng } from "./png";
 import { sheet, unzip } from "./sounds";
 import { byName } from "../audio/aivis";
 import type { AssetMeta, Project } from "../engine/types";
+import { hex, lum, mix, parseColor } from "../engine/color";
 import { cutout, frameLike, overlap, plate, sharpness, type Cut, type Px } from "../kit/cutout";
 import { openPics, PICS, picNotes, picSheet, pictures, putPic, refFile, refsOf, reshapes, type Pic, type PicWish } from "../kit/picture";
 import { recipeOf } from "../kit/recipes";
+import { waiting } from "../kit/way";
 
 /* 動画ごとの画像：足りない画像の頼み文を出す・届いた画像を直して測って入れる・だめな1枚だけを頼み直す */
+/** 画像が要る動画で、頼み文を出した後にすること */
+const WAIT = "この動画は、画像がそろってから仕上げる。動画を作る前に、画像の一覧と頼み文を渡し、本人に1つだけ聞く：画像を待つか、先に仮の絵で動きを見るか（仮の絵は pics 台本.json --kari 仮の絵.json）";
 type Die = (m: string) => never; type FileAsset = AssetMeta & { file?: string }; type Read = (f: string) => { p: Project; notes: string[]; assets: FileAsset[] }; type Obj = Record<string, unknown>;
 const PIC = /\.(png|jpe?g|webp|avif|heic|gif|bmp|tiff?)$/i, number = (f: string): number | undefined => { const m = /(?:^|[^a-z])gazo?u?[\s_-]*0*(\d{1,2})/i.exec(f) ?? /^0*(\d{1,2})(?=\D)/.exec(f) ?? /(\d{1,2})番/.exec(f); return m ? Number(m[1]) : undefined; };
 interface Got { name: string; b: Buffer; key?: string } interface Done { c: Cut; faults: string[]; notes: string[]; over: number; /** 画面に出すと、今の絵より悪くなる */ useless?: boolean }
@@ -45,6 +49,19 @@ function patchProject(p: Project, w: PicWish, id: string, fault: string): Projec
   let r = p; const L = w.found === "size" ? w.places.slice(0, 1) : w.places; for (const q of L) { const s = r.scenes[q.i]!, old = (s.pics ?? []).find((y) => y.what === w.what), e: Pic = { ...(old ?? { t: q.t, of: q.of, what: w.what, as: w.as, ...(w.to ? { to: w.to } : {}), ...(w.swap ? { swap: true } : {}), ...(w.ref ? { ref: w.ref } : {}), ...(w.found === "size" ? { was: w.to! } : {}) }), ...(id ? { made: id } : {}) }; delete e.fault; if (fault) e.fault = fault; r = { ...r, scenes: r.scenes.map((x, j) => (j === q.i ? { ...x, pics: [...(x.pics ?? []).filter((y) => y !== old), e] } : x)) }; if (id) r = putPic(r, q.i, e); } return r;
 }
 
+/** 届くまでの、仮の絵。何番のどの絵かが分かる、番号と名前だけの板。同じ物は同じ色、変わった後の姿は斜めの線入り */
+function board(p: Project, w: PicWish, k: number): AssetMeta {
+  const back = w.as !== "thing", W = Math.max(200, Math.round(w.w || (back ? p.w : p.w * 0.4))), H = Math.max(200, Math.round(w.h || (back ? p.h : p.h * 0.5))), c = back ? hex(mix(parseColor(p.palette.bg), parseColor(p.palette.fg), w.as === "back" ? 0.16 : 0.24)) : [p.palette.a, p.palette.b, p.palette.c, p.palette.d][k % 4]!, ink = lum(parseColor(c)) > 0.35 ? "#111111" : "#ffffff", u = w.what.split("。")[0]!.replace(/[<>&、\s]/g, ""), t = [u.slice(0, 12), u.length > 24 ? u.slice(12, 23) + "…" : u.slice(12)].filter(Boolean), m = Math.min(W, H), z = Math.min(m * (back ? 0.045 : 0.1), (W * 0.84) / Math.max(...t.map((v) => v.length))), y = back ? H * 0.28 : H * 0.42, x = back ? W * 0.12 : W / 2, n = m * (back ? 0.09 : 0.26);
+  const line = (d: string): string => `<path d="${d}" stroke="${ink}" stroke-opacity=".22" stroke-width="${m * 0.006}" fill="none"/>`, svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" rx="${back ? 0 : m * 0.09}" fill="${c}"/>${back ? line(`M0 0L${W} ${H}M${W} 0L0 ${H}`) : `<rect x="${m * 0.025}" y="${m * 0.025}" width="${W - m * 0.05}" height="${H - m * 0.05}" rx="${m * 0.07}" fill="none" stroke="${ink}" stroke-opacity=".5" stroke-width="${m * 0.008}" stroke-dasharray="${m * 0.04} ${m * 0.03}"/>`}${w.swap ? line(Array.from({ length: 7 }, (_, i) => `M${(W * (i - 1)) / 5} ${H}L${(W * (i + 1)) / 5} 0`).join("")) : ""}<g fill="${ink}" font-family="'Noto Sans JP','Noto Sans CJK JP','Hiragino Sans','Yu Gothic UI','Meiryo',sans-serif" font-weight="700" text-anchor="${back ? "start" : "middle"}"><text x="${x}" y="${y}" font-size="${n}">${w.n}</text>${t.map((v, i) => `<text x="${x}" y="${y + z * (1.5 + i * 1.25)}" font-size="${z}">${v}</text>`).join("")}<text x="${x}" y="${y + z * (1.5 + t.length * 1.25)}" font-size="${z * 0.6}" fill-opacity=".75">仮の絵</text></g></svg>`;
+  return { id: `kari_${w.n}`, name: `仮_${w.n}.svg`, kind: "image", mime: "image/svg+xml", w: W, h: H, what: w.what.slice(0, 120), data: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}` };
+}
+/** まだ届いていない画像の所へ、仮の絵を置いた作品にする。台本は変えない。頼みの控えは「まだ」のまま残す */
+export function rough(p0: Project): { p: Project; n: number } {
+  const L = openPics(p0).filter((w) => !w.made && w.found !== "size" && !w.temp).sort((a, b) => Number(a.swap) - Number(b.swap)), K = [...new Set(L.map((w) => w.thing ?? w.what))]; let p = p0;
+  for (const w of L) { const a = board(p0, w, K.indexOf(w.thing ?? w.what)); p = patchProject({ ...p, assets: [...p.assets, a] }, w, a.id, ""); }
+  return { p: { ...p, name: `${p.name}（仮の絵）`, scenes: p.scenes.map((s, i) => { const { pics: _p, ...r } = s, o = p0.scenes[i]!.pics; return o ? { ...r, pics: o } : r; }) }, n: L.length };
+}
+
 export function picsCommand(rest: string[], read: Read, die: Die, write: (p: Project, a: FileAsset[]) => string): void {
   const clean = rest.indexOf("--clean"), clear = rest.indexOf("--clear"); if (clear >= 0) rest.splice(clear, 1);
   if (clean >= 0) { // 台本なしで、もらった画像を整えるだけ
@@ -53,7 +70,10 @@ export function picsCommand(rest: string[], read: Read, die: Die, write: (p: Pro
       const f = join(dir, g.name.replace(/\.\w+$/, "") + ".png"); writeFileSync(f, writePng(d.c.img)); console.log(`${g.name}　${px.w}×${px.h} → ${as === "back" ? `背景 ${d.c.box.w}×${d.c.box.h}` : `物の大きさ ${d.c.box.w}×${d.c.box.h}`}`); tell(d, as); if (d.faults.length) bad++;
     } console.log(`${G.length}枚のうち、${G.length - bad}枚が合格\n✓ ${to}`); return;
   }
-  const g = rest.indexOf("--again"), again = g >= 0 ? rest.splice(g, 2)[1] ?? die("--again の後に、頼み直す画像の番号を書いてください") : undefined, src = rest[0] ?? die("使い方: pics 台本.json [頼み文.txt] ／ pics 台本.json 届いた画像… 出力.json ／ pics 台本.json --again 番号 だめな点 [頼み直し文.txt] ／ pics --clean 画像… フォルダ");
+  const kr = rest.indexOf("--kari"); if (kr >= 0) { // 画像が届く前に、動きだけを見るための版
+    rest.splice(kr, 1); if (rest.length < 2 || !/\.json$/i.test(rest[1]!)) die("使い方: pics 台本.json --kari 仮の絵.json（できた物を html や render.mjs に渡す）"); if (resolve(rest[0]!) === resolve(rest[1]!)) die("元の台本に上書きはできません。別の名前にしてください"); const r = read(rest[0]!), k = rough(r.p); if (!k.n) die("まだ届いていない画像はありません"); writeFileSync(resolve(rest[1]!), write(k.p, r.assets)); console.log(`仮の絵を${k.n}枚置きました。動き・長さ・言葉・音を見るための物で、仕上がりではありません。元の台本は変えていません\n✓ ${rest[1]}`); return;
+  }
+  const g = rest.indexOf("--again"), again = g >= 0 ? rest.splice(g, 2)[1] ?? die("--again の後に、頼み直す画像の番号を書いてください") : undefined, src = rest[0] ?? die("使い方: pics 台本.json [頼み文.txt] ／ pics 台本.json 届いた画像… 出力.json ／ pics 台本.json --kari 仮の絵.json ／ pics 台本.json --again 番号 だめな点 [頼み直し文.txt] ／ pics --clean 画像… フォルダ");
   const raw = load(src) as Obj, full = raw.hakudo === 1, o = rest.length > 1 ? rest.at(-1)! : undefined, r = read(src); fine(r.p, r.assets); const { pick, rest: over, hints } = pictures(r.p), S = raw.story && typeof raw.story === "object" ? (raw.story as Obj) : raw, plainStory = !full && Array.isArray(S.scenes) && S.scenes.length === r.p.scenes.length, label = (w: PicWish): string => `${w.n}（${w.places[0]!.of}）`;
   /** 頼み文と、添える画像を書き出す */
   const hand = (p: Project, out: string | undefined, only?: number): void => { const dir = out ? resolve(out).replace(/\.\w+$/, "") + "_添える画像" : undefined, L = openPics(p).filter((w) => only === undefined || w.n === only), R = refsOf(p, L), s = picSheet(p, only, dir ? basename(dir) : undefined); if (!s) return; if (!out) { console.log("\n" + s); return; } sheet(out, s); console.log("✓", out); if (!R.length || !dir) return; mkdirSync(dir, { recursive: true }); for (const a of R) { const f = r.assets.find((x) => x.id === a.id) ?? a; if ((f as FileAsset).file) copyFileSync((f as FileAsset).file!, join(dir, refFile(a))); else { const b = bytes(f); if (b) writeFileSync(join(dir, refFile(a)), b); } } console.log(`✓ ${join(dirname(out), basename(dir))}（${R.map(refFile).join("、")}。頼み文といっしょに渡す）`); };
@@ -64,8 +84,8 @@ export function picsCommand(rest: string[], read: Read, die: Die, write: (p: Pro
   }
   if (!o || /\.txt$/i.test(o)) {
     if (!pick.length) { console.log("足りない画像は見つかりませんでした。この動画だけの画像も作るなら、場面の pics に need を書いてください"); for (const h of hints) console.log("・" + h); return; }
-    console.log(`この動画のために作ってもらう画像（${pick.length}枚）`); for (const l of picNotes(r.p)) console.log("  " + l); for (const w of pick.filter((x) => x.made && !x.fault)) console.log(`  ${label(w)}：もう入っています`); for (const w of over) console.log(`・${PICS}枚を超えるので、頼みません：${w.places[0]!.at.toFixed(1)}秒「${w.places[0]!.of}」${w.what}`); for (const h of hints) console.log("・" + h);
-    hand(r.p, o); return;
+    console.log(`この動画のために作ってもらう画像（${pick.length}枚）`); for (const l of picNotes(r.p)) console.log("  " + l); for (const w of pick.filter((x) => x.made && !x.fault)) console.log(`  ${label(w)}：もう入っています`); for (const w of over) console.log(`・次の回に頼みます（1回は${PICS}枚まで。この回の分が届いたら、もう一度 pics を出す）：${w.places[0]!.at.toFixed(1)}秒「${w.places[0]!.of}」${w.what}`); for (const h of hints) console.log("・" + h);
+    hand(r.p, o); if (waiting(r.p)) console.log(WAIT); return;
   }
   if (extname(o).toLowerCase() !== ".json") die("最後に、出力する .json の名前を書いてください"); const G = gather(rest.slice(1, -1), die), dir = resolve(o).replace(/\.\w+$/, "") + "_画像", metas: FileAsset[] = [], swapped = new Map<string, FileAsset>(); mkdirSync(dir, { recursive: true });
   // 番号か、今ある素材の id か、順番で、入れる所を決める
@@ -84,7 +104,7 @@ export function picsCommand(rest: string[], read: Read, die: Die, write: (p: Pro
   for (const { a, g: x } of over2) { const px = readPx(x.name, x.b, die); let hole = false; for (let i = 3; i < px.d.length; i += 4) if (px.d[i]! < 128) { hole = true; break; } const as = hole ? "thing" : "back", d = finish(px, as); console.log(`${a.id}　${x.name} と入れ替え　${d ? `${as === "thing" ? "物の大きさ " : ""}${d.c.box.w}×${d.c.box.h}` : ""}`); if (!d) { console.log("  ◇ 何も写っていません。今のままにします"); continue; } tell(d, as); const f = join(dir, `${a.id.replace(/[^\w-]/g, "_")}.png`), m: FileAsset = { id: a.id, name: a.name, kind: "image", mime: "image/png", w: d.c.img.w, h: d.c.img.h, ...(a.what ? { what: a.what } : {}), file: f }; writeFileSync(f, writePng(d.c.img)); swapped.set(a.id, m); add(m); }
   if (!metas.length && !swapped.size) console.log("入れられる画像がありませんでした。今の絵のままで、動画は完成します"); const fresh = [...metas, ...swapped.values()], keep = <T extends { id?: unknown }>(L: T[]): T[] => L.filter((a) => !fresh.some((m) => m.id === a.id));
   if (plainStory) { const from = dirname(resolve(src)), to = dirname(resolve(o)); raw.assets = [...keep((Array.isArray(raw.assets) ? raw.assets : []) as Obj[]).map((a) => (typeof a.file === "string" && from !== to ? { ...a, file: resolve(from, a.file) } : a)), ...fresh.map((m) => ({ ...m, file: relative(to, m.file!) || m.file }))]; writeFileSync(resolve(o), JSON.stringify(raw)); } else writeFileSync(resolve(o), write(p, [...keep(r.assets), ...fresh]));
-  const n = read(o); fine(n.p, n.assets); for (const t of n.notes.filter((y) => /pics：/.test(y))) console.log("・" + t); const N = picNotes(n.p); console.log(N.length ? `まだ頼む画像（このままでも動画は完成します。頼み文は pics ${o} 頼み文.txt、1枚だけなら --again 番号）\n${N.map((l) => "  " + l).join("\n")}` : "頼んだ画像は、全部入りました"); console.log("✓", o);
+  const n = read(o); fine(n.p, n.assets); for (const t of n.notes.filter((y) => /pics：/.test(y))) console.log("・" + t); const N = picNotes(n.p); console.log(N.length ? `まだ頼む画像（${waiting(n.p) ? "そろってから仕上げます" : "このままでも動画は完成します"}。頼み文は pics ${o} 頼み文.txt、1枚だけなら --again 番号）\n${N.map((l) => "  " + l).join("\n")}` : "頼んだ画像は、全部入りました"); console.log("✓", o);
 }
 /** 画面いっぱいに映す絵が、小さい絵を広げた物でないかを見ておく */
 function fine(p: Project, A: FileAsset[]): void { for (const a of p.assets) { if (a.kind !== "image" || !/png|jpeg|webp/.test(a.mime) || (a.w ?? 0) < 900 || !p.scenes.some((s) => s.layers.some((l) => l.type === "image" && l.src === a.id))) continue; const b = bytes(A.find((x) => x.id === a.id) ?? a); if (!b) continue; try { const px = readPx(a.name, b, () => { throw 0; }); let hole = false; for (let i = 3; i < px.d.length; i += 64) if (px.d[i]! < 128) { hole = true; break; } if (hole) continue; const k = sharpness(px); if (k < 0.93) a.real = Math.round(px.w * k); } catch { /* 開けない形式は、そのまま */ } } }
