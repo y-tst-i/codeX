@@ -10,7 +10,7 @@ import { PAGE_URL, pageScript, readTake, TAKE_FILE } from "../audio/aivis-page";
 import { analyze, type Analysis } from "../audio/analyze";
 import { clipped, mark } from "../audio/pick";
 import { compose, SpaceError } from "../audio/space";
-import { SFX } from "../audio/library-index";
+import { sfxDoc } from "../audio/sfx-about";
 import { FONTS } from "../engine/fonts";
 import { sanitize } from "../engine/sanitize";
 import type { AssetMeta, Project } from "../engine/types";
@@ -77,7 +77,7 @@ const tellPics = (p: Project): void => { const N = picNotes(p); if (N.length) co
 switch (cmd) {
   case "guide": console.log(storyGuide()); break;
   case "layers": console.log(LAYER_DOC); break;
-  case "list": { const L: Record<string, () => string> = { recipes: recipeDoc, styles: styleDoc, songs: songDoc, sfx: () => SFX.filter((s) => !RETIRED.has(s.id)).map((s) => `${s.id}｜${s.label}`).join("\n"), fonts: () => FONTS.map((f) => `${f.family}（${f.tag}）`).join("\n"), templates: () => TEMPLATES.map((t) => `${t.id}｜${t.name}：${t.use}`).join("\n") }; console.log(L[rest[0] ?? "recipes"]?.() ?? die("recipes / styles / songs / sfx / fonts / templates のどれかを指定してください")); break; }
+  case "list": { const L: Record<string, () => string> = { recipes: recipeDoc, styles: styleDoc, songs: songDoc, sfx: () => sfxDoc(RETIRED), fonts: () => FONTS.map((f) => `${f.family}（${f.tag}）`).join("\n"), templates: () => TEMPLATES.map((t) => `${t.id}｜${t.name}：${t.use}`).join("\n") }; console.log(L[rest[0] ?? "recipes"]?.() ?? die("recipes / styles / songs / sfx / fonts / templates のどれかを指定してください")); break; }
   case "template": { const t = TEMPLATES.find((x) => x.id === rest[0]) ?? die("その見本はありません（list templates で見られます）"); writeFileSync(resolve(rest[1] ?? `${t!.id}.json`), JSON.stringify(makeTemplate(t!.id))); console.log("✓", rest[1] ?? `${t!.id}.json`); break; }
   case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); const F = inspect(r.p), K = starNote(r.p); if (K) console.log("\n" + (K.ok ? "★ " : "✗ ") + K.text); if (F.length) console.log("\n見る人が困る所（✗は必ず直す。▲はたぶん直す。△は気にとめる）\n" + F.map(say).join("\n")); const v = review(r.p), b = blanks(r.p), H = heroes(r.p); if (H.length) console.log("\n使っている飾りの絵（題材とつながる理由を言えない物は、替えるか外す）\n" + H.map((h) => `  ${h.i + 1}番目　${h.name}`).join("\n")); if (v.length) console.log("\n演出で気になる所（直すか、わざとなら理由を持って残す）\n" + v.map((n) => "◇ " + n).join("\n")); console.log("\n音（画面の何の音か。答えられない物は外す）\n" + soundSheet(r.p).map((n) => "  " + n).join("\n")); const W = soundNotes(r.p); if (W.length) console.log("\n音で気になる所\n" + W.map((n) => "◇ " + n).join("\n")); const N = wishNotes(r.p); if (N.length) console.log("\nこの動画のために作ってもらう音（頼み文は sounds で出す。届くまでは、このままで完成する）\n" + N.map((n) => "  " + n).join("\n")); const G = picNotes(r.p); if (G.length) console.log("\nこの動画のために作ってもらう画像（頼み文は pics で出す。届くまでは、このままで完成する）\n" + G.map((n) => "  " + n).join("\n")); if (b.length) console.log("\n差し替えてもらう所\n" + b.map((n) => "○ " + n).join("\n")); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
   case "html": {

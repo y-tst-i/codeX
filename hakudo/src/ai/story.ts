@@ -8,7 +8,7 @@ import { DEEP } from "../kit/depth";
 import { applyLinks, readLinks } from "../kit/link";
 import { calm, resize, shift } from "../kit/retouch";
 import { bindPics, fillPics, readPics, type PicSpec } from "../kit/picture";
-import { bindSounds, readSounds, vary, type SoundSpec } from "../kit/sound";
+import { bindSounds, ground, readSounds, vary, type SoundSpec } from "../kit/sound";
 import { toShape } from "../kit/shape";
 import { rebuildKeep, resizeProject, restyleProject, retempoProject } from "../kit/edit";
 import { follow } from "../kit/narrate";
@@ -103,7 +103,7 @@ export function storyProject(s0: Story, assets: Project["assets"] = []): { proje
   nudge("size", resize);
   // カメラの指示は、手直しと、残した物の置き場所が決まってから当てる
   s.scenes.forEach((x, i) => { if (!x.shot || !r.project.scenes[i]) return; const k = applyShot(r.project, i, x.shot); notes.push(...k.notes); r = sanitize({ ...r.project, scenes: r.project.scenes.map((q, j) => (j === i ? k.scene : q)) }); notes.push(...r.notes); });
-  { const k = bindSounds(r.project, s.scenes, (i) => s.scenes[i]?.calm ?? !!s.calm); notes.push(...k.notes); r = sanitize(vary(k.project, s.before ?? [])); notes.push(...r.notes); }
+  { const k = bindSounds(r.project, s.scenes, (i) => s.scenes[i]?.calm ?? !!s.calm); notes.push(...k.notes); r = sanitize(vary(ground(k.project), s.before ?? [])); notes.push(...r.notes); }
   if (s.scenes.some((x) => x.pics)) { const k = bindPics(r.project, s.scenes); notes.push(...k.notes); r = sanitize(k.project); notes.push(...r.notes); }
   // 残した物や手直しで置き場所の変わった字を、会社の色でもう一度見る
   if (s.brand) { r = { ...r, project: { ...r.project, scenes: r.project.scenes.map((_, i) => readable(r.project, i)) } }; notes.push(...logoMarks(r.project).notes); }

@@ -26,6 +26,11 @@ const marks = (what: string, dur: number, q: { hard?: boolean; hold?: number; pa
 const norm = (s: string): string => s.normalize("NFKC").replace(/[\s*、。，．]/g, ""), meet = (a: string, b: string): boolean => { const x = norm(a), y = norm(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
 const size = (l: TextLayer, p: Project): number => (typeof l.size === "number" ? l.size : 60) / Math.min(p.w, p.h);
 
+/** 番号を付ける。もう入っている物は、その番号のまま残し、後から頼み足す物には空いている番号を付ける（同じ番号にすると、入っている物が消える） */
+export function keepNumbers(L: { n: number; made?: string }[], id: RegExp): void {
+  const taken = new Set<number>(); for (const w of L) { const k = Number(id.exec(w.made ?? "")?.[1]); w.n = 0; if (k && !taken.has(k)) taken.add((w.n = k)); }
+  let k = 1; for (const w of L) if (!w.n) { while (taken.has(k)) k++; taken.add((w.n = k)); }
+}
 /** 新しく作る音。台本の need を先に、足りなければ画面の言葉から見つけた所を足し、大事な順に 4個までにして、出てくる順に番号を付ける */
 export function wishes(p: Project): { pick: Wish[]; rest: Wish[] } {
   const st = sceneStarts(p), W = new Map<string, Wish>(), put = (key: string, i: number, t: number, of: string, w: Omit<Wish, "n" | "places">): void => { const o = W.get(key), at = { i, t, at: st[i]! + t, of }; if (o) { o.places.push(at); o.score = Math.max(o.score, w.score); if (w.made) o.made = w.made; if (w.fault) { o.fault = w.fault; o.hard = true; } } else W.set(key, { ...w, n: 0, places: [at] }); };
@@ -43,7 +48,8 @@ export function wishes(p: Project): { pick: Wish[]; rest: Wish[] } {
       }
     }
   });
-  const all = [...W.values()].sort((a, b) => b.score - a.score || a.places[0]!.at - b.places[0]!.at), pick = all.slice(0, MOST).sort((a, b) => a.places[0]!.at - b.places[0]!.at); pick.forEach((w, k) => { w.n = k + 1; }); return { pick, rest: all.slice(MOST) };
+  const all = [...W.values()].sort((a, b) => b.score - a.score || a.places[0]!.at - b.places[0]!.at), had = all.filter((w) => w.made), fresh = all.filter((w) => !w.made), room = Math.max(MOST - had.length, Math.min(MOST, fresh.filter((w) => !w.found).length)), pick = [...had, ...fresh.slice(0, room)].sort((a, b) => a.places[0]!.at - b.places[0]!.at);
+  keepNumbers(pick, /^oto_(\d+)$/); return { pick, rest: fresh.slice(room) };
 }
 /** 1回だけ鳴らす音か、しばらく続く音か */
 const once = (w: Wish): boolean => w.hold < 0.2;

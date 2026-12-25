@@ -164,7 +164,7 @@ node scripts/hakudo.mjs voice /tmp/story.json /tmp/voiced.json --wav 音声の�
 node scripts/hakudo.mjs layers
 ```
 
-効果音127種の id は `list sfx`、書体は `list fonts` で見られる。雨・波・街のような環境の音は入っていない。短い物は `need` で頼める。本人が持っている音は、`assets` に書いて、`sounds` の `sound` にその id を書くと鳴る。
+効果音127種の id は `list sfx`（録音・動きの音・電子音・コードで作った物の音に分かれ、本当は何の音かも出る。名前だけで選ばない）、書体は `list fonts` で見られる。雨・波・街のような環境の音は入っていない。短い物は `need` で頼める。本人が持っている音は、`assets` に書いて、`sounds` の `sound` にその id を書くと鳴る。
 
 ## 作った物を直す時
 

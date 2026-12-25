@@ -4,6 +4,7 @@ import type { AssetMeta, ImageLayer, Layer, Project, Scene, TextLayer } from "..
 import { guess, ornament, plain } from "./inspect";
 import { recipeOf } from "./recipes";
 import { wordAt } from "./sound";
+import { keepNumbers } from "./wish";
 
 /* 足りない画像を台本から見つけて、その動画だけの画像を頼む文にする。音（kit/wish.ts）と同じ形。
    見落としやすいのは2つ：言葉では変わったのに絵が変わらない所（前と後の姿）と、寄った時に画面より小さくなる背景 */
@@ -78,7 +79,7 @@ export function pictures(p: Project): { pick: PicWish[]; rest: PicWish[]; hints:
   for (const [id, o] of S) { const a = asset(p, id)!, mine = [...W.values()].find((w) => w.made === id); if (o.m <= (o.full ? 1.05 : 1.3)) continue; if (mine) { mine.over = o.m; continue; } if (o.full) put(`${id}<`, { what: `「${called(a)}」と同じ場所・同じ構図・同じ光の背景を、もっと大きく、細かい所まで`, as: "back", found: "size", places: o.places, to: id, swap: false, clear: false, ...o.z, over: o.m, ref: id, score: 50 }); else hints.push(`${o.places.map((q) => `${q.i + 1}番目`).join("・")}の「${called(a)}」：元の${o.m.toFixed(1)}倍に広げて映している（元は横${a.real ?? a.w}px）。小さく置くか、大きく写した1枚を pics で頼む`); }
   // 空いたままの写真の枠
   p.scenes.forEach((s, i) => { if (s.pics) return; const E = empties(s); if (!E.length) return; const z = E.map((l) => reach(p, i, l)).reduce(big, { w: 0, h: 0 }); put(`${i}?`, { what: `「${says(s) || `${i + 1}番目の場面`}」に合う写真`, as: "photo", found: "empty", places: [{ i, t: 0, at: st[i]!, of: says(s) || "写真の枠" }], swap: false, clear: false, ...z, score: 30 }); });
-  const all = [...W.values()].sort((a, b) => b.score - a.score || a.places[0]!.at - b.places[0]!.at), pick = all.slice(0, PICS).sort((a, b) => a.places[0]!.at - b.places[0]!.at || a.places[0]!.i - b.places[0]!.i); pick.forEach((w, k) => { w.n = k + 1; });
+  const all = [...W.values()].sort((a, b) => b.score - a.score || a.places[0]!.at - b.places[0]!.at), pick = all.slice(0, PICS).sort((a, b) => a.places[0]!.at - b.places[0]!.at || a.places[0]!.i - b.places[0]!.i); keepNumbers(pick, /^gazo_(\d+)$/);
   for (const w of pick) if (w.swap && !w.ref) { const m = pick.find((x) => x !== w && !x.swap && x.to === w.to && x.places.some((q) => w.places.some((z) => z.i === q.i))); if (m) w.from = m.n; }
   // 同じ物が写る絵は、角度を1つにそろえ、先にできている1枚を見本に付ける
   for (const w of pick) if (w.thing && (!w.view || /^.{0,6}同じ/.test(w.view))) { const m = pick.find((x) => x !== w && x.thing === w.thing && x.view && !/^.{0,6}同じ/.test(x.view)); if (m) w.view = m.view!; }

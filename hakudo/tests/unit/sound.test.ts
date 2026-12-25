@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readStory, storyProject } from "../../src/ai/story";
-import { sfxInfo } from "../../src/audio/library-index";
+import { SFX, sfxInfo } from "../../src/audio/library-index";
+import { kindOf, METAL, realOf, sfxDoc } from "../../src/audio/sfx-about";
 import { audible, tidy } from "../../src/audio/made";
 import { dipTimes } from "../../src/engine/render";
 import { buildScene } from "../../src/kit/build";
@@ -13,6 +14,8 @@ import { askSheet, MOST, wishes, wishNotes } from "../../src/kit/wish";
 const make = (scenes: object[], o: object = {}) => { const r = readStory({ name: "音", style: "riso", song: null, scenes, ...o }), p = storyProject(r.story); return { p: p.project, notes: [...r.notes, ...p.notes] }; };
 const pan = (o: object = {}) => ({ id: "pan1", type: "shape", shape: "rect", x: 1400, y: 600, w: 400, h: 400, fill: "$a", in: { type: "pop", dur: 0.6, delay: 0.5 }, tag: "pan", ...o });
 const say = { recipe: "statement", beats: 8, slots: { kicker: "", text: "外はかりっと、\n中はじゅわっと。", note: "", hero: "none", v: "0" } };
+
+const need = { ...say, sounds: [{ of: "かりっと", need: "パンの耳を割る音", dur: 0.6 }, { of: "じゅわっと", sound: "tape", need: "バターがとける音" }] }, asset = (id: string) => ({ id, name: "かりっと", kind: "audio" as const, mime: "audio/wav", sync: 0.02 });
 
 describe("画面から選ぶ効果音", () => {
   it("外した8音は、どの作風と型でも鳴らず、役の名前も残らない", () => {
@@ -82,7 +85,6 @@ describe("長めに届いた音から、いい所を切り出す", () => {
   });
 });
 describe("この動画のために作ってもらう音", () => {
-  const need = { ...say, sounds: [{ of: "かりっと", need: "パンの耳を割る音", dur: 0.6 }, { of: "じゅわっと", sound: "tape", need: "バターがとける音" }] }, asset = (id: string) => ({ id, name: "かりっと", kind: "audio" as const, mime: "audio/wav", sync: 0.02 });
   it("台本の need を頼み文にする。仮の音があれば鳴らし、無ければ無音で知らせる", () => {
     const { p, notes } = make([need]), { pick } = wishes(p); expect(notes).toEqual([]); expect(pick.map((w) => [w.n, w.temp.length, w.dur, w.found])).toEqual([[1, 0, 0.6, false], [2, 1, 0.8, false]]);
     const t = askSheet(p)!; expect(t).toContain("効果音を2つ作って"); expect(t).toContain("oto_2.wav"); expect(t).toContain("パンの耳を割る音。"); expect(p.audio.sfx.some((c) => c.of === "かりっと")).toBe(false); expect(p.audio.sfx.find((c) => c.of === "じゅわっと")!.sound).toBe("tape"); expect(wishNotes(p).join()).toMatch(/今は無音.*今は仮の音/s);
@@ -120,5 +122,30 @@ describe("前の動画と違う小さな音", () => {
       const a = make([...four, { recipe: "steps" }, { recipe: "logo" }], { style: st.id }).p, B = usedSounds(a), b = make([...four, { recipe: "steps" }, { recipe: "logo" }], { style: st.id, before: B }).p, both = usedSounds(b).filter((s) => B.includes(s)); expect(b.audio.sfx).toHaveLength(a.audio.sfx.length); expect(both, st.id).toEqual(expect.arrayContaining(["door_open", "leather"])); expect(both.length, `${st.id} ${both.join()}`).toBeLessThanOrEqual(4); for (const c of b.audio.sfx) { expect(sfxInfo(c.sound)).toBeTruthy(); expect(RETIRED.has(c.sound)).toBe(false); }
     }
     expect(make(four, { before: [] }).p.audio.sfx.map((c) => c.sound)).toEqual(make(four).p.audio.sfx.map((c) => c.sound));
+  });
+});
+describe("画面の物と、音の素性", () => {
+  const img = { id: "img1", kind: "image", name: "hashi", w: 10, h: 10, src: "data:image/png;base64,iVBORw0KGgo=", what: "木の箸" }, photo = { id: "hashi", type: "image", src: "img1", x: 960, y: 600, w: 400, h: 300, tag: "hashi", in: { type: "pop", dur: 0.4, delay: 0.5 } };
+  const go = (o: object, style = "riso"): ReturnType<typeof make>["p"] => { const r = readStory({ name: "音", style, song: null, scenes: [{ ...say, slots: { ...say.slots, text: "構えろ。" }, tune: { add: [photo] }, ...o }] }); return storyProject(r.story, [img as never]).project; };
+  it("内蔵の音は、全部どれかの種類に入る。金属と出どころの一覧に、無い音は無い", () => {
+    for (const s of SFX) expect(kindOf(s.id), s.id).toBeTruthy(); for (const id of METAL) expect(sfxInfo(id), id).toBeTruthy(); expect(realOf("creak")).toBe("木の扉のきしみ");
+    expect(["toggle", "tape", "creak", "whoosh_deep"].map(kindOf)).toEqual(["elec", "code", "rec", "air"]); const d = sfxDoc(RETIRED); expect(d).toContain("creak｜きしむ（木の扉のきしみ）"); for (const s of SFX) expect(d.includes(`\n${s.id}｜`), s.id).toBe(!RETIRED.has(s.id));
+  });
+  it("本物らしい絵の横の電子音・コードの物の音・別の材質・別の物の音を知らせる。同じ材質の録音は何も言わない", () => {
+    const say1 = (sound: string): string => soundNotes(go({ sounds: [{ of: "hashi", sound }] })).join("\n");
+    expect(say1("toggle")).toContain("電子音です"); expect(say1("tape")).toContain("コードで作った物の音です"); expect(say1("k_metal")).toMatch(/画面の「箸」の音ではありません/); expect(say1("creak")).toContain("木の扉のきしみ"); for (const ok of ["hit_wood", "swish_flick", "impact_deep"]) expect(say1(ok), ok).toBe("");
+  });
+  it("本物らしい絵の場面では、電子音とコードの物の音を自動で選ばない。アプリの画面では選んでよい", () => {
+    for (const st of STYLES) for (const text of ["送信ボタンを、押す。", "ひらめいた！", "パチパチ、拍手。", "構えろ。"]) { for (const c of go({ slots: { ...say.slots, text } }, st.id).audio.sfx) if (!/_c0$/.test(c.id)) expect(["elec", "code"], `${st.id} ${text} ${c.sound}`).not.toContain(kindOf(c.sound)); }
+  });
+  it("見せ場の無音は、長すぎ・鳴りかけの音・動き出す物を知らせ、画面の暗転に合わせて消していける", () => {
+    const two = (accent: object, a: object = {}) => make([{ ...say, slots: { ...say.slots, text: "静かに。" }, ...a }, { recipe: "words", beats: 6, slots: { items: ["来た。"] }, accent }]).p, N = (p: ReturnType<typeof two>): string => soundNotes(p).filter((x) => x.includes("無音")).join("\n");
+    expect(N(two({ t: 0, gap: 0.66 }))).toContain("0.66秒あります"); expect(N(two({ t: 0, gap: 0.25, fade: 0.33 }))).toBe("");
+    const p = two({ t: 0, gap: 0.25, fade: 0.33 }), s = p.scenes[0]!; expect(dipTimes(p).find((d) => d.gap)).toMatchObject({ dur: 0.25, to: 0, fade: 0.33 });
+    expect(N({ ...p, audio: { ...p.audio, sfx: [...p.audio.sfx, { id: "x", sc: s.id, t: s.dur - 0.2, sound: "heartbeat" }] } })).toContain("鳴りかけて切れます");
+  });
+  it("後から頼み足した音には、空いている番号が付く。入っている音の番号は変わらない", () => {
+    const st = readStory({ name: "音", style: "riso", song: null, scenes: [{ ...say, sounds: [{ of: "かりっと", need: "紙のふたをはがす音" }] }, { ...need, sounds: need.sounds.map((s, i) => ({ ...s, made: `oto_${i + 1}` })) }] }).story, p = storyProject(st, [asset("oto_1"), asset("oto_2")]).project, L = wishes(p).pick;
+    expect(L.map((w) => [w.n, w.made])).toEqual([[3, undefined], [1, "oto_1"], [2, "oto_2"]]); expect(askSheet(p)).toContain("oto_3.wav"); expect(askSheet(p)).not.toContain("oto_1.wav");
   });
 });
