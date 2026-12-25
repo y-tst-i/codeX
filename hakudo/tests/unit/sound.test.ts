@@ -45,7 +45,7 @@ describe("画面から選ぶ効果音", () => {
 const SR = 48000, tone = (sec: number, amp = 0.5, f = 1500): Float32Array => Float32Array.from({ length: Math.round(sec * SR) }, (_, i) => amp * Math.sin((2 * Math.PI * f * i) / SR) * Math.exp(-i / (sec * SR * 0.3))), quiet = (sec: number): Float32Array => new Float32Array(Math.round(sec * SR)), join = (...a: Float32Array[]): Float32Array => { const o = new Float32Array(a.reduce((s, x) => s + x.length, 0)); let n = 0; for (const x of a) { o.set(x, n); n += x.length; } return o; };
 describe("届いた音を整える", () => {
   it("前後の無音を切り、当たる瞬間を見つけ、小さい音も大きい音も同じ聞こえやすさにする", () => {
-    const a = tidy([join(quiet(0.8), tone(0.5, 0.02), quiet(1.2))], SR, 0.5)!, b = tidy([tone(0.5, 0.9)], SR, 0.5)!; expect(a.head).toBeGreaterThan(0.78); expect(a.head).toBeLessThan(0.805); expect(a.tail).toBeGreaterThan(1); expect(a.sync).toBeLessThan(0.02); expect(a.notes).toEqual([]);
+    const a = tidy([join(quiet(0.8), tone(0.5, 0.02), quiet(1.2))], SR, 0.5)!, b = tidy([tone(0.5, 0.9)], SR, 0.5)!; expect(a.head).toBeGreaterThan(0.78); expect(a.head).toBeLessThan(0.805); expect(a.tail).toBeGreaterThan(1); expect(a.sync).toBeLessThan(0.02); expect(a.notes.join()).toMatch(/^小さめに届いた.*上げて使った$/); expect(b.notes).toEqual([]);
     const lev = (t: typeof a) => audible(t.ch, t.sr) + 20 * Math.log10(t.vol); expect(Math.abs(lev(a) - lev(b))).toBeLessThan(1); for (const t of [a, b]) expect(Math.max(...t.ch[0]!.map(Math.abs))).toBeLessThanOrEqual(0.9);
   });
   it("頭の無音の途中にある小さなプツは切る。はっきり鳴る所が短すぎる時は知らせる", () => {
@@ -54,20 +54,33 @@ describe("届いた音を整える", () => {
   });
   it("くり返しは最初の1回、長すぎる物は切り、無音は受け取らない。割れと雑音は知らせる", () => {
     const x = tone(0.3), r = tidy([join(x, quiet(0.6), x, quiet(0.6), x)], SR, 0.4)!; expect(r.dur).toBeLessThan(0.5); expect(r.notes.join()).toContain("3回鳴っていた");
-    expect(tidy([Float32Array.from({ length: SR * 5 }, (_, i) => 0.3 * Math.sin(i * 0.2))], SR, 0.6)!.dur).toBeCloseTo(1.4, 1); expect(tidy([quiet(1)], SR)).toBeNull();
+    expect(tidy([Float32Array.from({ length: SR * 5 }, (_, i) => 0.3 * Math.sin(i * 0.2))], SR, 0.6)!.dur).toBeCloseTo(0.6, 1); expect(tidy([quiet(1)], SR)).toBeNull();
     expect(tidy([Float32Array.from({ length: SR / 2 }, (_, i) => Math.max(-1, Math.min(1, 3 * Math.sin(i * 0.2))))], SR)!.faults.join()).toContain("割れて");
     let s = 7; const noisy = join(quiet(1), tone(0.4), quiet(1)).map((v) => v + ((s = (s * 16807) % 2147483647) / 2147483647 - 0.5) * 0.06); expect(tidy([noisy], SR, 0.5)!.faults.join()).toContain("雑音");
+  });
+});
+describe("長めに届いた音から、いい所を切り出す", () => {
+  const tick = (amp: number): Float32Array => tone(0.02, amp, 3000), crackle = (n: number, amp: number): Float32Array => join(...Array.from({ length: n }, () => [tick(amp), quiet(0.03)]).flat());
+  it("ずっと鳴る音は、出だしから頼んだ長さだけ使い、自然に消す", () => {
+    const x = Float32Array.from({ length: SR * 2 }, (_, i) => 0.4 * Math.sin(i * 0.5) * Math.exp(-i / SR)), t = tidy([join(quiet(0.4), x)], SR, 0.8, undefined, 0.4)!; expect(t.from).toHaveLength(1); expect(t.from![0]![0]).toBeCloseTo(0.4, 1); expect(t.dur).toBeCloseTo(0.8, 1); expect(t.sync).toBeLessThan(0.03); expect(t.faults).toEqual([]); expect(Math.abs(t.ch[0]!.at(-1)!)).toBeLessThan(0.001);
+  });
+  it("強い出だしがすぐ消える時は、同じ音の細かく鳴る所をつなぐ。つなげる所が無ければ、短いと知らせる", () => {
+    const x = join(quiet(0.3), tone(0.08, 0.7), quiet(0.9), crackle(12, 0.3), quiet(0.4)), t = tidy([x], SR, 0.6, undefined, 0.25)!; expect(t.from).toHaveLength(2); expect(t.from![0]![0]).toBeCloseTo(0.3, 1); expect(t.from![1]![0]).toBeGreaterThan(1.2); expect(t.dur).toBeGreaterThan(0.5); expect(t.dur).toBeLessThan(0.65); expect(t.faults).toEqual([]);
+    expect(tidy([join(quiet(0.3), tone(0.08, 0.7), quiet(0.9), tick(0.02), quiet(1))], SR, 0.6, undefined, 0.25)!.faults).not.toEqual([]);
+  });
+  it("もう短く切ってある音は、切り直さない。途切れ途切れの音は不合格にする", () => {
+    expect(tidy([join(tone(0.08, 0.7), crackle(8, 0.3))], SR, 0.6, undefined, 0.25)!.from).toBeUndefined(); expect(tidy([join(tick(0.5), quiet(0.25), tick(0.4), quiet(0.25), tick(0.4))], SR, 0.8, undefined, 0.4)!.faults.join()).toContain("途切れ途切れ");
   });
 });
 describe("この動画のために作ってもらう音", () => {
   const need = { ...say, sounds: [{ of: "かりっと", need: "パンの耳を割る音", dur: 0.6 }, { of: "じゅわっと", sound: "tape", need: "バターがとける音" }] }, asset = (id: string) => ({ id, name: "かりっと", kind: "audio" as const, mime: "audio/wav", sync: 0.02 });
   it("台本の need を頼み文にする。仮の音があれば鳴らし、無ければ無音で知らせる", () => {
     const { p, notes } = make([need]), { pick } = wishes(p); expect(notes).toEqual([]); expect(pick.map((w) => [w.n, w.temp.length, w.dur, w.found])).toEqual([[1, 0, 0.6, false], [2, 1, 0.8, false]]);
-    const t = askSheet(p)!; expect(t).toContain("短い効果音を2つ作って"); expect(t).toContain("oto_2.wav"); expect(t).toContain("パンの耳を割る音。"); expect(p.audio.sfx.some((c) => c.of === "かりっと")).toBe(false); expect(p.audio.sfx.find((c) => c.of === "じゅわっと")!.sound).toBe("tape"); expect(wishNotes(p).join()).toMatch(/今は無音.*今は仮の音/s);
+    const t = askSheet(p)!; expect(t).toContain("効果音を2つ作って"); expect(t).toContain("oto_2.wav"); expect(t).toContain("パンの耳を割る音。"); expect(p.audio.sfx.some((c) => c.of === "かりっと")).toBe(false); expect(p.audio.sfx.find((c) => c.of === "じゅわっと")!.sound).toBe("tape"); expect(wishNotes(p).join()).toMatch(/今は無音.*今は仮の音/s);
   });
   it("音ごとに、合格の条件と「簡単／難しい」の印を付ける。印は台本でも決められる", () => {
     const { p } = make([{ ...say, sounds: [{ of: "かりっと", need: "木の板を台に置く音", dur: 0.5 }, { of: "じゅわっと", need: "バターがだんだんとける音", dur: 1, pass: "揚げ物に聞こえない" }] }]), { pick } = wishes(p); expect(pick.map((w) => [w.hard, w.hold])).toEqual([[false, 0.1], [true, 0.35]]);
-    const t = askSheet(p)!; for (const x of ["（印：簡単）", "（印：難しい）", "Astra Ultra", "はっきり鳴る所が0.35秒以上続く。揚げ物に聞こえない。", "次を全部満たしたら合格"]) expect(t).toContain(x);
+    const t = askSheet(p)!; for (const x of ["（印：簡単）", "（印：難しい）", "Astra Ultra", "0.35秒以上続く。揚げ物に聞こえない。動画で使うのは、そのうちの約1秒。", "1回だけ鳴らして、響きが消えるまで切らない。", "-6〜-3dBFS", "-30dBFSより上", "2〜3秒ぶん", "次を全部満たしたら合格"]) expect(t).toContain(x);
     const easy = make([{ ...say, sounds: [{ of: "かりっと", need: "だんだんとける音", hard: false }, { of: "じゅわっと", sound: "tape" }] }]).p; expect(askSheet(easy)).not.toContain("Astra Ultra");
   });
   it("だめだった1つだけを頼み直す。今の音は残し、よいと決まれば一覧から消える", () => {
