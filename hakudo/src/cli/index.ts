@@ -10,7 +10,8 @@ import { PAGE_URL, pageScript, readTake, TAKE_FILE } from "../audio/aivis-page";
 import { analyze, type Analysis } from "../audio/analyze";
 import { clipped, mark } from "../audio/pick";
 import { compose, SpaceError } from "../audio/space";
-import { sfxDoc } from "../audio/sfx-about";
+import { realOf, sfxDoc } from "../audio/sfx-about";
+import { fit, readReal } from "../audio/sfx-fit";
 import { FONTS } from "../engine/fonts";
 import { sanitize } from "../engine/sanitize";
 import type { AssetMeta, Project } from "../engine/types";
@@ -28,9 +29,9 @@ import { soundsCommand } from "./sounds";
 import { resizeProject } from "../kit/edit";
 import { shapeSize, SHAPES, type Shape } from "../kit/shape";
 import { withSong } from "../kit/song";
-import { RETIRED, soundNotes, soundSheet, usedSounds } from "../kit/sound";
+import { RETIRED, soundName, soundNotes, soundSheet, usedSounds } from "../kit/sound";
 import { picNotes, spare } from "../kit/picture";
-import { wishNotes } from "../kit/wish";
+import { unheard, wishNotes } from "../kit/wish";
 import { styleOf } from "../kit/styles";
 import { makeTemplate, TEMPLATES } from "../kit/templates";
 
@@ -79,7 +80,7 @@ switch (cmd) {
   case "layers": console.log(LAYER_DOC); break;
   case "list": { const L: Record<string, () => string> = { recipes: recipeDoc, styles: styleDoc, songs: songDoc, sfx: () => sfxDoc(RETIRED), fonts: () => FONTS.map((f) => `${f.family}（${f.tag}）`).join("\n"), templates: () => TEMPLATES.map((t) => `${t.id}｜${t.name}：${t.use}`).join("\n") }; console.log(L[rest[0] ?? "recipes"]?.() ?? die("recipes / styles / songs / sfx / fonts / templates のどれかを指定してください")); break; }
   case "template": { const t = TEMPLATES.find((x) => x.id === rest[0]) ?? die("その見本はありません（list templates で見られます）"); writeFileSync(resolve(rest[1] ?? `${t!.id}.json`), JSON.stringify(makeTemplate(t!.id))); console.log("✓", rest[1] ?? `${t!.id}.json`); break; }
-  case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); const F = inspect(r.p), K = starNote(r.p); if (K) console.log("\n" + (K.ok ? "★ " : "✗ ") + K.text); if (F.length) console.log("\n見る人が困る所（✗は必ず直す。▲はたぶん直す。△は気にとめる）\n" + F.map(say).join("\n")); const v = review(r.p), b = blanks(r.p), H = heroes(r.p); if (H.length) console.log("\n使っている飾りの絵（題材とつながる理由を言えない物は、替えるか外す）\n" + H.map((h) => `  ${h.i + 1}番目　${h.name}`).join("\n")); if (v.length) console.log("\n演出で気になる所（直すか、わざとなら理由を持って残す）\n" + v.map((n) => "◇ " + n).join("\n")); console.log("\n音（画面の何の音か。答えられない物は外す）\n" + soundSheet(r.p).map((n) => "  " + n).join("\n")); const W = soundNotes(r.p); if (W.length) console.log("\n音で気になる所\n" + W.map((n) => "◇ " + n).join("\n")); const N = wishNotes(r.p); if (N.length) console.log("\nこの動画のために作ってもらう音（頼み文は sounds で出す。届くまでは、このままで完成する）\n" + N.map((n) => "  " + n).join("\n")); const G = picNotes(r.p); if (G.length) console.log("\nこの動画のために作ってもらう画像（頼み文は pics で出す。届くまでは、このままで完成する）\n" + G.map((n) => "  " + n).join("\n")); if (b.length) console.log("\n差し替えてもらう所\n" + b.map((n) => "○ " + n).join("\n")); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
+  case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); const F = inspect(r.p), K = starNote(r.p); if (K) console.log("\n" + (K.ok ? "★ " : "✗ ") + K.text); if (F.length) console.log("\n見る人が困る所（✗は必ず直す。▲はたぶん直す。△は気にとめる）\n" + F.map(say).join("\n")); const v = review(r.p), b = blanks(r.p), H = heroes(r.p); if (H.length) console.log("\n使っている飾りの絵（題材とつながる理由を言えない物は、替えるか外す）\n" + H.map((h) => `  ${h.i + 1}番目　${h.name}`).join("\n")); if (v.length) console.log("\n演出で気になる所（直すか、わざとなら理由を持って残す）\n" + v.map((n) => "◇ " + n).join("\n")); console.log("\n音（画面の何の音か。答えられない物は外す）\n" + soundSheet(r.p).map((n) => "  " + n).join("\n")); const W = soundNotes(r.p); if (W.length) console.log("\n音で気になる所\n" + W.map((n) => "◇ " + n).join("\n")); const N = wishNotes(r.p); if (N.length) console.log("\nこの動画のために作ってもらう音（頼み文は sounds で出す。届くまでは、このままで完成する）\n" + N.map((n) => "  " + n).join("\n")); const U = unheard(r.p); if (U.length) console.log("\n耳で確かめてほしい音（数字だけでは合格にしない。本人がよいと言ったら sounds 台本.json --ok 番号）\n" + U.map((n) => "  " + n).join("\n")); const G = picNotes(r.p); if (G.length) console.log("\nこの動画のために作ってもらう画像（頼み文は pics で出す。届くまでは、このままで完成する）\n" + G.map((n) => "  " + n).join("\n")); if (b.length) console.log("\n差し替えてもらう所\n" + b.map((n) => "○ " + n).join("\n")); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
   case "html": {
     // 作品を埋め込んだ、開けばそのまま編集・書き出しできる1ファイルを作る
     if (!rest[0] || !rest[1]) die("使い方: html 台本.json 出力.html"); const r = read(rest[0]!), old = spare(r.p); if (old.size) { r.p.assets = r.p.assets.filter((a) => !old.has(a.id)); r.assets = r.assets.filter((a) => !old.has(a.id)); } const pics = r.p.assets.filter((a) => a.data), app = [join(HERE, "../assets/HAKUDO.html"), join(HERE, "HAKUDO.html"), join(HERE, "../../dist/HAKUDO.html"), join(HERE, "../dist/HAKUDO.html")].find((f) => existsSync(f)) ?? die("HAKUDO.html がありません");
@@ -110,6 +111,8 @@ switch (cmd) {
     try { const L = await compose(o, { ...(process.env.HF_TOKEN ? { token: process.env.HF_TOKEN } : {}), ...(process.env.HAKUDO_SPACE ? { base: process.env.HAKUDO_SPACE } : {}), on: (m) => console.log("・" + m) }); L.forEach((b, i) => { const f = `${base}${i + 1}.mp3`; writeFileSync(f, b); console.log("✓", f); }); }
     catch (e) { if (!(e instanceof SpaceError)) throw e; console.error(`✗ ${e.message}\n・続けて頼み直さず、ブラウザで作る（references/song.md の2）か、指示書を渡す方に切り替えてください`); process.exit(3); } break;
   }
+  case "fit": { const x = rest.filter((y) => y !== "--draw").join("／"), r = readReal(x); if (!r.real) die(`${r.bad.join("・")}が読み取れません。「物／材質／動き／大きさ／近さ／秒」で書いてください（例：fit "紙のふた／紙／はがす／小／近い／1.2秒"）`); const f = fit(r.real!, !rest.includes("--draw"), RETIRED), z = r.real!;
+    console.log(f.ok.length ? `合う音（合う順）\n${f.ok.slice(0, 5).map((i) => `  ${i}　${soundName(i)}${realOf(i) ? `（${realOf(i)}）` : ""}`).join("\n")}` : z.act === "合図" || z.mat === "光" ? "実際には音がしない物です。鳴らすなら、動きと衝撃の音か、何の音か決まらない小さな録音（k_wood・cloth・book_place など）を控えめに。要らなければ鳴らさない" : "合う手持ちの音はありません。主役の音なら need で頼む。ちがうなら鳴らさない"); if (f.near.length) console.log(`惜しいけれど使わない音\n${f.near.map((q) => `  ${q.id}　${soundName(q.id)}：${q.why}`).join("\n")}`); break; }
   case "sounds": await soundsCommand(rest, read, die, out); break;
   case "pics": picsCommand(rest, read, die, out); break;
   case "music": {
@@ -163,6 +166,8 @@ switch (cmd) {
   song <台本.json> [出力.txt]    ACE-Step に貼る、この動画専用の曲の指示書を作る
   compose <台本.json> <曲.mp3>   公式デモの ACE-Step v1.5 XL に、そのまま曲を頼む（無料枠がある時だけ。HF_TOKEN があれば使う）
   music <台本.json> <曲…> <出力.json>   できた曲を入れ、場面の切れ目を拍に合わせる。何曲か渡すと、合う1曲を選ぶ
+  fit "<物／材質／動き／大きさ／近さ／秒>"   その物の音に合う手持ちの音と、合わない理由を出す（描いた絵の動画なら --draw）
+  sounds <台本.json> --ok [番号…]   本人が聞いて、よいと決めた音に印を付ける
   sounds <台本.json> [頼み文.txt]   手持ちに無い音を2〜4個見つけて、ChatGPT の「Sound」に貼る頼み文を出す
   sounds <台本.json> <届いた音…> <出力.json>   届いた音（ファイル・フォルダ・zip）を整えて、決めた所に入れる
   sounds <台本.json> --again <番号> [だめな点] [頼み直し文.txt]   だめだった1つだけの、頼み直し文を出す

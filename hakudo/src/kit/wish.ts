@@ -1,6 +1,7 @@
 import { sceneStarts } from "../engine/render";
 import type { Project, Scene, TextLayer } from "../engine/types";
 import { plain } from "./inspect";
+import { lure, portrait, readReal, type Real } from "../audio/sfx-fit";
 import { meaning, soundName, wordAt } from "./sound";
 
 /* 手持ちに合う音が無い所を見つけて、その動画だけの音を頼む文にする。1本につき、主役の音を 2〜4個だけ */
@@ -19,10 +20,11 @@ const WANT: [RegExp, string, number][] = [
   [/ドライヤー/, "ドライヤーのスイッチを入れて、風が出る音", 1], [/洗濯|洗いたて/, "洗いたての大きな布を、ぱんっと1回はたいて広げる音", 0.6], [/シャワー|入浴|お風呂|温泉/, "湯船に、手おけで湯を1回注ぐ音", 1.2], [/歯みがき|歯磨き/, "歯ブラシで、2回みがく音", 0.7],
   [/大工|木工|かんな|のこぎり/, "木の板を、かんなで1回けずる音", 0.8], [/ミシン|縫う|縫製/, "ミシンが、布を短く縫う音", 0.9], [/陶芸|ろくろ|陶器/, "素焼きの器を、木の台に置く音", 0.5], [/野球|ホームラン/, "木のバットに、ボールが当たる音", 0.4], [/サッカー|シュート/, "サッカーボールを、強く1回ける音", 0.4], [/バスケ|ドリブル/, "体育館の床で、ボールが1回はずむ音", 0.5], [/トレーニング|筋トレ|ジム/, "重いバーベルを、床にどんと置く音", 0.7]
 ];
-export interface Wish { /** 頼む番号。ファイル名の番号と同じ */ n: number; what: string; dur: number; /** 台本に need が無く、画面の言葉から見つけた物 */ found: boolean; places: { i: number; /** 場面の頭から */ t: number; /** 動画の頭から */ at: number; of: string }[]; /** 届くまでの仮の音。無ければ無音 */ temp: string[]; /** もう届いて入っている音の id */ made?: string; /** 作り方を考え直してもらう音 */ hard: boolean; /** はっきり鳴り続けてほしい秒数 */ hold: number; /** 聞いて決める、合格の条件 */ pass: string; /** 入っている音の、だめな点。頼み直す */ fault?: string; score: number }
+export interface Wish { /** 頼む番号。ファイル名の番号と同じ */ n: number; what: string; dur: number; /** 台本に need が無く、画面の言葉から見つけた物 */ found: boolean; places: { i: number; /** 場面の頭から */ t: number; /** 動画の頭から */ at: number; of: string }[]; /** 届くまでの仮の音。無ければ無音 */ temp: string[]; /** もう届いて入っている音の id */ made?: string; /** 作り方を考え直してもらう音 */ hard: boolean; /** はっきり鳴り続けてほしい秒数 */ hold: number; /** 聞いて決める、合格の条件 */ pass: string; /** 入っている音の、だめな点。頼み直す */ fault?: string; /** 音の見立て */ real?: Real; /** 本人が聞いて、よいと決めた */ heard?: boolean; score: number }
+const full = (s: string): string => (/[。！]$/.test(s) ? s : s + "。");
 /** 移り変わる音・細かい音が続く音・生き物の声は、物を1回鳴らすだけの音より難しい */
 const HARD = /続|だんだん|ゆっくり|とけ|溶|しみこ|泡|はじける|煮|流れ|寄せ|せせらぎ|注ぐ|湯気|声|さえずる|ほえる/, tenth = (x: number): number => Math.round(x * 20) / 20;
-const marks = (what: string, dur: number, q: { hard?: boolean; hold?: number; pass?: string; fault?: string } = {}): Pick<Wish, "hard" | "hold" | "pass" | "fault"> => { const h = q.hard ?? (HARD.test(what) || dur > 1.2); return { hard: h || !!q.fault, hold: q.hold ?? Math.max(0.05, tenth(dur * (h ? 0.35 : 0.15))), pass: q.pass ?? "画面を見なくても、何の音か分かる", ...(q.fault ? { fault: q.fault } : {}) }; };
+const marks = (what: string, dur: number, q: { hard?: boolean; hold?: number; pass?: string; fault?: string; real?: string; heard?: boolean } = {}): Pick<Wish, "hard" | "hold" | "pass" | "fault" | "real" | "heard"> => { const real = q.real ? readReal(q.real).real : undefined, p0 = full(q.pass ?? (real ? `画面を見なくても、${real.thing}の音だと分かる` : "画面を見なくても、何の音か分かる")), h = q.hard ?? (HARD.test(what) || dur > 1.2); return { hard: h || !!q.fault, hold: q.hold ?? Math.max(0.05, tenth(dur * (h ? 0.35 : 0.15))), pass: real && !/聞こえない|ではなく|聞こえては/.test(p0) ? `${p0}${lure(real)}に聞こえない。` : p0.replace(/。$/, ""), ...(real ? { real } : {}), ...(q.heard ? { heard: true } : {}), ...(q.fault ? { fault: q.fault } : {}) }; };
 const norm = (s: string): string => s.normalize("NFKC").replace(/[\s*、。，．]/g, ""), meet = (a: string, b: string): boolean => { const x = norm(a), y = norm(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
 const size = (l: TextLayer, p: Project): number => (typeof l.size === "number" ? l.size : 60) / Math.min(p.w, p.h);
 
@@ -55,12 +57,12 @@ export function wishes(p: Project): { pick: Wish[]; rest: Wish[] } {
 const once = (w: Wish): boolean => w.hold < 0.2;
 /** 短く頼むと、はっきり鳴る所が0.1秒しか無い音になりやすい。長めに作ってもらい、いい所はこちらで切り出す */
 const RULE = (many: boolean, soft: boolean): string => [`${many ? "どの音も、" : ""}次を全部満たしたら合格。`, "・長さは2〜3秒ぶん。短く切らずに渡す。使う所は、こちらで切り出す", "・いちばん大きい所は、-6〜-3dBFS。鳴っている間の平均は、-30dBFSより上", `・${many ? "1つのファイルに、" : ""}1種類の音だけ`, ...(soft ? [] : ["・本物の物を鳴らして、近くで録音したような音。電子音にしない"]), "・音が割れていない。後ろで雑音や別の音が鳴っていない", "・曲、声、部屋の響き、背景の音は入れない", "・48kHzのWAVで、保存できる音のファイルとして渡せる"].join("\n");
-const soft = (w: Wish): boolean => /電子|アプリ|画面を|デジタル|機械の音|鳴く声|ほえる声/.test(w.what), file = (w: Wish): string => `oto_${w.n}.wav`, about = (w: Wish): string => `約${w.dur}秒`, full = (s: string): string => (/[。！]$/.test(s) ? s : s + "。"), mark = (w: Wish): string => (w.hard ? "難しい" : "簡単");
+const soft = (w: Wish): boolean => /電子|アプリ|画面を|デジタル|機械の音|鳴く声|ほえる声/.test(w.what), file = (w: Wish): string => `oto_${w.n}.wav`, about = (w: Wish): string => `約${w.dur}秒`, mark = (w: Wish): string => (w.hard ? "難しい" : "簡単");
 const said = (p: Project, w: Wish): string => { const q = w.places[0]!, l = p.scenes[q.i]!.layers.find((x) => x.type === "text" && norm(plain(x)).includes(norm(q.of))); return l?.type === "text" && norm(plain(l)) !== norm(q.of) ? `画面には「${plain(l).replace(/\s+/g, "").slice(0, 40)}」と出ている。` : ""; };
 /** 頼む相手（窓口）への、回し方。簡単な物に手間をかけず、だめな物だけ作り直してもらう */
 const ROUTE = (L: Wish[]): string => [L.every((w) => w.hard) ? "印は「難しい」。先に Astra Ultra で、作り方と仕上がりを考え直してから、生成担当へ回して。" : L.some((w) => w.hard) ? "印が「簡単」の音は、そのまま生成担当へ回して。「難しい」の音だけ、先に Astra Ultra で、作り方と仕上がりを考え直して。" : "印は「簡単」。そのまま生成担当へ回して。", "渡す前に、合格の条件を確かめて。だめな音があれば、その音だけを1回作り直して。それでもだめなら、だめな点を書いて、そのまま渡して。"].join("\n");
 /** 1つ分の、頼む音と合格の条件 */
-const body = (p: Project, w: Wish): string => [full(w.what), ...(w.found || w.hard ? [said(p, w)] : []), ...(w.fault ? [`前に作った音のだめな点：${full(w.fault)}ここを直す。`] : []), `合格の条件：${once(w) ? "1回だけ鳴らして、響きが消えるまで切らない。" : `2〜3秒のあいだ続けて鳴らす。はっきり鳴る所（いちばん大きい所から20dB以内）が、${w.hold}秒以上続く。`}${full(w.pass)}動画で使うのは、そのうちの${about(w)}。`].filter(Boolean).join("\n");
+const body = (p: Project, w: Wish): string => [full(w.what), ...(w.real ? [portrait(w.real, w.what)] : []), ...(w.found || w.hard ? [said(p, w)] : []), ...(w.fault ? [`前に作った音のだめな点：${full(w.fault)}ここを直す。`] : []), `合格の条件：${once(w) ? "1回だけ鳴らして、響きが消えるまで切らない。" : `2〜3秒のあいだ続けて鳴らす。はっきり鳴る所（いちばん大きい所から20dB以内）が、${w.hold}秒以上続く。`}${full(w.pass)}動画で使うのは、そのうちの${about(w)}。`].filter(Boolean).join("\n");
 /** 1つだけを頼む文。だめだった音なら、頼み直す文になる */
 export const askOne = (p: Project, w: Wish): string => `${w.fault ? `動画に使う効果音 ${file(w)} を、1つだけ作り直して。ほかの音は、そのままでいい。2〜3秒ぶん、切らずに渡して。` : "動画に使う効果音を1つ作って。2〜3秒ぶん、切らずに渡して。"}\n${ROUTE([w])}\n\n${file(w)}（印：${mark(w)}）\n${body(p, w)}\n\n${RULE(false, soft(w))}`;
 /** まとめて頼む文 */
@@ -75,3 +77,5 @@ export function askSheet(p: Project, only?: number): string | null {
 }
 /** 検査や書き出しの後に出す、まだ頼む音の一覧 */
 export function wishNotes(p: Project): string[] { return open(p).map((w) => (w.fault ? `${w.n}　${sec(w)}：今の音は不合格（${w.fault}）。作り直しを頼む。本人が今の音でよいと言ったら、fault を消す` : `${w.n}　${sec(w)}：今は${now(w)}　${w.what}（${about(w)}・${mark(w)}）${w.found ? "　※自動で見つけた所。この動画に合わせて need に書き直す" : ""}`)); }
+/** 届いて入っているが、本人がまだ「よい」と言っていない音。数字だけでは合格にしない */
+export const unheard = (p: Project): string[] => wishes(p).pick.filter((w) => w.made && !w.fault && !w.heard).map((w) => `${w.n}　${sec(w)}：${w.pass}`);

@@ -1,6 +1,7 @@
 import { fft } from "./analyze";
 import { limit, truePeak } from "./dsp";
 import { clipped } from "./pick";
+import type { Voice } from "./sfx-fit";
 
 /* 外で作ってもらった効果音を、動画にそのまま置ける形に整える。前後の無音を切り、大きさを内蔵の音にそろえ、当たる瞬間を見つける */
 
@@ -81,4 +82,10 @@ export function tidy(src: Float32Array[], sr: number, want = 0.8, only?: Hit, ho
   const vol = +Math.min(2, 0.9 * 10 ** ((need - up - Math.max(0, Math.min(3, 2 * Math.log2(sum / 0.8)))) / 20)).toFixed(2); if (n / sr < want * 0.4) faults.push(`全体で${(n / sr).toFixed(2)}秒しかない（頼んだのは約${want}秒）`); else if (live < hold) faults.push(`はっきり鳴るのが${live.toFixed(2)}秒だけで、短く切れて聞こえる（${hold}秒以上続いてほしい）`); else if (sum < hold * 0.25) faults.push(`途切れ途切れで、はっきり鳴る所が合わせて${sum.toFixed(2)}秒しかない`);
   const out = Q.filter((_, i) => i * F < h!.from - 0.02 || i * F > h!.to + 0.02); if (out.length > 20 && all.length === 1) { const s = [...out].sort((x, y) => x - y)[Math.floor(out.length / 2)]!; if (s > h.top * 0.02) faults.push("後ろで、別の音か雑音が鳴っている"); }
   return { ch, sr, dur: n / sr, sync: +sync.toFixed(3), head: a / sr, tail: Math.max(0, (N - z) / sr), vol, live, notes, faults };
+}
+/** 整えた音の、測れる姿（audio/sfx-fit.ts の doubts で、頼んだ物とくらべる） */
+export function voice(ch: Float32Array[], sr: number): Voice {
+  let N = 4096; while (N < ch[0]!.length) N <<= 1; const re = new Float32Array(N), im = new Float32Array(N), n = ch[0]!.length; for (const c of ch) for (let i = 0; i < n; i++) re[i]! += (c[i]! / ch.length) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); fft(re, im);
+  const P = new Float64Array(N / 2), hz = sr / N; let all = 0, mid = 0, k = 0; for (let i = 1; i < N / 2; i++) { P[i] = re[i]! ** 2 + im[i]! ** 2; all += P[i]!; mid += P[i]! * i * hz; if (i * hz > 300 && P[i]! > (P[k] ?? 0)) k = i; }
+  let band = 0; for (let i = Math.ceil(k * 0.97); i <= k * 1.03 && i < N / 2; i++) band += P[i]!; const L = level(ch, sr), top = Math.max(...L), p = L.indexOf(top); return { tone: all ? band / all : 0, hz: k * hz, mid: all ? mid / all : 0, ring: (L.findLastIndex((v) => v >= top * 0.1) - p + 1) * F };
 }

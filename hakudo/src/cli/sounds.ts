@@ -5,7 +5,8 @@ import { inflateRawSync } from "node:zlib";
 import { load } from "./load";
 import { byName, wavPcm } from "../audio/aivis";
 import { sfxInfo } from "../audio/library-index";
-import { hits, tidy, type Hit, type Tidy } from "../audio/made";
+import { hits, tidy, voice, type Hit, type Tidy } from "../audio/made";
+import { doubts } from "../audio/sfx-fit";
 import { wavBlob } from "../audio/mix";
 import type { AssetMeta, Project } from "../engine/types";
 import { soundName, usedSounds } from "../kit/sound";
@@ -54,25 +55,30 @@ const same = (a: unknown, b: string): boolean => { const n = (s: string): string
 function patchStory(x: Obj, w: Wish, id: string, vol: number | undefined, fault: string): boolean {
   const S = ((x.story as Obj | undefined) ?? x).scenes as Obj[]; for (const q of w.places) {
     const s = S[q.i]; if (!s) return false; const L = (Array.isArray(s.sounds) ? s.sounds : s.sounds ? [s.sounds] : []) as Obj[]; s.sounds = L; let o = L.find((y) => same(y.of, q.of) && (typeof y.need === "string" || !w.found));
-    if (!o) L.push((o = { of: q.of, need: w.what, dur: w.dur })); o.made = id; if (vol !== undefined) o.vol = vol; /* 仮の音に合わせた大きさは、届いた音には使わない */ if (fault) o.fault = fault; else delete o.fault;
+    if (!o) L.push((o = { of: q.of, need: w.what, dur: w.dur })); o.made = id; if (vol !== undefined) o.vol = vol; /* 仮の音に合わせた大きさは、届いた音には使わない */ if (fault) o.fault = fault; else delete o.fault; delete o.heard;
   }
   return true;
 }
 function patchProject(p: Project, w: Wish, id: string, vol: number | undefined, fault: string): void {
-  for (const q of w.places) { const s = p.scenes[q.i]!, n = (s.need ?? []).find((y) => y.of === q.of && Math.abs(y.t - q.t) < 0.01); if (n) { n.made = id; if (fault) n.fault = fault; else delete n.fault; } else s.need = [...(s.need ?? []), { t: q.t, of: q.of, what: w.what, dur: w.dur, made: id, ...(fault ? { fault } : {}) }]; if (vol === undefined) continue;
+  for (const q of w.places) { const s = p.scenes[q.i]!, n = (s.need ?? []).find((y) => y.of === q.of && Math.abs(y.t - q.t) < 0.01); if (n) { n.made = id; if (fault) n.fault = fault; else delete n.fault; delete n.heard; } else s.need = [...(s.need ?? []), { t: q.t, of: q.of, what: w.what, dur: w.dur, made: id, ...(fault ? { fault } : {}) }]; if (vol === undefined) continue;
     const C = p.audio.sfx.filter((c) => c.sc === s.id), k = Math.max(0, ...C.map((c) => Number(/_s(\d+)$/.exec(c.id)?.[1] ?? 0))) + 1; p.audio.sfx = [...p.audio.sfx.filter((c) => !(c.sc === s.id && new RegExp(`^${s.id}_s\\d+$`).test(c.id) && c.of === q.of)), { id: `${s.id}_s${k}`, sc: s.id, t: q.t, sound: id, vol, of: q.of }]; }
 }
 
 /** Windows のメモ帳でも読める形で書く */
 export const sheet = (f: string, s: string): void => writeFileSync(resolve(f), "\ufeff" + s.replace(/\n/g, "\r\n") + "\r\n");
 export async function soundsCommand(rest: string[], read: Read, die: Die, write: (p: Project, a: FileAsset[]) => string): Promise<void> {
-  const g = rest.indexOf("--again"), again = g >= 0 ? rest.splice(g, 2)[1] ?? die("--again の後に、頼み直す音の番号を書いてください") : undefined, b = rest.indexOf("--before"), prev = b >= 0 ? rest.splice(b, 2)[1] ?? die("--before の後に、前の動画の台本・HTML か、音の id を書いてください") : undefined, src = rest[0] ?? die("使い方: sounds 台本.json [頼み文.txt] ／ sounds 台本.json 届いた音… 出力.json ／ sounds 台本.json --before 前の動画 [出力.json]");
+  const h = rest.indexOf("--ok"), good = h >= 0 ? rest.splice(h).slice(1).flatMap((x) => x.split(/[,、\s]+/)).filter(Boolean) : undefined, g = rest.indexOf("--again"), again = g >= 0 ? rest.splice(g, 2)[1] ?? die("--again の後に、頼み直す音の番号を書いてください") : undefined, b = rest.indexOf("--before"), prev = b >= 0 ? rest.splice(b, 2)[1] ?? die("--before の後に、前の動画の台本・HTML か、音の id を書いてください") : undefined, src = rest[0] ?? die("使い方: sounds 台本.json [頼み文.txt] ／ sounds 台本.json 届いた音… 出力.json ／ sounds 台本.json --before 前の動画 [出力.json]");
   const raw = load(src) as Obj, full = raw.hakudo === 1, o = rest.length > 1 ? rest.at(-1)! : undefined;
   if (prev !== undefined) {
     if (full) die("前の動画と音を変えるのは、台本（story.json）に対してです"); const B = soundsOf(prev, read, die), was = usedSounds(read(src).p).filter((s) => B.includes(s)), t = ((raw.story as Obj | undefined) ?? raw), f = o ?? src; t.before = B; writeFileSync(resolve(f), JSON.stringify(raw)); const now = usedSounds(read(f).p).filter((s) => B.includes(s));
     console.log(`前の動画と同じ音：${was.length}種 → ${now.length}種${now.length ? `（${now.map(soundName).join("・")}。言葉の意味で決まる音か、台本で名指しした音。その物の音なら、そのままでよい）` : ""}\n✓ ${f}`); return;
   }
   const r = read(src), { pick, rest: over } = wishes(r.p), S = raw.story && typeof raw.story === "object" ? (raw.story as Obj) : raw, plainStory = !full && Array.isArray(S.scenes) && S.scenes.length === r.p.scenes.length;
+  if (good) { // 本人が聞いて、よいと言った音
+    if (/\.html?$/i.test(src)) die("--ok は、台本（story.json）か作品の .json に付けてください"); const L = pick.filter((w) => w.made && (!good.length || good.includes(String(w.n)))); if (!L.length) die("届いている音に、その番号はありません");
+    for (const w of L) for (const q of w.places) { const x = plainStory ? ((S.scenes as Obj[])[q.i]!.sounds as Obj[] | undefined)?.find((y) => same(y.of, q.of) && y.made) : (r.p.scenes[q.i]!.need ?? []).find((y) => y.of === q.of && y.made) as Obj | undefined; if (x) { x.heard = true; delete x.fault; } }
+    writeFileSync(resolve(src), plainStory ? JSON.stringify(raw) : write(r.p, r.assets)); console.log(`本人が聞いて、よいと決めた音：${L.map((w) => `${w.n}「${w.places[0]!.of}」`).join("・")}\n✓ ${src}`); return;
+  }
   if (again !== undefined) { // だめだった1つだけを、だめな点を書いて頼み直す
     const w = pick.find((x) => x.n === Number(again)) ?? die(`${again}番の音は頼んでいません。頼んだのは ${pick.map((x) => `${x.n}（${x.places[0]!.of}）`).join("・")} です`), out = rest.slice(1).find((x) => /\.txt$/i.test(x)), why = rest.slice(1).filter((x) => x !== out).join("。").trim(); if (!w.made) die(`${w.n}番「${w.places[0]!.of}」は、まだ届いていません。頼み文は sounds 台本.json 頼み文.txt で出ます`);
     const fault = [...new Set([w.fault, why].filter(Boolean))].join("。") || die("だめな点を書いてください（例：--again 2 \"短くて、カチッと聞こえる\"）"); if (plainStory) patchStory(raw, w, w.made!, undefined, fault); else patchProject(r.p, w, w.made!, undefined, fault);
@@ -95,7 +101,7 @@ export async function soundsCommand(rest: string[], read: Read, die: Die, write:
   if (!got.size) die("入れられる音がありませんでした"); const metas: FileAsset[] = [];
   for (const [w, { q, t }] of [...got].sort((a, b) => a[0].n - b[0].n)) {
     const id = `oto_${w.n}`, f = join(dir, `${id}.wav`); writeFileSync(f, Buffer.from(await wavBlob(t.ch, t.sr).arrayBuffer())); metas.push({ id, name: w.places[0]!.of, kind: "audio", mime: "audio/wav", dur: +t.dur.toFixed(3), sync: t.sync, file: f });
-    const fault = t.faults.join("。"); if (plainStory) patchStory(raw, w, id, t.vol, fault); else patchProject(r.p, w, id, t.vol, fault); const cutBy = t.head + t.tail; console.log(`${w.n}　${q.g.name} → ${w.places.map((x) => `${x.at.toFixed(1)}秒「${x.of}」`).join("・")}　${t.dur.toFixed(2)}秒${t.from ? `（${(q.g.ch[0]!.length / q.g.sr).toFixed(1)}秒のうち、${t.from.map(([x, y]) => `${x.toFixed(2)}〜${y.toFixed(2)}秒`).join("と、")}を${t.from.length > 1 ? "つないで" : "切り出して"}使った）` : cutBy > 0.05 ? `（前${t.head.toFixed(2)}秒・後ろ${t.tail.toFixed(2)}秒を切った）` : ""}、大きさをそろえた`); console.log(fault ? `  ✗ 測れる条件：不合格。${fault}` : `  ○ 測れる条件：合格（はっきり鳴る所 ${t.live.toFixed(2)}秒）。聞いて決める条件：${w.pass}`); for (const n of [...(q.how ? [q.how] : []), ...t.notes]) console.log("  ◇ " + n);
+    const fault = t.faults.join("。"); if (plainStory) patchStory(raw, w, id, t.vol, fault); else patchProject(r.p, w, id, t.vol, fault); const cutBy = t.head + t.tail; console.log(`${w.n}　${q.g.name} → ${w.places.map((x) => `${x.at.toFixed(1)}秒「${x.of}」`).join("・")}　${t.dur.toFixed(2)}秒${t.from ? `（${(q.g.ch[0]!.length / q.g.sr).toFixed(1)}秒のうち、${t.from.map(([x, y]) => `${x.toFixed(2)}〜${y.toFixed(2)}秒`).join("と、")}を${t.from.length > 1 ? "つないで" : "切り出して"}使った）` : cutBy > 0.05 ? `（前${t.head.toFixed(2)}秒・後ろ${t.tail.toFixed(2)}秒を切った）` : ""}、大きさをそろえた`); console.log(fault ? `  ✗ 測れる条件：不合格。${fault}` : `  ○ 長さ・割れ・雑音：問題なし（はっきり鳴る所 ${t.live.toFixed(2)}秒）`); for (const d of doubts(voice(t.ch, t.sr), w.real, w.what)) console.log("  ▲ " + d); console.log(`  耳で確かめてほしい（まだ合格ではない）：${w.pass}`); for (const n of [...(q.how ? [q.how] : []), ...t.notes]) console.log("  ◇ " + n);
   }
   const keep = (L: unknown): Obj[] => (Array.isArray(L) ? (L as Obj[]) : []).filter((a) => !metas.some((m) => m.id === a.id));
   if (plainStory) { const from = dirname(resolve(src)), to = dirname(resolve(o)); raw.assets = [...keep(raw.assets).map((a) => (typeof a.file === "string" && from !== to ? { ...a, file: resolve(from, a.file) } : a)), ...metas.map((m) => ({ ...m, file: relative(to, m.file!) || m.file }))]; writeFileSync(resolve(o), JSON.stringify(raw)); }

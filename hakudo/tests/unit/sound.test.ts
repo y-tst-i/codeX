@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest";
 import { readStory, storyProject } from "../../src/ai/story";
 import { SFX, sfxInfo } from "../../src/audio/library-index";
 import { kindOf, METAL, realOf, sfxDoc } from "../../src/audio/sfx-about";
-import { audible, tidy } from "../../src/audio/made";
+import { audible, tidy, voice } from "../../src/audio/made";
+import { clash, doubts, fit, readReal, type Real } from "../../src/audio/sfx-fit";
 import { dipTimes } from "../../src/engine/render";
 import { buildScene } from "../../src/kit/build";
 import { retempoProject } from "../../src/kit/edit";
 import { RECIPES } from "../../src/kit/recipes";
 import { even, meaning, RETIRED, soundNotes, soundSheet, spotAt, usedSounds } from "../../src/kit/sound";
 import { STYLES } from "../../src/kit/styles";
-import { askSheet, MOST, wishes, wishNotes } from "../../src/kit/wish";
+import { askSheet, MOST, unheard, wishes, wishNotes } from "../../src/kit/wish";
 
 const make = (scenes: object[], o: object = {}) => { const r = readStory({ name: "音", style: "riso", song: null, scenes, ...o }), p = storyProject(r.story); return { p: p.project, notes: [...r.notes, ...p.notes] }; };
 const pan = (o: object = {}) => ({ id: "pan1", type: "shape", shape: "rect", x: 1400, y: 600, w: 400, h: 400, fill: "$a", in: { type: "pop", dur: 0.6, delay: 0.5 }, tag: "pan", ...o });
@@ -132,7 +133,7 @@ describe("画面の物と、音の素性", () => {
     expect(["toggle", "tape", "creak", "whoosh_deep"].map(kindOf)).toEqual(["elec", "code", "rec", "air"]); const d = sfxDoc(RETIRED); expect(d).toContain("creak｜きしむ（木の扉のきしみ）"); for (const s of SFX) expect(d.includes(`\n${s.id}｜`), s.id).toBe(!RETIRED.has(s.id));
   });
   it("本物らしい絵の横の電子音・コードの物の音・別の材質・別の物の音を知らせる。同じ材質の録音は何も言わない", () => {
-    const say1 = (sound: string): string => soundNotes(go({ sounds: [{ of: "hashi", sound }] })).join("\n");
+    const say1 = (sound: string): string => soundNotes(go({ sounds: [{ of: "hashi", sound }] })).filter((x) => !x.startsWith("見立て")).join("\n");
     expect(say1("toggle")).toContain("電子音です"); expect(say1("tape")).toContain("コードで作った物の音です"); expect(say1("k_metal")).toMatch(/画面の「箸」の音ではありません/); expect(say1("creak")).toContain("木の扉のきしみ"); for (const ok of ["hit_wood", "swish_flick", "impact_deep"]) expect(say1(ok), ok).toBe("");
   });
   it("本物らしい絵の場面では、電子音とコードの物の音を自動で選ばない。アプリの画面では選んでよい", () => {
@@ -147,5 +148,32 @@ describe("画面の物と、音の素性", () => {
   it("後から頼み足した音には、空いている番号が付く。入っている音の番号は変わらない", () => {
     const st = readStory({ name: "音", style: "riso", song: null, scenes: [{ ...say, sounds: [{ of: "かりっと", need: "紙のふたをはがす音" }] }, { ...need, sounds: need.sounds.map((s, i) => ({ ...s, made: `oto_${i + 1}` })) }] }).story, p = storyProject(st, [asset("oto_1"), asset("oto_2")]).project, L = wishes(p).pick;
     expect(L.map((w) => [w.n, w.made])).toEqual([[3, undefined], [1, "oto_1"], [2, "oto_2"]]); expect(askSheet(p)).toContain("oto_3.wav"); expect(askSheet(p)).not.toContain("oto_1.wav");
+  });
+});
+describe("音の見立て", () => {
+  const R = (s: string): Real => readReal(s).real!, wood = "木の箸2本／木／そろって当たる／小／近い／0.4秒", lid = "カップ麺のふた／紙／はがす／小／近い／1.2秒", glow = "明かりがつく／光／合図";
+  it("物・材質・動きを読み、足りない所を言う", () => {
+    expect(R(lid)).toEqual({ thing: "カップ麺のふた", mat: "紙", mats: ["紙"], act: "はがす", size: 0, near: "近い", sec: 1.2 }); expect(R("天板/金属と木/台に置く/大").mats.sort()).toEqual(["木", "金属"].sort()); expect(readReal("ふた／紙").bad).toEqual(["動き"]); expect(readReal("ふた").bad).toEqual(["材質", "動き"]);
+  });
+  it("直す前のカップ麺で合わなかった音を、全部合わないと言う。合っている音には何も言わない", () => {
+    for (const [r, id, why] of [[glow, "toggle", "電子音"], [glow, "sparkle", "電子音"], [glow, "creak", "と分かる音"], [lid, "tape", "材質が違う"], [lid, "creak", "材質が違う"], [wood, "impact_metal", "材質が違う"], [wood, "k_metal", "材質が違う"], [wood, "k_wood", "大きさが違う"], [wood, "whoosh_fast", "物そのものの音ではない"]] as const) expect(clash(R(r), id, true), `${r} ${id}`).toContain(why);
+    for (const [r, id] of [["やかん／金属／ゆれる／中", "k_tin"], ["時計の針／時間／合図", "k_wood"], [glow, "whoosh_soft"], ["扉／木／開く／大", "door_open"], ["送信ボタン／電子／押す", "click"], ["食パン／食べ物／台に置く／中", "leather"]] as const) expect(clash(R(r), id, true), `${r} ${id}`).toBe("");
+  });
+  it("合う音だけを選ぶ。無ければ何も選ばず、惜しい音と理由を出す", () => {
+    expect(fit(R("本／紙／置く"), true).ok.slice(0, 2).sort()).toEqual(["book_place", "card"]); for (const r of [lid, wood, "湯気／湯気／もれる／小"]) expect(fit(R(r), true).ok, r).toEqual([]); expect(fit(R(wood), true).near.length).toBeGreaterThan(0);
+    const go = (o: object) => make([{ ...say, tune: { add: [pan()] }, sounds: [{ of: "pan", ...o }] }]), a = go({ real: "本／紙／台に置く" }), b = go({ real: wood }), c = go({ real: "ふた／紙／はがす／小／近い／1.2秒" }), d = go({ sound: null, why: "曲で足りる" }), S = (x: typeof a) => x.p.audio.sfx.filter((q) => q.of === "pan").map((q) => q.sound);
+    expect(["card", "book_place"]).toContain(S(a)[0]); expect(a.p.audio.sfx.find((q) => q.of === "pan")!.real).toBe("本／紙／台に置く"); expect(S(b)).toEqual(["clapper"]); expect(S(c)).toEqual([]); expect(c.notes.join()).toContain("合う手持ちの音がありません"); expect(d.p.scenes[0]!.mute).toEqual([{ of: "pan", why: "曲で足りる" }]); expect(soundNotes(d.p).join()).not.toContain("「pan」"); expect(go({ real: "ふた／紙" }).notes.join()).toContain("動きが読み取れません");
+  });
+  it("飛び出して大きい音と、重なりすぎる所を知らせる", () => {
+    const { p } = make([{ ...say, tune: { add: [pan()] }, sounds: [{ of: "pan", sound: "creak" }] }]), N = (q: typeof p) => soundNotes(q).join("\n"), up = { ...p, audio: { ...p.audio, sfx: p.audio.sfx.map((c) => (c.sound === "creak" ? { ...c, vol: 1.2 } : c)) } }; expect(N(p)).not.toContain("飛び出します"); expect(N(up)).toContain("飛び出します");
+    const many = { ...p, audio: { ...p.audio, sfx: ["k_tin", "k_wood", "boom_deep", "braam_hit"].map((sound, i) => ({ id: `z${i}`, sc: "s1", t: 2 + i * 0.02, sound })) } }; expect(N(many)).toContain("4つの音が重なります");
+  });
+  it("頼み文に材質とまちがえやすい音が入る。届いた音は数字だけでは合格にせず、本人の印で一覧から消える", () => {
+    const go = (o: object) => storyProject(readStory({ name: "音", style: "riso", song: null, scenes: [{ ...say, sounds: [{ of: "かりっと", need: "木の箸を2本、1回だけ打ち合わせる音", real: wood, ...o }] }] }).story, [asset("oto_1")]).project, t = askSheet(go({}))!;
+    expect(t).toContain("鳴る物：木の箸2本（木・小さい）"); expect(t).toContain("金属の「キーン」"); expect(unheard(go({ made: "oto_1" }))).toHaveLength(1); expect(unheard(go({ made: "oto_1", heard: true }))).toEqual([]);
+  });
+  it("届いた音が、1つの高さに集まる・響きが長い・こもる時は、怪しい所として出す。乾いた短い音には出さない", () => {
+    const sr = 48000, mk = (f: (t: number, i: number) => number, d = 0.6): Float32Array[] => [Float32Array.from({ length: Math.round(sr * d) }, (_, i) => f(i / sr, i))]; let z = 1; const rnd = (): number => ((z = (z * 16807) % 2147483647) / 2147483647) * 2 - 1, D = (ch: Float32Array[]): string => doubts(voice(ch, sr), R(wood), "").join("\n");
+    expect(D(mk((t) => 0.5 * Math.sin(2 * Math.PI * 1400 * t) * Math.exp(-t * 60)))).toContain("1つの高さ"); expect(D(mk((t) => 0.4 * rnd() * Math.exp(-t * 3), 1.2))).toContain("響きが"); expect(D(mk((t) => 0.4 * rnd() * Math.exp(-t * 90)))).toBe(""); expect(doubts(voice(mk((t) => 0.5 * Math.sin(2 * Math.PI * 1400 * t) * Math.exp(-t * 8)), sr), R("鐘／金属／鳴る／小"), "")).toEqual([]);
   });
 });
