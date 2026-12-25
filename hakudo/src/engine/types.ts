@@ -380,7 +380,7 @@ export interface Scene {
   star?: { of: string; what?: string };
   /** この動画のために作ってもらう音（t は場面の頭から）。made は、届いて入っている音の素材の id */
   need?: { t: number; of: string; what: string; dur?: number; made?: string; /** 作り方を考え直してもらう、難しい音 */ hard?: boolean; /** はっきり鳴り続けてほしい秒数 */ hold?: number; /** 聞いて決める、合格の条件 */ pass?: string; /** 入っている音の、だめな点。頼み直す */ fault?: string; /** 音の見立て */ real?: string; /** 本人が聞いて、よいと決めた */ heard?: boolean }[];
-  /** 考えた上で、鳴らさないと決めた物 */ mute?: { of: string; why?: string }[];
+  /** 考えた上で、鳴らさないと決めた物。with は、同じ時に鳴る物の音が、その言葉の音を兼ねる時の、その物の名前 */ mute?: { of: string; why?: string; with?: string }[];
   /** この動画のために作ってもらう画像（kit/picture.ts）。空の並びは「この場面では頼まない」。to=置く所 swap=前の姿から入れ替わる ref=見本に添える素材 was=替えた元の素材 temp=届くまで出しておく絵の tag made=届いて入っている素材の id */
   pics?: { t: number; of: string; what: string; as?: "thing" | "back" | "photo"; to?: string; swap?: boolean; ref?: string; was?: string; thing?: string; view?: string; temp?: string; clear?: boolean; hard?: boolean; pass?: string; made?: string; fault?: string }[];
   /** わざと止めて見せる場面の、理由 */

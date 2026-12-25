@@ -105,7 +105,7 @@ export function storyProject(s0: Story, assets: Project["assets"] = []): { proje
   s.scenes.forEach((x, i) => { if (!x.shot || !r.project.scenes[i]) return; const k = applyShot(r.project, i, x.shot); notes.push(...k.notes); r = sanitize({ ...r.project, scenes: r.project.scenes.map((q, j) => (j === i ? k.scene : q)) }); notes.push(...r.notes); });
   // 頼んだ画像の予定を先に入れる。音は、画像が届いた後の姿（本物らしい絵か）に合わせて選ぶ
   if (s.scenes.some((x) => x.pics)) { const k = bindPics(r.project, s.scenes); notes.push(...k.notes); r = sanitize(k.project); notes.push(...r.notes); }
-  { const k = bindSounds(r.project, s.scenes, (i) => s.scenes[i]?.calm ?? !!s.calm); notes.push(...k.notes); r = sanitize(vary(ground(k.project), s.before ?? [])); notes.push(...r.notes); }
+  { const k = bindSounds(r.project, s.scenes, (i) => s.scenes[i]?.calm ?? !!s.calm); notes.push(...k.notes); r = sanitize(vary(ground(k.project, s.before), s.before ?? [])); notes.push(...r.notes); }
   // 残した物や手直しで置き場所の変わった字を、会社の色でもう一度見る
   if (s.brand) { r = { ...r, project: { ...r.project, scenes: r.project.scenes.map((_, i) => readable(r.project, i)) } }; notes.push(...logoMarks(r.project).notes); }
   return { project: r.project, notes };

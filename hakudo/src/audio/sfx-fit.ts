@@ -1,11 +1,12 @@
 import { SFX, sfxInfo } from "./library-index";
 import { kindOf, realOf } from "./sfx-about";
+import { lettersFor } from "./word-fit";
 
 /* 音の見立て。「画面のこの物が、この動きをしたら、実際にどんな音がするか」を先に言葉で書き、材質・動き・大きさ・長さが合う音だけを選ぶ。
    書き方は「物／材質／動き／大きさ／近さ／秒」。例：紙のふた／紙／はがす／小／近い／1.2秒 */
 
 /** 材質と動きの呼び方。先に出てきた物を、その物の材質とみなす */
-const MAT: [string, RegExp][] = [["光", /光|明かり|字|文字|言葉|数字|時間|気持ち|なし/], ["電子", /電子|画面|アプリ|機械|デジタル/], ["湯気", /湯気|蒸気|煙|霧/], ["食べ物", /食べ物|食材|パン|肉|麺|野菜|果物|菓子|卵|ごはん/], ["紙", /紙|段ボール|本/], ["布", /布|綿|毛|服|革紐/], ["革", /革/], ["木", /木|竹/], ["ガラス", /ガラス/], ["陶器", /陶|磁器|焼き物/], ["樹脂", /樹脂|プラ|ビニール|ゴム/], ["金属", /金属|鉄|鋼|アルミ|銅|ブリキ|ステンレス|銀/], ["石", /石|岩|コンクリ|アスファルト/], ["草", /草|葉|芝/], ["雪", /雪|氷/], ["土", /土|砂/], ["水", /水|湯(?!気)|汁|油|酒|液|茶/], ["体", /体|手|指|足|肌|人/], ["空気", /空気|風/]];
+const MAT: [string, RegExp][] = [["字", /字|言葉|題名|名前/], ["光", /光|明かり|時間|気持ち|なし/], ["電子", /電子|画面|アプリ|機械|デジタル/], ["湯気", /湯気|蒸気|煙|霧/], ["食べ物", /食べ物|食材|パン|肉|麺|野菜|果物|菓子|卵|ごはん/], ["紙", /紙|段ボール|本/], ["布", /布|綿|毛|服|革紐/], ["革", /革/], ["木", /木|竹/], ["ガラス", /ガラス/], ["陶器", /陶|磁器|焼き物/], ["樹脂", /樹脂|プラ|ビニール|ゴム/], ["金属", /金属|鉄|鋼|アルミ|銅|ブリキ|ステンレス|銀/], ["石", /石|岩|コンクリ|アスファルト/], ["草", /草|葉|芝/], ["雪", /雪|氷/], ["土", /土|砂/], ["水", /水|湯(?!気)|汁|油|酒|液|茶/], ["体", /体|手|指|足|肌|人/], ["空気", /空気|風/]];
 const ACT: [string, RegExp][] = [["合図", /合図|知らせ|印象|強調|勢い|現れ|見えてくる/], ["きしむ", /きし/], ["ふるえる", /ふるえ|震え|ゆれ|揺れ|かたかた|カタカタ|鳴り合/], ["もれる", /もれ|漏れ|噴|しゅう|立ちのぼ|立ち上|広が|ふくら/], ["はがす", /はが|剥/], ["破る", /破|裂/], ["丸める", /丸め|くしゃ|包/], ["めくる", /めく/], ["閉まる", /閉/], ["開く", /開/], ["切る", /切|刻|けず|削/], ["割る", /割|砕|折|かじ|噛/], ["注ぐ", /注|流|こぼ|滴|しずく/], ["煮える", /煮|沸|焼|揚|とけ|溶/], ["こする", /こす|すべ|滑|ずれ|なで|触/], ["歩く", /歩|走|踏/], ["押す", /押|打鍵/], ["置く", /置|のせ|載|落|倒|転/], ["当たる", /当た|ぶつ|打|たた|叩|そろ|揃|合わせ|交わ|鳴/], ["通る", /通|飛|動|振|来|去|回|上が|下が|寄|吹/]];
 /** 続く間ずっと鳴る動き */
 const LASTING = new Set(["ふるえる", "もれる", "はがす", "破る", "丸める", "注ぐ", "煮える", "こする"]), SIZE = ["小", "中", "大"];
@@ -32,21 +33,23 @@ const KIN = new Set(["当たる", "置く"]);
 const SOFT = new Set(["食べ物", "革", "布", "体"]);
 /** 主になる材質がこれなら、相手の材質だけが合う音では代わりにならない（窓に当たる雨粒に、ガラスのぶつかる音は使えない） */
 const LEAD = new Set(["水", "湯気", "食べ物", "布", "紙", "草", "雪", "土"]);
+/** 物の音ではなく、動きや字に付ける小さな印の音 */
+export const isSign = (r: Real): boolean => r.act === "合図" || r.mat === "字";
 /** 見立てに合わない理由。合っていれば空。real は写真や本物らしい絵か */
 export function clash(r: Real, id: string, real: boolean): string {
-  const k = kindOf(id), o = OBJ[id]; if (!k) return "";
-  if (k === "elec") return r.mat === "電子" ? "" : r.act === "合図" ? (real ? "電子音なので、本物らしい絵の横では合図も浮く" : "") : `電子音。${r.thing}の音ではない`;
-  if (k === "inst") return r.act === "合図" && !real ? "" : r.act === "合図" ? "楽器の音なので、曲とは別の楽器が鳴ったように聞こえる" : `楽器の音。${r.thing}の音ではない`;
+  const k = kindOf(id), o = OBJ[id], sign = isSign(r); if (!k) return "";
+  if (k === "elec") return r.mat === "電子" ? "" : sign ? (real ? "電子音なので、本物らしい絵の横では合図も浮く" : "") : `電子音。${r.thing}の音ではない`;
+  if (k === "inst") return sign && !real ? "" : sign ? "楽器の音なので、曲とは別の楽器が鳴ったように聞こえる" : `楽器の音。${r.thing}の音ではない`;
   if (id === "swish_zing" && real && !r.mats.includes("金属")) return "刃物のような高い風切りなので、刃物が無い画面では浮く";
-  if (r.act === "合図") return k === "air" && id !== "impact_metal" ? "" : NEUTRAL.has(id) ? "" : `「${realOf(id) ?? sfxInfo(id)!.label}」と分かる音なので、合図にすると別の物に聞こえる`;
-  if (r.mat === "光") return "光や言葉は、実際には音がしない。鳴らすなら動きの所を「合図」と書く"; if (k === "air" && !o) return r.act === "通る" || r.mat === "空気" ? "" : "動きや衝撃の音で、物そのものの音ではない";
+  if (sign) return k === "air" && id !== "impact_metal" ? "" : NEUTRAL.has(id) ? "" : `「${realOf(id) ?? sfxInfo(id)!.label}」と分かる音なので、${r.mat === "字" ? "字の動きに付けると別の物に聞こえる。言葉の意味がその物なら、見立てにその物を書く" : "合図にすると別の物に聞こえる"}`;
+  if (r.mat === "光") return "光は、実際には音がしない。鳴らすなら動きの所を「合図」と書く"; if (k === "air" && !o) return r.act === "通る" || r.mat === "空気" ? "" : "動きや衝撃の音で、物そのものの音ではない";
   if (!o) return ""; if ((!r.mats.includes(o[0]) || (LEAD.has(r.mat) && o[0] !== r.mat)) && !(KIN.has(r.act) && SOFT.has(r.mat) && SOFT.has(o[0]) && o[1].includes("置く"))) return `材質が違う（${r.mat}ではなく、${o[0]}の音）`; const A = o[1].split(" "); if (!A.includes(r.act) && !(KIN.has(r.act) && A.some((a) => KIN.has(a)))) return `動きが違う（${r.act}ではなく、${A[0]}音）`;
   if (Math.abs(SIZE.indexOf(o[2]) - r.size) > 1) return `大きさが違う（${SIZE[r.size]}さい物に、${o[2]}きい物の音）`.replace("大さい", "大きい").replace("小きい", "小さい"); if (real && k === "code") return "コードで作った音なので、本物らしい絵の横では機械の音に聞こえる";
   const d = sfxInfo(id)!.dur; return r.sec && LASTING.has(r.act) && d < r.sec * 0.5 ? `短すぎる（${r.sec}秒続く動きに、${d.toFixed(1)}秒の音）` : "";
 }
 /** 見立てに合う手持ちの音。合う順。無ければ、惜しい音と、合わない理由 */
 export function fit(r: Real, real: boolean, skip: ReadonlySet<string> = new Set()): { ok: string[]; near: { id: string; why: string }[] } {
-  if (r.act === "合図" || r.mat === "光") return { ok: [], near: [] }; const L = SFX.filter((s) => !skip.has(s.id) && (OBJ[s.id] || (r.mat === "電子" && kindOf(s.id) === "elec") || (r.mat === "空気" && kindOf(s.id) === "air"))).map((s) => ({ id: s.id, why: clash(r, s.id, real), o: OBJ[s.id] })), rank = (q: { id: string; o?: [string, string, string] }): number => (q.o ? (q.o[0] === r.mat ? 0 : r.mats.includes(q.o[0]) ? 0.3 : 0.8) + (q.o[1].includes(r.act) ? 0 : 1) + Math.abs(SIZE.indexOf(q.o[2]) - r.size) * 0.6 : 0) + (kindOf(q.id) === "rec" ? 0 : 0.5);
+  if (r.mat === "字") return { ok: lettersFor(r.act).filter((id) => !skip.has(id)), near: [] }; if (r.act === "合図" || r.mat === "光") return { ok: [], near: [] }; const L = SFX.filter((s) => !skip.has(s.id) && (OBJ[s.id] || (r.mat === "電子" && kindOf(s.id) === "elec") || (r.mat === "空気" && kindOf(s.id) === "air"))).map((s) => ({ id: s.id, why: clash(r, s.id, real), o: OBJ[s.id] })), rank = (q: { id: string; o?: [string, string, string] }): number => (q.o ? (q.o[0] === r.mat ? 0 : r.mats.includes(q.o[0]) ? 0.3 : 0.8) + (q.o[1].includes(r.act) ? 0 : 1) + Math.abs(SIZE.indexOf(q.o[2]) - r.size) * 0.6 : 0) + (kindOf(q.id) === "rec" ? 0 : 0.5);
   return { ok: L.filter((q) => !q.why).sort((a, b) => rank(a) - rank(b)).map((q) => q.id), near: L.filter((q) => q.why && q.o && (q.o[0] === r.mat || q.o[1].split(" ").includes(r.act))).sort((a, b) => rank(a) + (a.o![0] === r.mat ? 0 : 1) - rank(b) - (b.o![0] === r.mat ? 0 : 1)).slice(0, 3) };
 }
 /** 作ってもらう時に、まちがえやすい音。合格の条件に足す */

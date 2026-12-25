@@ -1,6 +1,7 @@
 import { sfxInfo } from "../audio/library-index";
 import { byCode, kindOf, METAL, realOf } from "../audio/sfx-about";
-import { clash, fit, readReal } from "../audio/sfx-fit";
+import { clash, fit, isSign, readReal } from "../audio/sfx-fit";
+import { CLASHES, LETTERS, reasonOf, twin, wayOf } from "../audio/word-fit";
 import { members } from "../engine/link";
 import { accentCues } from "../engine/render";
 import { animLength } from "../engine/text";
@@ -82,12 +83,12 @@ export function match(st: Style, i: number, body: Layer[], cues: SfxCue[], trans
 }
 
 /** 台本で、絵や言葉を名指しして付ける音。need は、この動画のために作ってもらう音。sound もあれば仮の音として鳴らし、無ければ鳴らさずに残す */
-export interface SoundSpec { of: string; sound?: string[] | null; need?: string; /** 作ってもらう音の長さ（秒） */ dur?: number; /** 届いた音の素材の id。無くなったら、sound か無音に戻る */ made?: string; /** 難しい音（true）・簡単な音（false）。省くと文から決める */ hard?: boolean; /** はっきり鳴り続けてほしい秒数 */ hold?: number; /** 聞いて決める、合格の条件 */ pass?: string; /** 入っている音の、だめな点 */ fault?: string; /** 音の見立て。「物／材質／動き／大きさ／近さ／秒」 */ real?: string; /** 本人が聞いて、よいと決めた */ heard?: boolean; /** 鳴らさないと決めた理由。コードで作った音を鳴らす時は、画面の何の勢いか */ why?: string; /** sound も need も書いていないので、見立てから選ぶ */ pick?: boolean; at?: number | "in" | "move" | "out"; vol?: number; rate?: number }
+export interface SoundSpec { of: string; sound?: string[] | null; need?: string; /** 作ってもらう音の長さ（秒） */ dur?: number; /** 届いた音の素材の id。無くなったら、sound か無音に戻る */ made?: string; /** 難しい音（true）・簡単な音（false）。省くと文から決める */ hard?: boolean; /** はっきり鳴り続けてほしい秒数 */ hold?: number; /** 聞いて決める、合格の条件 */ pass?: string; /** 入っている音の、だめな点 */ fault?: string; /** 音の見立て。「物／材質／動き／大きさ／近さ／秒」 */ real?: string; /** 本人が聞いて、よいと決めた */ heard?: boolean; /** 鳴らさないと決めた理由。コードで作った音を鳴らす時は、画面の何の勢いか */ why?: string; /** 言葉の時に使う。同じ時に鳴る物の音が、この言葉の音も兼ねる。その物の名前 */ with?: string; /** sound も need も書いていないので、見立てから選ぶ */ pick?: boolean; at?: number | "in" | "move" | "out"; vol?: number; rate?: number }
 export function readSounds(x: unknown): SoundSpec[] {
   const n = (v: unknown, a: number, b: number): number | undefined => (typeof v === "number" && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : undefined);
   return (Array.isArray(x) ? x : x && typeof x === "object" ? [x] : []).slice(0, 24).flatMap((q: unknown): SoundSpec[] => {
     if (!q || typeof q !== "object") return []; const o = q as Record<string, unknown>, of = typeof o.of === "string" ? o.of.replace(/^[「"]|[」"]$/g, "").trim() : ""; if (!of) return []; const need = typeof o.need === "string" && o.need.trim() ? o.need.trim().slice(0, 120) : undefined, S = (Array.isArray(o.sound) ? o.sound : [o.sound]).filter((s): s is string => typeof s === "string" && !!s && s !== "none").slice(0, 2);
-    return [{ of, sound: S.length ? S : null, ...(need ? { need } : {}), ...(n(o.dur, 0.1, 6) !== undefined ? { dur: n(o.dur, 0.1, 6)! } : {}), ...(typeof o.made === "string" && o.made ? { made: o.made } : {}), ...(typeof o.hard === "boolean" ? { hard: o.hard } : {}), ...(n(o.hold, 0, 6) !== undefined ? { hold: n(o.hold, 0, 6)! } : {}), ...(typeof o.pass === "string" && o.pass.trim() ? { pass: o.pass.trim().slice(0, 80) } : {}), ...(typeof o.fault === "string" && o.fault.trim() ? { fault: o.fault.trim().slice(0, 200) } : {}), ...(typeof o.real === "string" && o.real.trim() ? { real: o.real.trim().slice(0, 80), ...(o.sound === undefined && !need ? { pick: true } : {}) } : {}), ...(o.heard === true ? { heard: true } : {}), ...(typeof o.why === "string" && o.why.trim() ? { why: o.why.trim().slice(0, 80) } : {}), ...(n(o.at, 0, 600) !== undefined ? { at: n(o.at, 0, 600)! } : ["in", "move", "out"].includes(o.at as string) ? { at: o.at as "in" } : {}), ...(n(o.vol, 0, 2) !== undefined ? { vol: n(o.vol, 0, 2)! } : {}), ...(n(o.rate, 0.5, 2) !== undefined ? { rate: n(o.rate, 0.5, 2)! } : {}) }];
+    return [{ of, sound: S.length ? S : null, ...(need ? { need } : {}), ...(n(o.dur, 0.1, 6) !== undefined ? { dur: n(o.dur, 0.1, 6)! } : {}), ...(typeof o.made === "string" && o.made ? { made: o.made } : {}), ...(typeof o.hard === "boolean" ? { hard: o.hard } : {}), ...(n(o.hold, 0, 6) !== undefined ? { hold: n(o.hold, 0, 6)! } : {}), ...(typeof o.pass === "string" && o.pass.trim() ? { pass: o.pass.trim().slice(0, 80) } : {}), ...(typeof o.fault === "string" && o.fault.trim() ? { fault: o.fault.trim().slice(0, 200) } : {}), ...(typeof o.real === "string" && o.real.trim() ? { real: o.real.trim().slice(0, 80), ...(o.sound === undefined && !need && !o.with ? { pick: true } : {}) } : {}), ...(typeof o.with === "string" && o.with.trim() && !S.length && !need ? { with: o.with.replace(/^[「"]|[」"]$/g, "").trim().slice(0, 60) } : {}), ...(o.heard === true ? { heard: true } : {}), ...(typeof o.why === "string" && o.why.trim() ? { why: o.why.trim().slice(0, 80) } : {}), ...(n(o.at, 0, 600) !== undefined ? { at: n(o.at, 0, 600)! } : ["in", "move", "out"].includes(o.at as string) ? { at: o.at as "in" } : {}), ...(n(o.vol, 0, 2) !== undefined ? { vol: n(o.vol, 0, 2)! } : {}), ...(n(o.rate, 0.5, 2) !== undefined ? { rate: n(o.rate, 0.5, 2)! } : {}) }];
   });
 }
 const norm = (s: string): string => s.normalize("NFKC").replace(/[\s*、。，．]/g, ""), CUT = "切り替え";
@@ -124,10 +125,10 @@ export function bindSounds(p0: Project, specs: { sounds?: SoundSpec[] }[], quiet
       const q = { ...q0 }; if (q.of === CUT) { const c = C.find((x) => x.id === `${s.id}_c0`); if (!c) { no("この場面に切り替えの音はありません"); continue; } if (!q.sound) C = C.filter((x) => x !== c); else c.sound = q.sound[0]!; if (q.vol !== undefined) c.vol = q.vol * g; continue; }
       const F = find(s, q.of), L = F.length ? F : members(s, q.of); if (!L.length) { no(`「${q.of}」は見つかりません（画面に出ている言葉か、絵の tag で書いてください）`); continue; }
       const R = q.real ? readReal(q.real) : undefined; if (R && !R.real) no(`「${q.of}」の real の${R.bad.join("・")}が読み取れません（「物／材質／動き／大きさ／近さ／秒」。例：紙のふた／紙／はがす／小／近い／1.2秒）`);
-      if (q.pick && R?.real) { const f = fit(R.real, trueTo(p, s), RETIRED); if (f.ok[0]) q.sound = [f.ok[0]]; else no(R.real.act === "合図" || R.real.mat === "光" ? `「${q.of}」は実際には音がしない物です。鳴らすなら、動きと衝撃の音か、小さな録音を sound に書く。要らなければ "sound":null` : `「${q.of}」（${R.real.thing}）に合う手持ちの音がありません${f.near.length ? `（惜しい音：${f.near.map((x) => `${name(x.id)}＝${x.why}`).join("、")}）` : ""}。主役の音なら need で頼む。ちがうなら "sound":null と why を書いて鳴らさない`); }
-      if (!q.pick && !q.need && !q.sound) mute.push({ of: q.of, ...(q.why ? { why: q.why } : {}) });
+      if (q.pick && R?.real) { const f = fit(R.real, trueTo(p, s), RETIRED); if (f.ok[0]) q.sound = [f.ok[0]]; else no(isSign(R.real) || R.real.mat === "光" ? `「${q.of}」は実際には音がしない物です。鳴らすなら、動きと衝撃の音か、小さな録音を sound に書く。要らなければ "sound":null` : `「${q.of}」（${R.real.thing}）に合う手持ちの音がありません${f.near.length ? `（惜しい音：${f.near.map((x) => `${name(x.id)}＝${x.why}`).join("、")}）` : ""}。主役の音なら need で頼む。ちがうなら "sound":null と why を書いて鳴らさない`); }
+      if (!q.pick && !q.need && !q.sound) mute.push({ of: q.of, ...(q.why ? { why: q.why } : {}), ...(q.with ? { with: q.with } : {}) });
       const own = new Set(L.map((l) => l.id)), text = L.every((l) => l.type === "text"), whole = text && L.some((l) => norm(plain(l as TextLayer)) === norm(q.of) || norm(plain(l as TextLayer)).startsWith(norm(q.of))), T = when(s, L, q);
-      if (T === undefined) { no(`「${q.of}」は動き出す所が無いので、at に秒を書いてください`); continue; } const t = +Math.max(0, T).toFixed(3);
+      if (T === undefined) { if (!q.pick && !q.need && !q.sound) continue; no(`「${q.of}」は動き出す所が無いので、at に秒を書いてください`); continue; } const t = +Math.max(0, T).toFixed(3);
       C = C.filter((c) => !(auto(s, c) && c.of && own.has(c.of) && (!text || whole || Math.abs(c.t - t) < 0.1)));
       const eye = (k: number): Partial<SfxCue> => ({ ...(q.real && !k ? { real: q.real } : {}), ...(q.why ? { why: q.why } : {}) }), asset = (id: string): boolean => p0.assets.some((a) => a.id === id && a.kind === "audio"), made = q.made && asset(q.made) ? q.made : undefined; if (q.made && !made) delete q.vol; // 届いた音に合わせた大きさは、仮の音には使わない
       if (q.need) need.push({ t, of: q.of, what: q.need, ...(q.dur ? { dur: q.dur } : {}), ...(q.hard !== undefined ? { hard: q.hard } : {}), ...(q.hold !== undefined ? { hold: q.hold } : {}), ...(q.pass ? { pass: q.pass } : {}), ...(q.real ? { real: q.real } : {}), ...(made ? { made, ...(q.fault ? { fault: q.fault } : q.heard ? { heard: true } : {}) } : {}) }); if (made) { mine.push({ id: `${s.id}_s${++n}`, sc: s.id, t, sound: made, vol: +((q.vol ?? 0.9) * g).toFixed(2), ...(q.rate ? { rate: q.rate } : {}), of: q.of }); continue; }
@@ -147,7 +148,8 @@ export function vary(p: Project, before: string[]): Project {
   const B = new Set(before); if (!B.size) return p; const used = new Set(p.audio.sfx.map((c) => c.sound)), to = new Map<string, string>(), by = new Map(p.scenes.map((s) => [s.id, s]));
   const kin = (id: string): string => { let r = to.get(id); if (r) return r; r = id; for (const free of [true, false]) { for (const g of KIN) { const k = g.indexOf(id); if (k < 0) continue; const hit = [...g.slice(k + 1), ...g.slice(0, k)].find((x) => !B.has(x) && !RETIRED.has(x) && (!free || !used.has(x))); if (hit) { r = hit; break; } } if (r !== id) break; } to.set(id, r); used.add(r); return r; };
   return { ...p, audio: { ...p.audio, sfx: p.audio.sfx.map((c) => {
-    const s = c.sc ? by.get(c.sc) : undefined; if (!s || !B.has(c.sound) || !auto(s, c)) return c; const ok = (n: string): boolean => !trueTo(p, s) || !FAKE.has(kindOf(n) ?? ""); const T = s.layers.filter((l): l is TextLayer => l.type === "text"), w = T.find((l) => l.id === c.of);
+    const s = c.sc ? by.get(c.sc) : undefined; if (!s || !B.has(c.sound) || !auto(s, c)) return c; const T = s.layers.filter((l): l is TextLayer => l.type === "text"), w = T.find((l) => l.id === c.of), ok = (n: string): boolean => !trueTo(p, s) || !FAKE.has(kindOf(n) ?? "");
+    if (w && trueTo(p, s)) return c; // 写真の動画の言葉は、選ぶ時（ground）に避けている
     if (c.id !== `${s.id}_c0` && (T.some((l) => meaning(plain(l)) === c.sound) || (w?.tin && WAY[w.tin.type] === c.sound))) return c; const n = kin(c.sound); return n === c.sound || !ok(n) ? c : { ...c, sound: n, vol: +(((c.vol ?? 1) * even(n, 1)) / even(c.sound, 1)).toFixed(2) };
   }) } };
 }
@@ -156,17 +158,26 @@ const PASS = /^(whoosh|swish|swoosh)_/, SOFTLY = /割り?箸|箸|木の[台板�
 const hard = (c: SfxCue): boolean => !PASS.test(c.sound) && (c.vol ?? 1) > 0.02;
 /** 画面に出ている言葉と、絵の名前 */
 const onScreen = (p: Project, s: Scene): string => { const A = new Map(p.assets.map((a) => [a.id, a])); return [...s.layers.flatMap((l) => (l.hidden ? [] : l.type === "text" ? [plain(l)] : l.type === "image" && l.src ? [A.get(l.src)?.what ?? "", l.tag ?? ""] : [])), ...(s.star?.what ? [s.star.what] : []), s.name ?? "", s.note ?? ""].join(" "); };
-/** 自動で付いた音を、画面に合わせて整える。本物らしい絵の横で作り物に聞こえる物は、物を鳴らした小さな音に替える。見せ場には、金属の高い音をむやみに重ねず、同じ瞬間の自動の音を2つまでに減らす。主役の音を決めた見せ場では、理由（accent の why）が無い限り、低い音も重ねない。絵を後から足した場面にも効くように、台本を全部入れた後に通す */
-export function ground(p: Project): Project {
-  const T = ["cloth", "book_place", "k_soft"], by = new Map(p.scenes.map((s) => [s.id, s])); let n = 0;
+const LEFT = "見せ場の音と重なるので、道具が外した", wordOf = (s: Scene, c: SfxCue): TextLayer | undefined => s.layers.find((l): l is TextLayer => l.id === c.of && l.type === "text");
+/** 自動で付いた音を、画面に合わせて整える。本物らしい絵の横で作り物に聞こえる物は、物を鳴らした小さな音に替える。見せ場には、金属の高い音をむやみに重ねず、同じ瞬間の自動の音を2つまでに減らす。主役の音を決めた見せ場では、理由（accent の why）が無い限り、低い音も重ねない。写真の動画の言葉には、意味で決まった録音が無ければ、字の動きに合う小さな録音を、続けて同じにならないように選ぶ。絵を後から足した場面にも効くように、台本を全部入れた後に通す。before は、前の動画で使った音 */
+export function ground(p: Project, before: string[] = []): Project {
+  const T = ["cloth", "book_place", "k_soft"], by = new Map(p.scenes.map((s) => [s.id, s])), taken = new Map<string, number>(), turn = [...p.scenes.map((s) => { const l = mainWord(s); return l ? plain(l) : ""; }).join("")].reduce((a, c) => (a * 31 + c.codePointAt(0)!) % 9973, 7); let n = 0, k = 0;
+  // 前後の場面の言葉と、同じ音にしない
+  const nth = new Map<number, string>(), twinOf = (i: number): string | undefined => { const s = p.scenes[i], c = s && p.audio.sfx.find((x) => x.sc === s.id && bound(s.id, x) && find(s, x.of!).some((l) => l.type === "text")); return c && twin(c.sound); };
+  for (const c of p.audio.sfx) if (c.sc && by.has(c.sc) && !auto(by.get(c.sc)!, c)) taken.set(twin(c.sound), (taken.get(twin(c.sound)) ?? 0) + 1);
   const sfx = p.audio.sfx.map((c) => {
     const s = c.sc ? by.get(c.sc) : undefined; if (!s || !trueTo(p, s)) return c; if (c.sound === "swish_zing" && (auto(s, c) || c.id === `${s.id}_c0`) && !SURE.find(([r]) => r.test("swish_zing"))![1].test(onScreen(p, s))) return { ...c, sound: "swish_flick" };
+    const l = c.id !== `${s.id}_c0` && auto(s, c) ? wordOf(s, c) : undefined;
+    if (l) { if (kindOf(c.sound) === "rec" && meaning(plain(l)) === c.sound) return c; const P = wayOf(l.tin?.type).list, i0 = (turn + k++) % P.length, j = p.scenes.indexOf(s), next = [j - 1, j + 1].map((q) => nth.get(q) ?? twinOf(q)), cost = (x: string): number => (next.includes(twin(x)) ? 100 : 0) + (before.some((b) => twin(b) === twin(x)) ? 10 : 0) + (taken.get(twin(x)) ?? 0), to = [...P.slice(i0), ...P.slice(0, i0)].sort((a, b) => cost(a) - cost(b))[0]!; nth.set(j, twin(to)); taken.set(twin(to), (taken.get(twin(to)) ?? 0) + 1); return { ...c, sound: to, vol: +(((c.vol ?? 1) * even(to, 1)) / even(c.sound, 1)).toFixed(2) }; }
     if (c.id === `${s.id}_c0` || !auto(s, c) || !FAKE.has(kindOf(c.sound) ?? "")) return c; const to = kindOf(c.sound) === "inst" ? "k_soft" : T[n++ % T.length]!; return { ...c, sound: to, vol: +(((c.vol ?? 1) * even(to, 1)) / even(c.sound, 1)).toFixed(2) };
   }), drop = new Set<SfxCue>();
   const scenes = p.scenes.map((s) => {
     if (!s.accent) return s; const t = s.accent.t ?? 0, C = sfx.filter((c) => c.sc === s.id && Math.abs(c.t - t) < NEAR), own = C.some((c) => bound(s.id, c)) || (s.need ?? []).some((q) => Math.abs(q.t - t) < 0.4);
-    const real = trueTo(p, s), accent = { ...s.accent, ...(s.accent.high === undefined && (own || real || SOFTLY.test(onScreen(p, s))) ? { high: "" } : {}), ...(own && real && !s.accent.why ? { low: "", high: "" } : {}) }, r = { ...s, accent }; let room = 2 - accentCues(r).length - C.filter((c) => bound(s.id, c)).length;
-    for (const c of C.filter((x) => auto(s, x) && x.id !== `${s.id}_c0` && hard(x)).sort((x, y) => (y.vol ?? 1) - (x.vol ?? 1))) if (room-- <= 0) drop.add(c); return r;
+    const real = trueTo(p, s), accent = { ...s.accent, ...(s.accent.high === undefined && (own || real || SOFTLY.test(onScreen(p, s))) ? { high: "" } : {}), ...(own && real && !s.accent.why ? { low: "", high: "" } : {}) }, r = { ...s, accent } as Scene; let room = 2 - accentCues(r).length - C.filter((c) => bound(s.id, c)).length;
+    const off = (c: SfxCue): void => { drop.add(c); const l = wordOf(s, c); if (l && real) r.mute = [...(r.mute ?? []), { of: plain(l).trim().slice(0, 60), why: LEFT }]; };
+    // 主役の音がある見せ場では、自動の言葉の音を引っこめて、主役を立てる
+    if (own && real) for (const c of sfx) if (c.sc === s.id && auto(s, c) && c.id !== `${s.id}_c0` && Math.abs(c.t - t) < 0.4 && wordOf(s, c)) off(c);
+    for (const c of C.filter((x) => auto(s, x) && x.id !== `${s.id}_c0` && hard(x) && !drop.has(x)).sort((x, y) => (y.vol ?? 1) - (x.vol ?? 1))) if (room-- <= 0) off(c); return r;
   });
   return { ...p, scenes, audio: { ...p.audio, sfx: sfx.filter((c) => !drop.has(c)) } };
 }
@@ -193,19 +204,57 @@ export function soundSheet(p: Project): string[] {
     const C = [...p.audio.sfx.filter((c) => c.sc === s.id).map((c) => ({ t: c.t, x: `${label(c.sound)}${eye(s, c)}${(s.need ?? []).some((n) => !n.made && n.of === c.of) ? "（仮の音）" : ""}←${whatOf(s, c)}` })), ...(s.accent ? [{ t: s.accent.t ?? 0, x: `${accentCues(s).map((c) => about(c.sound)).join("＋")}←見せ場で自動` }] : []), ...(s.need ?? []).filter((n) => !n.made && !p.audio.sfx.some((c) => c.sc === s.id && c.of === n.of)).map((n) => ({ t: n.t, x: `（まだ無音）←「${called(n.of)}」` }))].sort((a, b) => a.t - b.t), r = `${i + 1}番目　${C.length ? C.map((c) => `${(t0 + c.t).toFixed(1)}秒 ${c.x}`).join("／") : "音なし"}`; t0 += s.dur; return r;
   });
 }
+/** その場面の、いちばん大きい言葉 */
+const mainWord = (s: Scene): TextLayer | undefined => s.layers.filter((l): l is TextLayer => l.type === "text" && !l.hidden && !!plain(l).trim()).sort((a, b) => size(b) - size(a))[0];
+/** 言葉の音をどう決めたか。own＝その言葉に音がある、with＝同じ時の物の音が兼ねる、mute＝理由があって外した、near＝決めていないが同じ時に何か鳴る、open＝決めていない */
+export interface WordSound { i: number; at: number; text: string; state: "own" | "with" | "mute" | "near" | "open"; /** 鳴る音 */ sound?: string; /** 音の候補 */ hint: string; /** 決め方の直す所 */ faults: string[] }
+/** 場面ごとに、大事な言葉の音をどう決めたかを見る。操作画面の型は、画面の音が主役なので見ない */
+export function wordSounds(p: Project): WordSound[] {
+  let t0 = 0; return p.scenes.flatMap((s, i): WordSound[] => {
+    const at0 = t0; t0 += s.dur; const l = mainWord(s); if (!l || SCREEN.has(s.recipe?.id)) return []; const text = plain(l).trim(), t = onset(l) ?? 0, me = (of?: string): boolean => !!of && (of === l.id || (!s.layers.some((x) => x.tag === of && x.type !== "text") && !!norm(of) && norm(text).includes(norm(of))));
+    const C = [...p.audio.sfx.filter((c) => c.sc === s.id), ...accentCues(s)].filter((c) => (c.vol ?? 1) > 0.02), long = (id: string): number => sfxInfo(id)?.dur ?? p.assets.find((a) => a.id === id)?.dur ?? 0.5;
+    const ring = [...C.map((c) => ({ of: c.of, id: c.id, t: c.t, z: c.t + long(c.sound), x: name(c.sound) })), ...(s.need ?? []).filter((q) => !q.made).map((q) => ({ of: q.of as string | undefined, id: "", t: q.t, z: q.t + (q.dur ?? 0.6), x: q.what }))];
+    const own = C.find((c) => me(c.of)), ask = (s.need ?? []).find((q) => me(q.of)), M = (s.mute ?? []).filter((q) => find(s, q.of).some((x) => x.type === "text")), mine = M.filter((q) => me(q.of)), faults: string[] = [], m = meaning(text), way = wayOf(l.tin?.type);
+    const hint = `候補：${[...(m && (kindOf(m) === "rec" || !trueTo(p, s)) ? [`意味の音 ${m}（${name(m)}）`] : []), ...(ring.length ? [`同じ時の物の音が意味も表すなら with`] : []), `字が「${way.say}」動きの音 ${way.list.slice(0, 3).join("・")}`].join("／")}`;
+    for (const q of M) {
+      const T = `${i + 1}番目　言葉「${cut(q.of)}」`, w = spotAt(s, q.of) ?? 0, why = reasonOf(q.why);
+      if (q.with) { const ids = new Set(find(s, q.with).map((x) => x.id)), R = ring.filter((r) => r.of !== undefined && !me(r.of) && (r.of === q.with || ids.has(r.of))); if (!R.length) faults.push(`${T}の with に書いた「${cut(q.with)}」には、音がありません。音のある物の名前を書くか、この言葉に音を付ける`); else if (!R.some((r) => r.t <= w + 0.35 && r.z >= w - 0.1)) faults.push(`${T}が出る${(at0 + w).toFixed(1)}秒には、「${cut(q.with)}」の音は鳴っていません（${(at0 + R[0]!.t).toFixed(1)}秒から）。兼ねていないので、この言葉に音を付けるか、時刻を合わせる`); else if (!why || VAGUE.test(why)) faults.push(`${T}を「${cut(q.with)}」の音が兼ねる理由が書いてありません。言葉の意味と、その音のつながりを why に書く`); continue; }
+      if (!why || VAGUE.test(why)) faults.push(`${T}を鳴らさない理由が、${q.why ? `「${cut(q.why)}」だけです。どの言葉にも当てはまるので、外す理由になりません` : "書いてありません"}。言葉は鳴らすのが出発点。この場面だけの理由（見せ場の音とぶつかる、など）を書けなければ、音を付ける（${hint}）`);
+      else if (CLASHES.test(why) && !ring.some((r) => !me(r.of) && r.t <= w + 0.6 && r.z >= w - 0.6)) faults.push(`${T}を鳴らさない理由は「${cut(why)}」ですが、その前後に鳴る音がありません。音を付ける（${hint}）`);
+    }
+    const state = own || ask ? "own" : mine.some((q) => q.with) ? "with" : mine.length ? "mute" : ring.some((r) => r.t > t - 0.2 && r.t < t + 0.6 && r.id !== `${s.id}_c0`) ? "near" : "open";
+    return [{ i, at: at0 + t, text, state, hint, faults, ...(own ? { sound: own.sound } : {}) }];
+  });
+}
+const wordLine = (W: WordSound[]): string => { const n = (k: WordSound["state"][]): number => W.filter((w) => k.includes(w.state)).length; return `大事な言葉　${W.length}つ：鳴らす${n(["own"])}・ほかの音が兼ねる${n(["with"])}・理由があって外す${n(["mute"])}${n(["near", "open"]) ? `・未決定${n(["near", "open"])}` : ""}`; };
+/** 言葉の音の決め方で、直す所 */
+function wordNotes(p: Project): { must: string[]; may: string[] } {
+  const W = wordSounds(p), must = W.flatMap((w) => w.faults), may: string[] = [], T = (w: WordSound): string => `${w.i + 1}番目　${w.at.toFixed(1)}秒　言葉「${cut(w.text)}」`, off = W.filter((w) => w.state === "mute" || w.state === "open");
+  const R = W.filter((w) => trueTo(p, p.scenes[w.i]!)), each = (L: WordSound[], one: (w: WordSound) => string, all: string): string[] => (L.length > 2 ? [`${L.length}つの言葉（${L.map((w) => `${w.at.toFixed(1)}秒「${cut(w.text)}」`).join("")}）${all}`] : L.map(one));
+  must.push(...each(R.filter((w) => w.state === "open"), (w) => `${T(w)}の音が決まっていません。鳴らす・同じ時の物の音が兼ねる（with）・この場面の理由を書いて外す、のどれかに決める（${w.hint}）`, "の音が決まっていません。1つずつ、鳴らす・同じ時の物の音が兼ねる（with）・この場面の理由を書いて外す、のどれかに決める"));
+  may.push(...each(R.filter((w) => w.state === "near"), (w) => `${T(w)}の時に、ほかの音が鳴ります。その音が言葉の意味も表すなら with と why を書く。ちがうなら、言葉の音を付ける（${w.hint}）`, "の時に、ほかの音が鳴ります。その音が言葉の意味も表すなら with と why を書く。ちがうなら、言葉の音を付ける"));
+  for (const w of R) if (w.state === "mute" && (p.scenes[w.i]!.mute ?? []).some((q) => q.why === LEFT)) may.push(`${T(w)}の音は、見せ場の主役の音と重なるので、道具が外しました。主役の音が言葉の意味も表すなら with と why を書く。ちがうなら、少し後の言葉に音を付けるか、理由を書いて残す`);
+  if (W.length >= 3 && off.length * 2 > W.length) must.push(`大事な言葉${W.length}つのうち、${off.length}つが無音です（${off.map((w) => `「${cut(w.text)}」`).join("")}）。言葉の所も鳴らすのが本人の希望なので、外す理由の弱い所から音を付ける。「ほかの音と重なる」で外した所は、その音が言葉の意味も表すなら with で兼ねる`);
+  // 言葉の音が、毎回同じにならないように
+  const way = (w: WordSound): boolean => WAY[mainWord(p.scenes[w.i]!)?.tin?.type ?? ""] === w.sound, N = W.filter((w) => w.sound && sfxInfo(w.sound) && !KEYS.has(w.sound) && meaning(w.text) !== w.sound && !way(w)); let twice = 0;
+  for (let j = 1; j < N.length; j++) if (twin(N[j]!.sound!) === twin(N[j - 1]!.sound!) && N[j]!.i === N[j - 1]!.i + 1 && trueTo(p, p.scenes[N[j]!.i]!)) { twice++; may.push(`言葉「${cut(N[j - 1]!.text)}」と「${cut(N[j]!.text)}」に、続けて同じ「${name(N[j]!.sound!)}」が鳴ります。片方を、意味か動きに合う別の音にする`); }
+  const by = new Map<string, number>(); for (const w of N) by.set(w.sound!, (by.get(w.sound!) ?? 0) + 1); if (!twice) for (const [k, v] of by) if (v >= 3 && v * 2 > W.length) may.push(`大事な言葉${W.length}つのうち${v}つが、同じ「${name(k)}」です。言葉ごとに、意味と動きから選び直す`);
+  return { must, may };
+}
 const SORT: Record<string, string> = { rec: "録音", air: "コード（動き・衝撃）", inst: "コード（楽器）", code: "コード（物の音）", elec: "コード（電子音）" };
 /** 書き出す前に見る、音の設計。場面ごとに、鳴らす音・種類・理由と、鳴らさない所・理由 */
 export function soundPlan(p: Project): string {
-  let t0 = 0, n = { rec: 0, code: 0, ask: 0, mute: 0 }; const o: string[] = [];
+  let t0 = 0, n = { rec: 0, code: 0, ask: 0, mute: 0, with: 0 }; const o: string[] = [], W = wordSounds(p);
   p.scenes.forEach((s, i) => {
-    const eye = (r?: string): string => { const R = r ? readReal(r).real : undefined; return R && R.act !== "合図" ? `${R.thing}の、${R.act}音（${R.mats.join("と")}）` : ""; }, seen = s.layers.filter((l): l is TextLayer => l.type === "text" && !l.hidden && !!plain(l).trim()).sort((a, b) => size(b) - size(a))[0], R: { t: number; x: string }[] = [], ask = new Set((s.need ?? []).filter((q) => !q.made).map((q) => q.of));
+    const eye = (r?: string): string => { const R = r ? readReal(r).real : undefined; return R && R.act !== "合図" ? `${R.thing}の、${R.act}音（${R.mats.join("と")}）` : ""; }, seen = mainWord(s), R: { t: number; x: string }[] = [], ask = new Set((s.need ?? []).filter((q) => !q.made).map((q) => q.of));
     for (const c of [...p.audio.sfx.filter((q) => q.sc === s.id), ...accentCues(s)]) { const a = p.assets.find((q) => q.id === c.sound), k = kindOf(c.sound), w = (s.need ?? []).find((q) => q.made === c.sound); if (!a && !k) continue; if (a) n.ask++; else if (k === "rec") n.rec++; else n.code++;
       const why = c.why ?? (eye(c.real ?? w?.real) || (c.id === `${s.id}_c0` ? "場面が切り替わる" : /_a[lh]$/.test(c.id) ? "見せ場の当たり（自動）" : auto(s, c) ? `${whatOf(s, c)}が動く（自動）` : c.real ? readReal(c.real).real?.thing ?? "" : "")); R.push({ t: c.t, x: `鳴らす　${a ? `この動画の音「${a.name}」（作ってもらった物）` : `${name(c.sound)}（${SORT[k!]}）`}${ask.has(c.of ?? "") ? "＝届くまでの仮" : ""}←${why || "理由なし"}` }); }
     for (const q of s.need ?? []) if (!q.made) { n.ask++; R.push({ t: q.t, x: `頼む　　${q.what}←${eye(q.real) || `「${called(q.of)}」`}` }); }
-    for (const q of s.mute ?? []) { n.mute++; R.push({ t: spotAt(s, q.of) ?? 0, x: `鳴らさない　「${called(q.of)}」←${q.why ?? "理由なし"}` }); }
+    for (const q of s.mute ?? []) { if (q.with) n.with++; else n.mute++; R.push({ t: spotAt(s, q.of) ?? 0, x: q.with ? `兼ねる　「${called(q.of)}」は「${called(q.with)}」の音が兼ねる←${q.why ?? "理由なし"}` : `鳴らさない　「${called(q.of)}」←${q.why ?? "理由なし"}` }); }
+    for (const w of W) if (w.i === i && (w.state === "open" || w.state === "near")) R.push({ t: w.at - t0, x: `未決定　「${cut(w.text)}」の音←${w.hint}` });
     o.push(`${i + 1}番目　${t0.toFixed(1)}〜${(t0 + s.dur).toFixed(1)}秒　${s.note ?? s.name ?? ""}${seen ? `　「${cut(plain(seen))}」` : ""}`, ...(R.length ? R.sort((a, b) => a.t - b.t).map((r) => `  ${(t0 + r.t).toFixed(1)}秒　${r.x}`) : ["  音なし（曲だけ）"])); t0 += s.dur;
   });
-  return [...o, `合計　録音${n.rec}・頼む音${n.ask}・コードの音${n.code}・鳴らさないと決めた所${n.mute}`].join("\n");
+  return [...o, `合計　録音${n.rec}・頼む音${n.ask}・コードの音${n.code}・鳴らさないと決めた所${n.mute}`, ...(W.length ? [wordLine(W)] : [])].join("\n");
 }
 /** 画面の物と、音の素性の食い違い。見せ場で自動で重なる音も調べる */
 function misfits(p: Project, s: Scene, i: number, at: number, hit: Set<string>): string[] {
@@ -218,7 +267,8 @@ function misfits(p: Project, s: Scene, i: number, at: number, hit: Set<string>):
     if (real && k === "inst" && !auto(s, c)) return [`${T}は、コードで作った楽器の音です（${realOf(c.sound) ?? name(c.sound)}）。曲とは別の楽器が鳴ったように聞こえます。外して、曲と、画面の物の音にまかせる`];
     if ((real || mine) && soft && METAL.has(c.sound)) return [`${T}は金属の音です（${realOf(c.sound) ?? name(c.sound)}）。画面の「${soft}」の音ではありません。${off}`];
     if (real && mine && METAL.has(c.sound)) return [`${T}は金属の音です（${realOf(c.sound) ?? name(c.sound)}）。主役が金属でなければ、別の物の音に聞こえます。${off}`];
-    const g = SURE.find(([r]) => r.test(c.sound)); return g && !g[1].test(words) && (real || !auto(s, c)) ? [`${T}は、本当は「${realOf(c.sound) ?? name(c.sound)}」の音です。画面にその物が無ければ、別の物の音に聞こえます。${off}`] : [];
+    const g = SURE.find(([r]) => r.test(c.sound)); if (g && !g[1].test(words) && (real || !auto(s, c))) return [`${T}は、本当は「${realOf(c.sound) ?? name(c.sound)}」の音です。画面にその物が無ければ、別の物の音に聞こえます。${off}`];
+    return real && k === "rec" && bound(s.id, c) && !LETTERS.has(c.sound) && find(s, c.of!).some((l) => l.type === "text" && meaning(plain(l)) !== c.sound) ? [`${T}は、何の音かが分かる録音（${realOf(c.sound) ?? name(c.sound)}）です。言葉の意味がその物なら、real にその物を書く。ちがうなら、字の動きに合う小さな録音に替える`] : [];
   };
   return [...p.audio.sfx.filter((c) => c.sc === s.id && c.id !== `${s.id}_c0`), ...X].flatMap((c) => { const N = look(c); if (N.length) hit.add(c.id); if (seen.has(c.sound)) return []; seen.add(c.sound); return N; });
 }
@@ -230,11 +280,11 @@ const list = (L: string[], n = 14): string => L.slice(0, n).join("・") + (L.len
 /** 動画全体のそろい。先に must（必ず直す）、次に may（気になる） */
 function whole(p: Project, hit: ReadonlySet<string>): { must: string[]; may: string[] } {
   let t0 = 0; const must: string[] = [], may: string[] = [], all: { at: number; c: SfxCue; s: Scene }[] = [], none: { x: string; m: boolean }[] = [], bare: string[] = []; p.scenes.forEach((s, i) => {
-    const C = [...p.audio.sfx.filter((c) => c.sc === s.id), ...accentCues(s)].filter((c) => (c.vol ?? 1) > 0.02), told = new Set(C.filter((c) => c.real).map((c) => c.of ?? c.id)), real = trueTo(p, s); for (const c of C) {
+    const C = [...p.audio.sfx.filter((c) => c.sc === s.id), ...accentCues(s)].filter((c) => (c.vol ?? 1) > 0.02), told = new Set(C.filter((c) => { const r = c.real ? readReal(c.real).real : undefined; return !!c.real && !(r && isSign(r) && byCode(c.sound)); }).map((c) => c.of ?? c.id)), real = trueTo(p, s); for (const c of C) {
       all.push({ at: t0 + c.t, c, s }); if (!real || hit.has(c.id) || told.has(c.of ?? c.id) || (c.why && !VAGUE.test(c.why))) continue; const x = `${(t0 + c.t).toFixed(1)}秒「${name(c.sound)}」`; if (placed(s, c)) none.push({ x, m: METAL.has(c.sound) }); else if (byCode(c.sound) && c.id !== `${s.id}_c0` && !auto(s, c)) bare.push(x);
     }
     // 見せ場の主役は、音も最初に決める。決めないと、勢いだけの音で埋めてしまう
-    if (real && (s.star || s.accent) && !(s.need ?? []).length && !(s.mute ?? []).length && !C.some((c) => p.assets.some((a) => a.id === c.sound) || (c.real && readReal(c.real).real?.act !== "合図"))) must.push(`${i + 1}番目：見せ場${s.star?.what ? `の主役「${s.star.what}」` : `（${(t0 + (s.accent?.t ?? 0)).toFixed(1)}秒）の主役`}が、本物なら何の音を出すかが決まっていません。real に書いて、合う音・need で頼む・鳴らさない（sound:null と why）のどれかに決める。勢いの音だけで埋めない`);
+    if (real && (s.star || s.accent) && !(s.need ?? []).length && !(s.mute ?? []).some((q) => !q.with && !find(s, q.of).some((l) => l.type === "text")) && !C.some((c) => p.assets.some((a) => a.id === c.sound) || (c.real && readReal(c.real).real?.act !== "合図"))) must.push(`${i + 1}番目：見せ場${s.star?.what ? `の主役「${s.star.what}」` : `（${(t0 + (s.accent?.t ?? 0)).toFixed(1)}秒）の主役`}が、本物なら何の音を出すかが決まっていません。real に書いて、合う音・need で頼む・鳴らさない（sound:null と why）のどれかに決める。勢いの音だけで埋めない`);
     t0 += s.dur;
   });
   if (none.length) must.push(`見立て（real）の無い、物の音が${none.length}個あります：${list([...none.filter((q) => q.m), ...none.filter((q) => !q.m)].map((q) => q.x))}。先に「物／材質／動き／大きさ／近さ／秒」を書く。書けない音は外す`);
@@ -271,7 +321,7 @@ export function soundCheck(p: Project): SoundNote[] {
     const mute = [...tags].filter(([k, L]) => !has.has(k) && !L.some((l) => has.has(l.id)) && L.some((l) => onset(l) !== undefined)).map(([k]) => `「${k}」`); if (mute.length) o.push(`${i + 1}番目：描いた絵${mute.join("")}が動く時の音がありません（音のする物なら sounds に書く。音のしない物なら、そのままでよい）`);
     for (const c of C) { if (c.id !== `${s.id}_c0`) n.set(c.sound, (n.get(c.sound) ?? 0) + 1); run = c.sound === last ? run + 1 : 1; last = c.sound; if (run === 5 && !KEYS.has(c.sound)) o.push(`${i + 1}番目：「${name(c.sound)}」が5回続きます（途中を sound:null で休ませるか、別の音にする）`); if (RETIRED.has(c.sound)) o.push(`${i + 1}番目：「${name(c.sound)}」は、使わないと決めた音です`); }
   });
-  p.scenes.forEach((s, i) => { M.push(...misfits(p, s, i, at, hit)); at += s.dur; }); const w = whole(p, hit); M.push(...w.must); o.push(...hush(p), ...w.may);
+  p.scenes.forEach((s, i) => { M.push(...misfits(p, s, i, at, hit)); at += s.dur; }); const w = whole(p, hit), d = wordNotes(p); M.push(...w.must, ...d.must); o.push(...hush(p), ...w.may, ...d.may);
   for (const [k, v] of n) if (v >= 8 && !KEYS.has(k)) o.push(`「${name(k)}」が全部で${v}回鳴ります（耳につくので、半分を別の音にするか休ませる）`); return [...[...new Set(M)].map((text) => ({ must: true, text })), ...[...new Set(o)].map((text) => ({ must: false, text }))];
 }
 export const soundNotes = (p: Project): string[] => soundCheck(p).map((q) => q.text);

@@ -10,7 +10,8 @@ import type { Project } from "../../src/engine/types";
 import { buildScene } from "../../src/kit/build";
 import { retempoProject } from "../../src/kit/edit";
 import { RECIPES } from "../../src/kit/recipes";
-import { even, meaning, RETIRED, soundCheck, soundNotes, soundPlan, soundSheet, spotAt, usedSounds } from "../../src/kit/sound";
+import { even, meaning, RETIRED, soundCheck, soundNotes, soundPlan, soundSheet, spotAt, usedSounds, wordSounds } from "../../src/kit/sound";
+import { LETTERS, reasonOf, twin } from "../../src/audio/word-fit";
 import { STYLES } from "../../src/kit/styles";
 import { askSheet, MOST, unheard, wishes, wishNotes } from "../../src/kit/wish";
 
@@ -166,7 +167,7 @@ describe("見せ場に、音を重ねすぎない", () => {
     const words = go({}, [{ ...say, accent: true }]); expect(accentCues(words.scenes[0]!).map((c) => c.sound)).toContain("k_metal"); expect(sanitize(JSON.parse(JSON.stringify(b))).project.scenes[0]!.accent).toEqual(b.scenes[0]!.accent);
   });
   it("コードの音には、画面の何の勢いかの理由が要る。「迫力を出す」は理由にならない", () => {
-    const N = (why?: string): string => must(go({ sounds: [{ of: "men", at: 0.5, sound: "impact_deep", ...(why ? { why } : {}) }, { of: "できた。", sound: null, why: "字は鳴らない" }] })); expect(N()).toContain("理由の無い、コードで作った音が1個"); expect(N("迫力を出す")).toContain("理由の無い"); expect(N("器が画面いっぱいに迫る")).toBe("");
+    const N = (why?: string): string => must(go({ star: undefined, sounds: [{ of: "men", at: 0.5, sound: "impact_deep", ...(why ? { why } : {}) }] })); expect(N()).toContain("理由の無い、コードで作った音が1個"); expect(N("迫力を出す")).toContain("理由の無い"); expect(N("器が画面いっぱいに迫る")).toBe("");
   });
   it("まだ届いていない写真の場面も、写真の場面として選ぶ。名前だけの最後の場面もそろえる", () => {
     const P = { recipe: "photo", dur: 3, pics: [{ need: "大きく開いた傘", to: "src" }] }, p = go({}, [{ ...P, slots: { text: "雨。" } }, { ...P, slots: { text: "ひらく。" } }, { recipe: "logo", dur: 3, slots: { name: "アメノハ" } }]); for (const c of p.audio.sfx) if (!/_c0$/.test(c.id)) expect(["elec", "code", "inst"], c.sound).not.toContain(kindOf(c.sound));
@@ -174,10 +175,41 @@ describe("見せ場に、音を重ねすぎない", () => {
   it("作ってもらった音は止めない。外しすぎた時は、寂しい所を知らせる。頼んだ音は、鳴る物として数える", () => {
     const L = [{ ...say, dur: 4, trans: "cut", sounds: [{ of: say.slots.text, sound: null, why: "静か" }] }], long = go({}, [...L, ...L, ...L].map((x) => ({ ...x }))), T = (p: Project): string => soundNotes(p).join("\n"); expect(T({ ...long, audio: { ...long.audio, sfx: [] } })).toContain("効果音が1つもありません");
     const q = { ...long, scenes: long.scenes.map((s) => ({ ...s, need: [{ t: 1, of: "x", what: "雨の音", dur: 1 }] })), audio: { ...long.audio, sfx: [] } }; expect(T(q)).not.toContain("効果音が1つもありません");
-    const base = go({}), mine = { ...put(base, [{ t: 1, sound: "oto_1", of: "men" }], { t: 0, low: "", high: "" }), assets: [...base.assets, asset("oto_1")] as Project["assets"] }; expect(must(mine)).toBe("");
+    const base = go({}), mine = { ...put(base, [{ t: 1, sound: "oto_1", of: "men" }], { t: 0, low: "", high: "" }), assets: [...base.assets, asset("oto_1")] as Project["assets"] }; expect(must(mine)).not.toContain("この動画の音"); expect(must(mine).split("\n")).toHaveLength(1); expect(must(mine)).toContain("言葉「できた。」の音が決まっていません");
   });
   it("書き出す前の一覧に、鳴らす音と理由・頼む音・鳴らさない所と理由が並ぶ", () => {
     const t = soundPlan(go({ sounds: [{ of: "men", at: 0.5, need: "湯気が立ちのぼる音", real: "湯気／湯気／立ちのぼる／中" }, { of: "できた。", sound: null, why: "湯気の音で足りる" }] })); expect(t).toContain("頼む　　湯気が立ちのぼる音←湯気の、もれる音（湯気）"); expect(t).toContain("鳴らさない　「できた。」←湯気の音で足りる"); expect(t).toMatch(/合計　録音\d+・頼む音1/);
+  });
+});
+describe("言葉の音は「鳴らす」から考える", () => {
+  const img = { id: "img1", kind: "image", name: "kasa", w: 10, h: 10, src: "data:image/png;base64,iVBORw0KGgo=", what: "窓の外の景色" };
+  const S = (text: string, sounds?: object[], o: object = {}) => ({ recipe: "photo", dur: 3, trans: "cut", slots: { text, src: "img1" }, ...(sounds ? { sounds } : {}), ...o }), go = (L: object[], o: object = {}): Project => storyProject(readStory({ name: "言葉", style: "keynote", song: null, scenes: L, ...o }).story, [img as never]).project;
+  const must = (p: Project): string => soundCheck(p).filter((q) => q.must).map((q) => q.text).join("\n"), rain = { of: "image", at: 0.1, need: "窓に雨粒が当たる音", dur: 2, real: "窓に当たる雨粒／水とガラス／当たる／小／近い／2秒" }, own = (p: Project): string[] => p.scenes.map((s) => p.audio.sfx.find((c) => c.sc === s.id && !c.id.endsWith("_c0") && s.layers.some((l) => l.id === c.of && l.type === "text"))?.sound ?? "");
+  it("「字は音がしない」「静かにする」だけでは外せない。この場面だけの理由なら外せる。重なると書いて、何も鳴っていなければ知らせる", () => {
+    for (const why of ["字は音がしない", "名前は音がしない", "静かにする", "写真の動画だから", "字だから", "音はいらない", undefined]) expect(must(go([S("また、雨。", [rain, { of: "また、雨。", sound: null, ...(why ? { why } : {}) }])])), why).toContain("鳴らさない理由が");
+    expect(must(go([S("また、雨。", [rain, { of: "また、雨。", sound: null, why: "字は音がしない。雨の音とぶつかって埋もれる" }])]))).toBe(""); expect(must(go([S("また、雨。", [{ of: "また、雨。", sound: null, why: "雨の音とぶつかる" }])]))).toContain("その前後に鳴る音がありません");
+    expect(reasonOf("字は鳴らないので、雨の音と重なる")).toBe("雨の音と重なる"); expect(reasonOf("見せ場の前の静けさを作る")).toBe("見せ場の前の静けさを作る");
+  });
+  it("同じ時に鳴る物の音が兼ねるなら、鳴っている言葉に数える。鳴っていない音・つながりの無い書き方は通さない", () => {
+    const w = { of: "また、雨。", with: "image", why: "雨の字に、窓の雨の音" }, p = go([S("また、雨。", [rain, w])]); expect(must(p)).toBe(""); expect(wordSounds(p)[0]).toMatchObject({ state: "with", faults: [] }); expect(own(p)).toEqual([""]); expect(soundPlan(p)).toContain("兼ねる　「また、雨。」は「写真」の音が兼ねる←雨の字に、窓の雨の音"); expect(soundPlan(p)).toContain("大事な言葉　1つ：鳴らす0・ほかの音が兼ねる1");
+    expect(sanitize(JSON.parse(JSON.stringify(p))).project.scenes[0]!.mute).toEqual([{ of: w.of, why: w.why, with: "image" }]);
+    expect(must(go([S("また、雨。", [{ ...rain, at: 2 }, w])]))).toContain("鳴っていません"); expect(must(go([S("また、雨。", [w])]))).toContain("には、音がありません"); expect(must(go([S("また、雨。", [rain, { of: w.of, with: "image" }])]))).toContain("理由が書いてありません");
+  });
+  it("大事な言葉の半分より多くが無音なら、必ず直す所に出す", () => {
+    const off = (t: string) => S(t, [rain, { of: t, sound: null, why: "雨の音とぶつかって埋もれる" }]); expect(must(go([off("雨。"), off("風。"), S("傘。")]))).toContain("大事な言葉3つのうち、2つが無音です"); expect(must(go([off("雨。"), S("風。"), S("傘。")]))).toBe("");
+  });
+  it("写真の動画の自動の言葉の音は、何の音か決まらない録音だけ。続けて同じにせず、動画が変わると替わる", () => {
+    const T = [["雨。", "風。", "傘。", "道。", "空。"], ["麦。", "粉。", "窯。", "皿。", "朝。"], ["海。", "船。", "網。", "魚。", "港。"]].map((L) => own(go(L.map((t) => S(t)))));
+    for (const L of T) { for (const x of L) expect(LETTERS.has(x), x).toBe(true); for (let i = 1; i < L.length; i++) expect(twin(L[i]!)).not.toBe(twin(L[i - 1]!)); } expect(new Set(T.map(String)).size).toBeGreaterThan(1);
+    const p = go(["雨。", "風。", "傘。"].map((t) => S(t)), { before: ["cloth", "leather"] }); for (const x of own(p)) expect(LETTERS.has(x), x).toBe(true); expect(own(p)).not.toContain("cloth");
+  });
+  it("見せ場では、自動の言葉の音を引っこめて主役の音を立てる", () => {
+    const p = go([S("ひらく。", [{ ...rain, need: "傘が一気に開く音", real: "傘の布／布と金属／ばさっと開く／大", at: 0.05 }], { accent: { t: 0.05 }, star: { of: "image", what: "開いた傘" } })]); expect(own(p)).toEqual([""]); expect(must(p)).toBe(""); expect(soundNotes(p).join()).toContain("道具が外しました");
+  });
+  it("言葉の音にも同じ基準。コードの音は理由が要り、何の音かが分かる録音は、その物を書く", () => {
+    const N = (o: object): string => must(go([S("ひらく。", [{ of: "ひらく。", ...o }])])); expect(N({ sound: "whoosh_soft" })).toContain("理由の無い"); expect(N({ sound: "whoosh_soft", real: "字／字／ふわっと現れる" })).toContain("理由の無い"); expect(N({ sound: "whoosh_soft", why: "字が画面の端から横切る" })).toBe("");
+    expect(N({ sound: "book", why: "字がとじて止まる" })).toContain("何の音かが分かる録音"); expect(N({ sound: "cloth", why: "字がにじみから現れる" })).toBe(""); expect(own(go([S("歩く。", [{ of: "歩く。", real: "靴／石／歩く／中" }])]))[0] || go([S("歩く。", [{ of: "歩く。", real: "靴／石／歩く／中" }])]).audio.sfx[0]!.sound).toBe("step_stone");
+    expect(fit(readReal("字／字／ふわっと現れる").real!, true).ok[0]).toBe("cloth"); expect(fit(readReal("字／字／落ちて止まる").real!, true).ok[0]).toBe("k_soft");
   });
 });
 describe("音の見立て", () => {

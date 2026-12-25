@@ -41,7 +41,7 @@ export function wishes(p: Project): { pick: Wish[]; rest: Wish[] } {
   // 同じ種類の音を台本がもう頼んでいる物と、言葉の意味に合う音が手持ちにある所は、足さない
   const asked = p.scenes.flatMap((s) => (s.need ?? []).map((q) => q.of + q.what)), open = WANT.filter(([re]) => !asked.some((x) => re.test(x)));
   p.scenes.forEach((s, i) => {
-    const mine = p.audio.sfx.filter((c) => c.sc === s.id && new RegExp(`^${s.id}_s\\d+$`).test(c.id)).map((c) => c.of ?? "");
+    const mine = [...p.audio.sfx.filter((c) => c.sc === s.id && new RegExp(`^${s.id}_s\\d+$`).test(c.id)).map((c) => c.of ?? ""), ...(s.mute ?? []).map((q) => q.of)];
     for (const l of s.layers) {
       if (l.type !== "text" || l.hidden || size(l, p) < 0.028) continue; const text = plain(l).replace(/\s+/g, ""); if (meaning(text)) continue;
       for (const [re, what, dur] of open) {
