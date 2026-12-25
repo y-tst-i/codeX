@@ -54,7 +54,7 @@ describe("届いた音を整える", () => {
     const lev = (t: typeof a) => audible(t.ch, t.sr) + 20 * Math.log10(t.vol); expect(Math.abs(lev(a) - lev(b))).toBeLessThan(1); for (const t of [a, b]) expect(Math.max(...t.ch[0]!.map(Math.abs))).toBeLessThanOrEqual(0.9);
   });
   it("頭の無音の途中にある小さなプツは切る。はっきり鳴る所が短すぎる時は知らせる", () => {
-    const x = join(quiet(0.05), tone(0.003, 0.018, 4000), quiet(0.047), tone(0.05, 1), quiet(0.4)), t = tidy([x], SR, 0.2)!; expect(t.head).toBeGreaterThan(0.09); expect(t.head).toBeLessThan(0.105); expect(t.sync).toBeLessThan(0.02); expect(t.faults).toEqual([]); expect(tidy([x], SR, 0.2, undefined, 0.25)!.faults.join()).toMatch(/はっきり鳴るのが0\.0\d秒だけ/); expect(tidy([x], SR, 0.6)!.faults.join()).toMatch(/しかない/);
+    const x = join(quiet(0.05), tone(0.003, 0.018, 4000), quiet(0.047), tone(0.05, 1), quiet(0.4)), t = tidy([x], SR, 0.2)!; expect(t.head).toBeGreaterThan(0.09); expect(t.head).toBeLessThan(0.105); expect(t.sync).toBeLessThan(0.02); expect(t.faults).toEqual([]); expect(tidy([x], SR, 0.2, undefined, 0.25)!.faults.join()).toMatch(/はっきり鳴るのが0\.0\d秒だけ/); expect(tidy([x], SR, 0.6)!.faults.join()).toMatch(/しかない/); expect(tidy([join(quiet(0.05), tone(0.04, 1), tone(0.09, 0.05), quiet(0.3))], SR, 0.5, undefined, 0.075)!.faults).toEqual([]); // 1回当たるだけの乾いた音は、短くてよい
     const soft = Float32Array.from({ length: SR }, (_, i) => 0.5 * Math.min(1, i / SR / 0.3) * Math.sin(i * 0.3)); expect(tidy([join(quiet(0.2), soft)], SR, 1)!.head).toBeLessThan(0.225); // だんだん大きくなる音の出だしは、切り落とさない
   });
   it("長く続く音は、あとで一番大きくなっても、最初に強くなる所を合わせる。鳴り続ける音は控えめにする", () => {

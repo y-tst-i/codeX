@@ -79,7 +79,7 @@ export function tidy(src: Float32Array[], sr: number, want = 0.8, only?: Hit, ho
   // はっきり鳴り続ける長さ。いちばん大きい所から20dB以内の、最初から最後まで（細かく切れる音は、切れ目も入れて数える）
   const live = +((L.findLastIndex((v) => v >= top * 0.1) - L.findIndex((v) => v >= top * 0.1) + 1) * F).toFixed(3), sum = L.filter((v) => v >= top * 0.1).length * F;
   // 注ぐ音のように鳴り続ける物は、同じ大きさでも強く聞こえるので、少し下げる
-  const vol = +Math.min(2, 0.9 * 10 ** ((need - up - Math.max(0, Math.min(3, 2 * Math.log2(sum / 0.8)))) / 20)).toFixed(2); if (n / sr < want * 0.4) faults.push(`全体で${(n / sr).toFixed(2)}秒しかない（頼んだのは約${want}秒）`); else if (live < hold) faults.push(`はっきり鳴るのが${live.toFixed(2)}秒だけで、短く切れて聞こえる（${hold}秒以上続いてほしい）`); else if (sum < hold * 0.25) faults.push(`途切れ途切れで、はっきり鳴る所が合わせて${sum.toFixed(2)}秒しかない`);
+  const vol = +Math.min(2, 0.9 * 10 ** ((need - up - Math.max(0, Math.min(3, 2 * Math.log2(sum / 0.8)))) / 20)).toFixed(2); if (n / sr < (hold < 0.2 ? Math.min(want * 0.4, 0.11) : want * 0.4)) /* 1回当たるだけの乾いた音は、短くて当たり前 */ faults.push(`全体で${(n / sr).toFixed(2)}秒しかない（頼んだのは約${want}秒）`); else if (live < (hold < 0.2 ? Math.min(hold, 0.03) : hold)) faults.push(`はっきり鳴るのが${live.toFixed(2)}秒だけで、短く切れて聞こえる（${hold}秒以上続いてほしい）`); else if (sum < hold * 0.25) faults.push(`途切れ途切れで、はっきり鳴る所が合わせて${sum.toFixed(2)}秒しかない`);
   const out = Q.filter((_, i) => i * F < h!.from - 0.02 || i * F > h!.to + 0.02); if (out.length > 20 && all.length === 1) { const s = [...out].sort((x, y) => x - y)[Math.floor(out.length / 2)]!; if (s > h.top * 0.02) faults.push("後ろで、別の音か雑音が鳴っている"); }
   return { ch, sr, dur: n / sr, sync: +sync.toFixed(3), head: a / sr, tail: Math.max(0, (N - z) / sr), vol, live, notes, faults };
 }

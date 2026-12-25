@@ -54,10 +54,10 @@ export const portrait = (r: Real, what: string): string => `鳴る物：${r.thin
 /** 届いた音の、測れる姿。tone＝1つの高さに集まる割合、hz＝その高さ、mid＝明るさの真ん中、ring＝いちばん大きい所から20dB下がるまでの秒 */
 export interface Voice { tone: number; hz: number; mid: number; ring: number }
 const RING = new Set(["金属", "ガラス", "陶器", "電子"]);
-/** 頼んだ物の音に聞こえないおそれがある所。数字で分かるのはここまでで、合っているかは耳で決める。目安は、本人が「よい」と決めた音（集まり0.20以下）と、外した音（0.49以上）の間 */
+/** 頼んだ物の音に聞こえないおそれがある所。数字で分かるのはここまでで、合っているかは耳で決める。目安は、本人が外した音（集まり0.49以上）より下。木を打つ音は本物でも集まるので（本人が選んだ箸の音は0.53）、だめと決めつけない */
 export function doubts(v: Voice, r: Real | undefined, what: string): string[] {
   const o: string[] = [], hard = r ? r.mats.some((m) => RING.has(m)) : /金属|鉄|鐘|鈴|ベル|ガラス|グラス|電子|アプリ|皿|硬貨|声|鳴く|ほえる/.test(what);
-  if (v.tone >= 0.35 && v.hz >= 500 && !hard) o.push(`音の${Math.round(v.tone * 100)}%が1つの高さ（約${Math.round(v.hz / 10) * 10}Hz）に集まっている。電子音か金属に聞こえるおそれ`);
+  if (v.tone >= 0.35 && v.hz >= 500 && !hard) o.push(`音の${Math.round(v.tone * 100)}%が1つの高さ（約${Math.round(v.hz / 10) * 10}Hz）に集まっている。${r?.mats.includes("木") && v.hz < 1500 ? "本物の木でも起きるが、木魚や電子音に聞こえるおそれ" : "電子音か金属に聞こえるおそれ"}`);
   if (r && !LASTING.has(r.act) && !hard && (r.sec ?? 0.5) <= 0.8 && v.ring > 0.4) o.push(`響きが${v.ring.toFixed(1)}秒残る。乾いた「${r.mat}」の音に聞こえないおそれ`);
   if (r && r.size === 0 && ["木", "紙", "樹脂", "食べ物"].includes(r.mat) && v.mid < 450) o.push(`低くこもっている（明るさの真ん中 約${Math.round(v.mid / 10) * 10}Hz）。小さい${r.mat}ではなく、大きい物に聞こえるおそれ`);
   if (r?.mat === "湯気" && v.mid < 1500) o.push("空気のもれる高い成分が少ない。湯気に聞こえないおそれ"); return o;
