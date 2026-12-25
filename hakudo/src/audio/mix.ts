@@ -42,7 +42,7 @@ export function mixdown(a: AudioSpec, dur: number, S: MixSource, from = 0, cues:
   if (a.dips?.length) { dip = new Float32Array(n); for (let i = 0; i < n; i++) { const T = from + i / SR; let g = 1; for (const q of a.dips) g = Math.min(g, q.gap ? dive(q, T, 0.05, 0.004) : dive(q, T, 0.004, 0.5)); dip[i] = g; } }
   const b = a.bgm, bp = b && S.pcm(b.src);
   if (b && bp) {
-    const g = trimTo(bp, -16) * (b.vol ?? 1), k = bp.sr / SR, len = bp.ch[0]!.length, l = bp.ch[0]!, r = bp.ch[1] ?? l, fi = (b.fadeIn ?? 0) * SR, fo = Math.max(1, (b.fadeOut ?? 1.2) * SR), tot = dur * SR, ps = arrange(bp, a, dur), X = 0.035 * SR, Z = 0.002 * SR;
+    const g = trimTo(bp, -16) * (b.vol ?? 1), k = bp.sr / SR, len = bp.ch[0]!.length, l = bp.ch[0]!, r = bp.ch[1] ?? l, fi = (b.fadeIn ?? 0) * SR, fo = Math.max(1, (b.fadeOut ?? 1.2) * SR), fin = Math.min(dur, b.end ?? dur), tot = fin * SR, ps = arrange(bp, a, fin), X = 0.035 * SR, Z = 0.002 * SR;
     // 継ぎ目は小節の頭の直前で入れ替える（頭の打音は、次の部分の物をそのまま鳴らす）
     ps.forEach((q, j) => { const t0 = q.at * SR, t1 = (q.at + q.len) * SR, A = j ? t0 - X - Z : t0, B = j < ps.length - 1 ? t1 - Z : t1; for (let i = Math.max(0, Math.ceil(A) - O); i < n && i + O < B; i++) {
       const T = i + O, x = q.from * bp.sr + (T - t0) * k; let e = g; if (x < 0) continue; if (x >= len - 1) break;

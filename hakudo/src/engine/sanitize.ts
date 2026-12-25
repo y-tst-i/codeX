@@ -21,7 +21,7 @@ export const CURVES = ["arc", "circle", "wave", "path"] as const;
 export const OPENS = ["circle", "star", "heart", "diamond", "hex"] as const;
 export const TEXT_ANIMS = ["none", "fade", "rise", "drop", "maskUp", "maskDown", "maskSide", "blur", "pop", "type", "scramble", "tracking", "flip", "rotate", "stamp", "wave", "stretch", "slide", "split", "random", "outline", "elastic"] as const;
 export const LOOPS = ["none", "float", "sway", "spin", "pulse", "beat", "beatShake", "beatFlash", "wiggle", "hop", "heart"] as const;
-export const PARTICLES = ["confetti", "dust", "snow", "sparks", "burst", "petals", "bubbles", "stars", "shards", "rain"] as const;
+export const PARTICLES = ["confetti", "dust", "snow", "sparks", "burst", "petals", "bubbles", "stars", "shards", "rain", "embers"] as const;
 export const CHARTS = ["bar", "hbar", "line", "area", "ring", "progress", "dots", ...MORE_CHARTS] as const;
 export const VIZ = ["bars", "mirror", "wave", "circle", "dots", "blocks"] as const;
 export const SOLIDS = ["text", "sphere", "torus", "box", "knot", "coin", "blob", "ribbon", "gem", "cylinder", "cone", "capsule", "stack", "svg", "spring", "grid", "pill", "cluster"] as const;
@@ -73,6 +73,14 @@ export class Fixer {
     }
     out.sort((p, q) => p.t - q.t);
     if (!out.length) delete o[k]; else o[k] = out as Num;
+  }
+  /** 写真の奥行き・灯り・動く所 */
+  relief(o: Obj): void {
+    const r = o.relief; if (!isObj(r) || typeof r.map !== "string") { this.note("relief には奥行きの絵（map）が要るので外しました"); delete o.relief; return; }
+    for (const [k, a, b] of [["x", -400, 400], ["y", -400, 400], ["d0", 0, 1], ["amb", 0, 4], ["blur", 0, 60], ["focus", 0, 1]] as const) if (r[k] !== undefined) this.num(r, k, a, b);
+    if (r.bump !== undefined) r.bump = num(r.bump, 0.5, 0, 4);
+    if (r.lights !== undefined) r.lights = (Array.isArray(r.lights) ? r.lights : []).filter(isObj).slice(0, 3).map((q) => { for (const [k, a, b] of [["x", -5, 6], ["y", -5, 6], ["z", -2, 6], ["amt", 0, 20], ["gloss", 0, 8], ["size", 0.02, 10]] as const) if (q[k] !== undefined) this.num(q, k, a, b); this.color(q, "color"); return q; });
+    if (r.stir !== undefined) { const s = r.stir; if (!isObj(s)) delete r.stir; else { s.type = this.pick(s.type, ["flow", "sway", "ripple"], "sway", "動き"); this.num(s, "amt", 0, 400); this.num(s, "angle", -7200, 7200); if (s.speed !== undefined) s.speed = num(s.speed, 1, -40, 40); if (s.size !== undefined) s.size = num(s.size, 10, 0, 400); } }
   }
   color(o: Obj, k: string, grad = false): void {
     const x = o[k];
@@ -192,7 +200,7 @@ export class Fixer {
         if (isObj(o.repeat)) { const r = o.repeat; r.n = Math.round(num(r.n, 1, 1, 600)); for (const k of ["dx", "dy", "rot", "scale", "fade"]) this.num(r, k, -BIG, BIG); if (r.cols !== undefined) r.cols = Math.round(num(r.cols, 1, 1, 600)); if (r.gap !== undefined) r.gap = num(r.gap, 0, 0, 10); } else delete o.repeat;
         shadow(); break;
       }
-      case "image": this.num(o, "w", 0, BIG); this.num(o, "h", 0, BIG); if (o.frame !== undefined) o.frame = this.pick(o.frame, FRAMES, "none", "枠"); if (o.sample !== undefined) o.sample = this.pick(o.sample, SAMPLES, "photo", "見本"); this.color(o, "frameColor"); for (const k of ["kb", "kbx", "kby"]) if (o[k] !== undefined && !(Array.isArray(o[k]) && (o[k] as unknown[]).length === 2 && (o[k] as unknown[]).every((v) => typeof v === "number"))) delete o[k]; if (o.r !== undefined) o.r = num(o.r, 0, 0, BIG); this.num(o, "speed", 0, 16); if (o.speed === 0) o.speed = 0.05; if (o.from !== undefined) o.from = num(o.from, 0, 0, 36000); shadow(); break;
+      case "image": this.num(o, "w", 0, BIG); this.num(o, "h", 0, BIG); if (o.frame !== undefined) o.frame = this.pick(o.frame, FRAMES, "none", "枠"); if (o.sample !== undefined) o.sample = this.pick(o.sample, SAMPLES, "photo", "見本"); this.color(o, "frameColor"); for (const k of ["kb", "kbx", "kby"]) if (o[k] !== undefined && !(Array.isArray(o[k]) && (o[k] as unknown[]).length === 2 && (o[k] as unknown[]).every((v) => typeof v === "number"))) delete o[k]; if (o.r !== undefined) o.r = num(o.r, 0, 0, BIG); this.num(o, "speed", 0, 16); if (o.speed === 0) o.speed = 0.05; if (o.from !== undefined) o.from = num(o.from, 0, 0, 36000); if (o.relief !== undefined) this.relief(o); shadow(); break;
       case "gen": o.gen = this.pick(o.gen ?? o.kind, GENS, "mesh", "背景"); for (const k of ["w", "h", "r"]) this.num(o, k, 0, BIG); for (const k of ["p1", "p2", "p3"]) this.num(o, k, -1e4, 1e4); this.num(o, "angle", -7200, 7200); if (o.speed !== undefined) o.speed = num(o.speed, 1, -20, 20); if (o.scale0 !== undefined) o.scale0 = num(o.scale0, 1, 0.05, 20); this.cols(o); break;
       case "particles": o.kind = this.pick(o.kind, PARTICLES, "dust", "粒子"); if (o.n !== undefined) o.n = Math.round(num(o.n, 80, 1, 900)); if (o.size !== undefined) o.size = num(o.size, S * 0.014, 0.5, S); if (o.speed !== undefined) o.speed = num(o.speed, 1, 0, 20); for (const k of ["w", "h"]) if (o[k] !== undefined) o[k] = num(o[k], W, 1, BIG); this.cols(o); break;
       case "swarm": {
@@ -278,7 +286,7 @@ export function sanitize(x: unknown): { project: Project; notes: string[] } {
     fonts: { head: font("head", "Zen Kaku Gothic New"), body: font("body", "Zen Kaku Gothic New"), num: font("num", "Archivo"), headWeight: num(fx.headWeight, 900, 100, 900), bodyWeight: num(fx.bodyWeight, 500, 100, 900) },
     ...(br?.brand ? { brand: br.brand } : {}), scenes, overlays: (Array.isArray(x.overlays) ? x.overlays : []).map((l) => f.layer(l, W, H)).filter((l): l is Layer => !!l), finish: f.fx(x.finish),
     audio: {
-      ...(bg ? { bgm: { src: bg.src as string, ...(typeof bg.name === "string" ? { name: bg.name } : {}), vol: num(bg.vol, 1, 0, 4), offset: num(bg.offset, 0, 0, 3600), fadeIn: num(bg.fadeIn, 0, 0, 30), fadeOut: num(bg.fadeOut, 1.2, 0, 30), ...(bg.fit === true || bg.loop === true ? { fit: true } : {}) } } : {}),
+      ...(bg ? { bgm: { src: bg.src as string, ...(typeof bg.name === "string" ? { name: bg.name } : {}), vol: num(bg.vol, 1, 0, 4), offset: num(bg.offset, 0, 0, 3600), fadeIn: num(bg.fadeIn, 0, 0, 30), fadeOut: num(bg.fadeOut, 1.2, 0, 30), ...(bg.fit === true || bg.loop === true ? { fit: true } : {}), ...(bg.end !== undefined && num(bg.end, 0, 0, 36000) > 0 ? { end: num(bg.end, 0, 0, 36000) } : {}) } } : {}),
       bpm: num(au.bpm, 120, 30, 300), beat0: num(au.beat0, 0, 0, 600), ...(Array.isArray(au.beats) && au.beats.every((b) => typeof b === "number") ? { beats: au.beats as number[] } : {}),
       sfx: list("sfx").filter((c) => typeof c.sound === "string").slice(0, 400).map((c) => ({ id: f["id"](c.id, "c"), t: num(c.t, 0, 0, Math.max(1, total)), sound: c.sound as string, ...(typeof c.sc === "string" && scenes.some((q) => q.id === c.sc) ? { sc: c.sc } : {}), ...opt(c, "vol", 0, 4), ...opt(c, "pan", -1, 1), ...opt(c, "rate", 0.25, 4), ...(typeof c.of === "string" && c.of ? { of: c.of.slice(0, 60) } : {}) })),
       voice: list("voice").filter((c) => typeof c.src === "string").map((c) => ({ id: f["id"](c.id, "v"), src: c.src as string, t: num(c.t, 0, 0, 3600), ...opt(c, "vol", 0, 4), ...opt(c, "from", 0, 3600), ...opt(c, "dur", 0, 3600), ...(typeof c.text === "string" ? { text: c.text } : {}), ...link(c), ...(typeof c.key === "string" ? { key: c.key } : {}) })),
@@ -288,7 +296,7 @@ export function sanitize(x: unknown): { project: Project; notes: string[] } {
     capStyle: isObj(x.capStyle) ? (x.capStyle as Project["capStyle"]) : {}, assets
   };
   const ids = new Set(assets.map((a) => a.id));
-  for (const s of [...project.scenes, { layers: project.overlays }]) for (const l of s.layers) if (l.type === "image" && l.src && !ids.has(l.src)) delete l.src;
+  for (const s of [...project.scenes, { layers: project.overlays }]) for (const l of s.layers) if (l.type === "image") { if (l.src && !ids.has(l.src)) delete l.src; if (l.relief && !ids.has(l.relief.map)) delete l.relief; }
   for (const s of project.scenes) for (const q of s.need ?? []) if (q.made && !ids.has(q.made)) { delete q.made; delete q.fault; }
   return { project, notes: f.notes };
 }

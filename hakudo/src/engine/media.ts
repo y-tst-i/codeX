@@ -83,9 +83,9 @@ export class Media {
   private dur = 0; private pl = { key: "", x: null as Float32Array | null, v: null as Part[] | null };
   /** 曲のどこを、動画のいつ鳴らすか */
   parts(): Part[] | null {
-    const a = this.spec, s = this.song; if (!a?.bgm || !s) return null;
-    const key = [a.bpm, a.beat0, a.bgm.offset, a.bgm.fit, a.beats?.length, a.beats?.[0], this.dur].join(), pcm = this.assets.get(a.bgm.src)?.pcm; if (!pcm) return null;
-    if (this.pl.key !== key || this.pl.x !== s.x) this.pl = { key, x: s.x, v: arrange(pcm, a, this.dur) };
+    const a = this.spec, s = this.song; if (!a?.bgm || !s) return null; const fin = Math.min(this.dur, a.bgm.end ?? this.dur);
+    const key = [a.bpm, a.beat0, a.bgm.offset, a.bgm.fit, a.beats?.length, a.beats?.[0], fin].join(), pcm = this.assets.get(a.bgm.src)?.pcm; if (!pcm) return null;
+    if (this.pl.key !== key || this.pl.x !== s.x) this.pl = { key, x: s.x, v: arrange(pcm, a, fin) };
     return this.pl.v;
   }
   private songT(t: number): number {

@@ -11,7 +11,7 @@ import { renderSolid } from "./solid";
 import { drawSwarm, swarmBox } from "./swarm";
 import { captionLayer } from "./captions";
 import { above, between, dress, frameOf, lead, linksAt, linksOf, same, smooth, type Act, type Frame } from "./link";
-import type { Blend, CastFx, Color, Env, Fill, Fx, Key, Layer, Move, Project, Scene, SfxCue, ShapeLayer, TextLayer } from "./types";
+import type { Blend, CastFx, Color, Env, Fill, Fx, Key, Layer, Move, Num, Project, Relief, Scene, SfxCue, ShapeLayer, TextLayer } from "./types";
 
 const BLEND: Record<Blend, number> = { normal: 0, multiply: 1, screen: 2, overlay: 3, add: 4, softLight: 5, hardLight: 6, difference: 7, darken: 8, lighten: 9, colorDodge: 10 };
 const D = Math.PI / 180;
@@ -527,10 +527,10 @@ export class Renderer {
       m.blur += (stage ? Math.min(2.2, Math.abs(1 / Math.max(0.2, pl.w) - f)) * 1.3 : Math.abs(dep - f)) * k * (l.dof ?? 1);
     }
     const rx = stage ? 0 : val(l.rx, tk, 0) + m.rx, ry = stage ? 0 : val(l.ry, tk, 0) + m.ry;
-    const blend = l.blend ?? "normal", mood = dep === 0 ? null : this.mood(c, l, pl);
+    const blend = l.blend ?? "normal", mood = dep === 0 ? null : this.mood(c, l, pl), live = l.type === "image" && !!l.relief;
     for (const q of l.cast ? (Array.isArray(l.cast) ? l.cast : [l.cast]) : []) this.shade(c, l, t, life, m, q, pl, box, alpha, out);
-    const needGPU = fx.length > 0 || l.type === "gen" || !!pl.H || Math.abs(rx) > 0.05 || Math.abs(ry) > 0.05 || !!l.matte || blend !== "normal" || m.blur > 0.4;
-    if (stage && !fx.length && !l.matte && (blend === "normal" || blend === "add") && l.type !== "gen" && (l.type === "image" || pl.H || m.blur > 0.4 || mood) && !(l.type === "text" && !pl.H && m.blur <= 0.4 && !(mood && (mood.a > 0.004)))) { this.sprite(c, l, t, life, m, pl, box, alpha, mood, out, blend === "add"); return out; }
+    const needGPU = fx.length > 0 || l.type === "gen" || !!pl.H || Math.abs(rx) > 0.05 || Math.abs(ry) > 0.05 || !!l.matte || blend !== "normal" || m.blur > 0.4 || live;
+    if (stage && !live && !fx.length && !l.matte && (blend === "normal" || blend === "add") && l.type !== "gen" && (l.type === "image" || pl.H || m.blur > 0.4 || mood) && !(l.type === "text" && !pl.H && m.blur <= 0.4 && !(mood && (mood.a > 0.004)))) { this.sprite(c, l, t, life, m, pl, box, alpha, mood, out, blend === "add"); return out; }
     if (!needGPU) {
       if (mood && mood.a > 0.004) {
         // 霞だけなら、別の紙に描いて色を重ね、そのまま写す
@@ -636,6 +636,7 @@ export class Renderer {
       if (i) mm.s *= fxParam(echo!, "shrink", t) ** i;
       const cc = i ? { ...c, tl: c.tl - (t - te) } : c, b = boxOf(c.p, l, te), pl = place(cc, l, te, life, mm, b); if (!pl) continue;
       if (l.type === "gen") this.gen(cc, l, te, mm, q, al, pl);
+      else if (l.type === "image" && l.relief && this.photo(cc, l, l.relief, te, mm, q, al, pl, b)) continue;
       else if (pl.H) this.plane(cc, l, te, life, mm, q, al, pl, b);
       else {
         const x = this.tx;
@@ -647,6 +648,29 @@ export class Renderer {
       }
     }
     return q;
+  }
+  private maps = new WeakMap<object, { d: HTMLCanvasElement; n: HTMLCanvasElement; kd: object; kn: object }>(); private pics = new WeakMap<object, object>();
+  /** 奥行きの絵から、面の向きの絵を作っておく（最初の1回だけ） */
+  private facing(im: CanvasImageSource & object, w: number, h: number): { d: HTMLCanvasElement; n: HTMLCanvasElement; kd: object; kn: object } {
+    let e = this.maps.get(im); if (e) return e; const mk = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }, d = mk(), n = mk(), x = d.getContext("2d", { willReadFrequently: true })!; x.drawImage(im, 0, 0, w, h);
+    const S = x.getImageData(0, 0, w, h).data; let a = new Float32Array(w * h), b = new Float32Array(w * h); for (let i = 0; i < a.length; i++) a[i] = S[i * 4]! / 255;
+    const at = (v: number, m: number) => (v < 0 ? 0 : v >= m ? m - 1 : v); for (let r = 0; r < 3; r++) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s = 0; for (let k = -2; k <= 2; k++) s += a[j * w + at(i + k, w)]!; b[j * w + i] = s / 5; } for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s = 0; for (let k = -2; k <= 2; k++) s += b[at(j + k, h) * w + i]!; a[j * w + i] = s / 5; } }
+    const y = n.getContext("2d")!, I = y.createImageData(w, h), O = I.data, K = 0.5 * w * 0.35; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const X = -(a[j * w + at(i + 1, w)]! - a[j * w + at(i - 1, w)]!) * K, Y = (a[at(j + 1, h) * w + i]! - a[at(j - 1, h) * w + i]!) * K, L = Math.hypot(X, Y, 1), o = (j * w + i) * 4; O[o] = ((X / L) * 0.5 + 0.5) * 255; O[o + 1] = ((Y / L) * 0.5 + 0.5) * 255; O[o + 2] = S[o + 2]!; O[o + 3] = 255; }
+    y.putImageData(I, 0, 0); e = { d, n, kd: {}, kn: {} }; this.maps.set(im, e); return e;
+  }
+  /** 奥行きの絵を持つ写真。写真の画素から画面へ、1回だけの縮小で写す。素材がまだ無い時は false */
+  private photo(c: Ctx1, l: Extract<Layer, { type: "image" }>, r: Relief, t: number, m: Mod, q: Target, al: number, pl: Place, b: { w: number; h: number }): boolean {
+    const { p, env } = c, g = this.g, im = l.src ? env.image(l.src, l.id) : null, dm = env.image(r.map, l.id), z = l.src ? env.imageSize(l.src) : null, y = env.imageSize(r.map); if (!im || !dm || !z || !y) return false;
+    const kk = Math.min(1, 4096 / Math.max(z.w, z.h)), W = Math.round(z.w * kk), H = Math.round(z.h * kk), dk = Math.min(1, 1400 / Math.max(y.w, y.h)); let key = this.pics.get(im as object); if (!key) this.pics.set(im as object, (key = {}));
+    const A = g.keep(key, () => { const x = this.sheet(W, H); x.imageSmoothingQuality = "high"; x.drawImage(im as CanvasImageSource, 0, 0, W, H); return this.px.canvas as HTMLCanvasElement; })!, F = this.facing(dm as CanvasImageSource & object, Math.max(2, Math.round(y.w * dk)), Math.max(2, Math.round(y.h * dk))), Dm = g.keep(F.kd, () => F.d)!, Nm = g.keep(F.kn, () => F.n)!;
+    const v = (n: Num | undefined, d: number): number => val(n, t, d), L = (r.lights ?? []).slice(0, 3), a = [0, 1, 2].map((i) => { const o = L[i]; return o ? [v(o.x, 0.2), v(o.y, 0.2), v(o.z, 0.6), Math.max(0, v(o.amt, 1))] : [0, 0, 1, 0]; }), k = [0, 1, 2].map((i) => { const o = L[i]; return [...gl3(resolve(o?.color ?? "#ffd9a0", p.palette)), o ? v(o.gloss, 0.6) : 0]; }), sz = [0, 1, 2].map((i) => Math.max(0.02, v(L[i]?.size, 0.8)));
+    const s = r.stir, an = v(s?.angle, 90) * D, amt = v(s?.amt, 0), M = pl.M, X = this.quad(pl.H ?? [M.a, M.c, M.e, M.b, M.d, M.f, 0, 0, 1], p, 0, 0, b.w, b.h), out = l.clip || m.wipe ? g.target(this.W, this.H) : q;
+    g.draw("quad:photo", out, { A: A.tex, D: Dm.tex, N: Nm.tex, al, ts: [z.w, z.h], sh: [v(r.x, 0) / z.w, -v(r.y, 0) / z.h], d0: v(r.d0, 0.5), amb: v(r.amb, 1), bump: r.bump ?? 0.5, foc: v(r.focus, 0.5), blr: v(r.blur, 0), mode: { int: s && amt ? { flow: 1, sway: 2, ripple: 3 }[s.type] : 0 }, fl: [(Math.cos(an) * amt) / z.w, (-Math.sin(an) * amt) / z.h], sp: s?.speed ?? 1, sz: s?.size ?? 10, a0: a[0]!, b0: k[0]!, a1: a[1]!, b1: k[1]!, a2: a[2]!, b2: k[2]!, ls: [l.fit === "cover" ? -sz[0]! : sz[0]!, sz[1]!, sz[2]!], M: X }, "over", true);
+    if (out !== q) {
+      const x = this.tx; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.W, this.H); x.save(); x.scale(this.s, this.s); x.transform(M.a, M.b, M.c, M.d, M.e, M.f); this.clipTo(x, l, t, m, b); x.fillStyle = "#fff"; x.fillRect(-1, -1, b.w + 2, b.h + 2); x.restore();
+      const o = g.target(this.W, this.H); g.draw("fx:mask", o, { A: out.tex, B: g.upload("genmask", this.tmp), inv: 0 }); g.draw("fx:copy", q, { A: o.tex, al: 1 }, "over"); g.free(out, o);
+    }
+    return true;
   }
   /** 遠近のついた板。箱の大きさの紙に描いてから、四角形として貼る */
   private plane(c: Ctx1, l: Layer, t: number, life: number, m: Mod, q: Target, al: number, pl: Place, b: { w: number; h: number }): void {
@@ -663,7 +687,7 @@ export class Renderer {
   private gen(c: Ctx1, l: Extract<Layer, { type: "gen" }>, t: number, m: Mod, q: Target, al: number, pl: Place): void {
     const { p } = c, g = this.g, b = boxOf(p, l, t), M = pl.M, s = this.s;
     const k = pl.H ? Math.min(2, Math.max(0.2, pl.k)) : Math.min(1.5, Math.max(0.1, Math.hypot(M.a, M.b)));
-    const w = Math.min(4096, b.w * s * k), h = Math.min(4096, b.h * s * k);
+    const lo = l.gen === "steam" ? 0.5 : 1, w = Math.min(4096, b.w * s * k * lo), h = Math.min(4096, b.h * s * k * lo); // 湯気はやわらかいので半分の細かさで足りる
     const f = g.target(w, h);
     const cs = l.colors?.length ? l.colors : ["$bg", "$a", "$b", "$c"];
     const col = (i: number) => gl3(resolve(cs[i % cs.length], p.palette));

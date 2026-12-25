@@ -215,11 +215,29 @@ export interface ImageLayer extends LayerBase {
   shadow?: { color: Color; blur?: number; x?: number; y?: number };
   /** 動画素材の始点・速さ・繰り返し */
   from?: number; speed?: Num; loopVideo?: boolean;
+  relief?: Relief;
+}
+/** 写真1枚を、奥行きの絵（map）を使って生きて見せる */
+export interface Relief {
+  /** 奥行きの絵の素材 id。赤＝手前ほど白い、緑＝動く所、青＝つや */
+  map: string;
+  /** 視点の動き（px）。d0 の奥行きは動かず、手前と奥が逆へずれる */
+  x?: Num; y?: Num; d0?: Num;
+  /** 写真そのままの明るさ（1）。下げると、lights の当たる所だけが見える */
+  amb?: Num;
+  /** 灯り。x,y は絵の左上を0・右下を1とした位置（外も可）、z は手前への高さ（絵の幅を1）、size は届く広さ */
+  lights?: { x: Num; y: Num; z?: Num; amt: Num; color?: Color; gloss?: Num; size?: Num }[];
+  /** 表面の細かいでこぼこ */
+  bump?: number;
+  /** 緑の所だけを動かす。flow＝流れる（湯・黄身）、sway＝ゆれる（麺・布）、ripple＝ゆらめく（汁の面） */
+  stir?: { type: "flow" | "sway" | "ripple"; amt: Num; speed?: number; angle?: Num; size?: number };
+  /** ピント。blur はぼけの強さ（px）、focus は合わせる奥行き 0〜1 */
+  blur?: Num; focus?: Num;
 }
 
 export type GenKind =
   | "linear" | "radial" | "mesh" | "silk" | "rays" | "stripes" | "dots" | "grid" | "floor" | "waves" | "topo" | "metaball"
-  | "caustic" | "bokeh" | "rings" | "checker" | "paper" | "leak" | "smoke" | "speed" | "scales" | "terrazzo" | "sky" | "print" | "tunnel" | "ribbons";
+  | "caustic" | "bokeh" | "rings" | "checker" | "paper" | "leak" | "smoke" | "speed" | "scales" | "terrazzo" | "sky" | "print" | "tunnel" | "ribbons" | "steam";
 export interface GenLayer extends LayerBase {
   type: "gen";
   gen: GenKind;
@@ -230,7 +248,7 @@ export interface GenLayer extends LayerBase {
 
 export interface ParticleLayer extends LayerBase {
   type: "particles";
-  kind: "confetti" | "dust" | "snow" | "sparks" | "burst" | "petals" | "bubbles" | "stars" | "shards" | "rain";
+  kind: "confetti" | "dust" | "snow" | "sparks" | "burst" | "petals" | "bubbles" | "stars" | "shards" | "rain" | "embers";
   colors?: Color[]; n?: number; size?: number; speed?: number; w?: number; h?: number; seed?: number;
 }
 
@@ -397,7 +415,9 @@ export interface Music { mood?: string; caption?: string; lyrics?: string; key?:
 export interface AudioSpec {
   bgm?: { src: string; name?: string; vol?: number; offset?: number; fadeIn?: number; fadeOut?: number;
     /** 動画の長さに合わせて、似た小節をつないで伸ばす・縮める */
-    fit?: boolean };
+    fit?: boolean;
+    /** 曲を終わらせる時刻（動画の時間）。おちの場面だけ音を消したい時など。無ければ動画の終わりまで */
+    end?: number };
   bpm: number;
   /** 最初の拍の時刻（動画の時間） */
   beat0?: number;

@@ -37,3 +37,16 @@ describe("外した部品", () => {
   });
   it("昔の作品に入っていても、知らせて読み飛ばす", () => { const r = mk([{ type: "actor", who: "suit" }, { type: "art", kind: "city" }, { type: "text", text: "残る" }]); expect(r.project.scenes[0]!.layers.map((l) => l.type)).toEqual(["text"]); expect(r.notes.length).toBeGreaterThan(0); });
 });
+
+describe("写真に奥行き・光・ゆれを付ける", () => {
+  const P = (relief: unknown) => sanitize({ hakudo: 1, w: 640, h: 360, fps: 30, scenes: [{ id: "a", dur: 2, layers: [{ id: "i", type: "image", src: "p", relief }, { id: "g", type: "gen", gen: "steam", w: 200, h: 300 }, { id: "e", type: "particles", kind: "embers" }] }], assets: ["p", "d"].map((id) => ({ id, name: id, kind: "image", mime: "image/png", w: 10, h: 10, file: id + ".png" })) } as never).project;
+  it("奥行きの絵がある時だけ残り、光は3つまで", () => {
+    const L = { x: 0.2, y: 0.3, z: 0.4, amt: 1 }, ok = P({ map: "d", x: [{ t: 0, v: 0 }, { t: 1, v: 9 }], lights: [L, L, L, L], stir: { type: "sway", amt: 3 } }).scenes[0]!.layers as unknown as Record<string, any>[];
+    expect(ok[0]!.relief.map).toBe("d"); expect(ok[0]!.relief.lights).toHaveLength(3); expect(ok[0]!.relief.stir.type).toBe("sway"); expect(ok[1]!.gen).toBe("steam"); expect(ok[2]!.kind).toBe("embers");
+    expect((P({ map: "nai" }).scenes[0]!.layers[0] as unknown as Record<string, unknown>).relief).toBeUndefined();
+  });
+  it("曲を終わらせる時刻は、正の数だけ残る", () => {
+    const q = (end: unknown) => sanitize({ hakudo: 1, w: 640, h: 360, fps: 30, scenes: [{ id: "a", dur: 2, layers: [] }], assets: [], audio: { bpm: 90, sfx: [], voice: [], bgm: { src: "song:cinema", end } } } as never).project.audio.bgm;
+    expect(q(1.5)?.end).toBe(1.5); expect(q(-3)?.end).toBeUndefined(); expect(q("x")?.end).toBeUndefined();
+  });
+});
