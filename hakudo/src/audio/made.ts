@@ -73,10 +73,12 @@ export function tidy(src: Float32Array[], sr: number, want = 0.8, only?: Hit, ho
   const ch = src.slice(0, 2).map((c) => { let m = 0; for (let i = a; i < z; i++) m += c[i]!; m /= n; const o = new Float32Array(n), fi = Math.min(Math.round(0.002 * sr), a), fo = Math.round(long ? n * 0.4 : Math.min(n * 0.2, 0.05 * sr)); for (let i = 0; i < n; i++) { const e = Math.min(1, fi ? i / fi : 1), q = Math.min(1, (n - 1 - i) / Math.max(1, fo)); o[i] = (c[i + a]! - m) * e * q * q * (3 - 2 * q); } return o; });
   // 大きさ。細かくはじける音は、とがった先を少しだけ丸めて上げる
   const gain = (g: number): void => { for (const c of ch) for (let i = 0; i < n; i++) c[i]! *= g; }, need = AIM + EAR0 - audible(ch, sr), room = dB(0.89) - dB(truePeak(ch)), up = Math.min(need, room + 3 + Math.max(0, Math.min(3, need - room - 3 - 6.9))); gain(10 ** (up / 20)); if (up > room) limit(ch, 0.89, sr);
-  const vol = +Math.min(2, 0.9 * 10 ** ((need - up) / 20)).toFixed(2); if (need - up > 11) notes.push("低い音か、とても短い音なので、スマホでは聞こえにくい");
-  const L = level(ch, sr), top = Math.max(...L), at = L.indexOf(top), half = L.findIndex((v) => v >= top * 0.5), sync = at * F <= 0.25 ? Math.min(half * F, n / sr) : 0;
+  if (need - up > 11) notes.push("低い音か、とても短い音なので、スマホでは聞こえにくい");
+  const L = level(ch, sr), top = Math.max(...L), half = L.findIndex((v) => v >= top * 0.5), sync = half * F <= 0.25 ? Math.min(half * F, n / sr) : 0; // 長く続く音は、いちばん大きい所が後ろにあっても、最初に強くなる所を合わせる
   // はっきり鳴り続ける長さ。いちばん大きい所から20dB以内の、最初から最後まで（細かく切れる音は、切れ目も入れて数える）
-  const live = +((L.findLastIndex((v) => v >= top * 0.1) - L.findIndex((v) => v >= top * 0.1) + 1) * F).toFixed(3), sum = L.filter((v) => v >= top * 0.1).length * F; if (n / sr < want * 0.4) faults.push(`全体で${(n / sr).toFixed(2)}秒しかない（頼んだのは約${want}秒）`); else if (live < hold) faults.push(`はっきり鳴るのが${live.toFixed(2)}秒だけで、短く切れて聞こえる（${hold}秒以上続いてほしい）`); else if (sum < hold * 0.25) faults.push(`途切れ途切れで、はっきり鳴る所が合わせて${sum.toFixed(2)}秒しかない`);
+  const live = +((L.findLastIndex((v) => v >= top * 0.1) - L.findIndex((v) => v >= top * 0.1) + 1) * F).toFixed(3), sum = L.filter((v) => v >= top * 0.1).length * F;
+  // 注ぐ音のように鳴り続ける物は、同じ大きさでも強く聞こえるので、少し下げる
+  const vol = +Math.min(2, 0.9 * 10 ** ((need - up - Math.max(0, Math.min(3, 2 * Math.log2(sum / 0.8)))) / 20)).toFixed(2); if (n / sr < want * 0.4) faults.push(`全体で${(n / sr).toFixed(2)}秒しかない（頼んだのは約${want}秒）`); else if (live < hold) faults.push(`はっきり鳴るのが${live.toFixed(2)}秒だけで、短く切れて聞こえる（${hold}秒以上続いてほしい）`); else if (sum < hold * 0.25) faults.push(`途切れ途切れで、はっきり鳴る所が合わせて${sum.toFixed(2)}秒しかない`);
   const out = Q.filter((_, i) => i * F < h!.from - 0.02 || i * F > h!.to + 0.02); if (out.length > 20 && all.length === 1) { const s = [...out].sort((x, y) => x - y)[Math.floor(out.length / 2)]!; if (s > h.top * 0.02) faults.push("後ろで、別の音か雑音が鳴っている"); }
   return { ch, sr, dur: n / sr, sync: +sync.toFixed(3), head: a / sr, tail: Math.max(0, (N - z) / sr), vol, live, notes, faults };
 }

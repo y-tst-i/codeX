@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readStory, storyProject } from "../../src/ai/story";
 import { sfxInfo } from "../../src/audio/library-index";
 import { audible, tidy } from "../../src/audio/made";
+import { dipTimes } from "../../src/engine/render";
 import { buildScene } from "../../src/kit/build";
 import { retempoProject } from "../../src/kit/edit";
 import { RECIPES } from "../../src/kit/recipes";
@@ -51,6 +52,14 @@ describe("届いた音を整える", () => {
   it("頭の無音の途中にある小さなプツは切る。はっきり鳴る所が短すぎる時は知らせる", () => {
     const x = join(quiet(0.05), tone(0.003, 0.018, 4000), quiet(0.047), tone(0.05, 1), quiet(0.4)), t = tidy([x], SR, 0.2)!; expect(t.head).toBeGreaterThan(0.09); expect(t.head).toBeLessThan(0.105); expect(t.sync).toBeLessThan(0.02); expect(t.faults).toEqual([]); expect(tidy([x], SR, 0.2, undefined, 0.25)!.faults.join()).toMatch(/はっきり鳴るのが0\.0\d秒だけ/); expect(tidy([x], SR, 0.6)!.faults.join()).toMatch(/しかない/);
     const soft = Float32Array.from({ length: SR }, (_, i) => 0.5 * Math.min(1, i / SR / 0.3) * Math.sin(i * 0.3)); expect(tidy([join(quiet(0.2), soft)], SR, 1)!.head).toBeLessThan(0.225); // だんだん大きくなる音の出だしは、切り落とさない
+  });
+  it("長く続く音は、あとで一番大きくなっても、最初に強くなる所を合わせる。鳴り続ける音は控えめにする", () => {
+    const pour = (sec: number): Float32Array => Float32Array.from({ length: Math.round(sec * SR) }, (_, i) => { const t = i / SR; return (t < 0.17 ? 0.14 : t < sec * 0.6 ? 0.4 : 0.5) * Math.sin(i * 0.3); }), a = tidy([pour(2.4)], SR, 2.4)!, b = tidy([pour(0.7)], SR, 0.7)!;
+    expect(a.sync).toBeGreaterThan(0.14); expect(a.sync).toBeLessThan(0.2); const lev = (t: typeof a) => audible(t.ch, t.sr) + 20 * Math.log10(t.vol); expect(lev(b) - lev(a)).toBeGreaterThan(2); expect(lev(b) - lev(a)).toBeLessThan(4);
+  });
+  it("作ってもらった音が鳴る間だけ、曲を少し下げる。手持ちの音では下げない", () => {
+    const s = { ...say, sounds: [{ of: "かりっと", need: "パンの耳を割る音", dur: 0.6, made: "oto_1", vol: 1 }, { of: "じゅわっと", sound: "crumple" }] }, r = readStory({ name: "音", style: "riso", song: null, scenes: [s] }), p = storyProject(r.story, [{ id: "oto_1", name: "x", kind: "audio", mime: "audio/wav", dur: 0.6, sync: 0.02 }]).project, c = p.audio.sfx.find((x) => x.sound === "oto_1")!;
+    expect(dipTimes(p)).toEqual([expect.objectContaining({ t: c.t, to: 0.66, soft: true })]);
   });
   it("くり返しは最初の1回、長すぎる物は切り、無音は受け取らない。割れと雑音は知らせる", () => {
     const x = tone(0.3), r = tidy([join(x, quiet(0.6), x, quiet(0.6), x)], SR, 0.4)!; expect(r.dur).toBeLessThan(0.5); expect(r.notes.join()).toContain("3回鳴っていた");

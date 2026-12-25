@@ -32,7 +32,10 @@ export function cueTimes(p: Project): (SfxCue & { at: number })[] {
 /** 音の印が見せ場の音なら、その場面。効果音の一覧（audio.sfx）には入っていない */
 export const accentScene = (p: Project, id: string): Scene | undefined => p.scenes.find((s) => s.accent && (id === s.id + "_al" || id === s.id + "_ah"));
 /** 見せ場の直前の静けさと、当たった瞬間に曲を下げる所 */
-export const dipTimes = (p: Project): NonNullable<Project["audio"]["dips"]> => { const st = sceneStarts(p); return p.scenes.flatMap((s, i) => { const a = s.accent; if (!a) return []; const T = st[i]! + (a.t ?? 0), g = Math.min(a.gap ?? 0.3, T); return [...(g > 0.02 ? [{ t: T - g, dur: g, to: 0, gap: true }] : []), { t: T, dur: 0.55, to: 1 - (a.duck ?? 0.45) }]; }); };
+export const dipTimes = (p: Project): NonNullable<Project["audio"]["dips"]> => { const st = sceneStarts(p), hit = p.scenes.flatMap((s, i) => { const a = s.accent; if (!a) return []; const T = st[i]! + (a.t ?? 0), g = Math.min(a.gap ?? 0.3, T); return [...(g > 0.02 ? [{ t: T - g, dur: g, to: 0, gap: true }] : []), { t: T, dur: 0.55, to: 1 - (a.duck ?? 0.45) }]; });
+  // この動画のために作ってもらった音が鳴る間は、曲を少しだけ下げて、埋もれないようにする
+  const own = cueTimes(p).flatMap((c) => { const a = p.assets.find((x) => x.id === c.sound && x.kind === "audio"); return a?.dur && p.scenes.some((s) => s.id === c.sc && s.need?.some((n) => n.made === c.sound)) ? [{ t: c.at, dur: Math.max(0.1, a.dur * 0.75 - (a.sync ?? 0)), to: 0.66, soft: true }] : []; });
+  return [...hit, ...own]; };
 export const duration = (p: Project): number => p.scenes.reduce((s, x) => s + x.dur, 0);
 /** コマの時刻が場面の切れ目にほぼ重なる時は、切れ目ちょうどにそろえる。小数の端数でわずかに手前になると、次の場面の中身がまだ出ておらず、1コマだけ空になる */
 export const onCut = (st: number[], t: number): number => st.find((s) => Math.abs(s - t) < 1e-6) ?? t;

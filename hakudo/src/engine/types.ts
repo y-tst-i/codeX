@@ -429,7 +429,7 @@ export interface AudioSpec {
   voice: Voice[];
   sfxVol?: number; voiceVol?: number; duck?: number; lufs?: number;
   /** 曲を下げる所（動画の時間）。音を混ぜる時に、場面の accent から作る。gap=true は効果音の余韻も止める */
-  dips?: { t: number; dur: number; to: number; gap?: boolean }[];
+  dips?: { t: number; dur: number; to: number; gap?: boolean; /** ゆるく下げる */ soft?: boolean }[];
   /** 吹き込みの設定 */
   narr?: Narr;
   /** ACE-Step に渡す、この動画専用の曲の指示 */

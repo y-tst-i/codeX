@@ -39,7 +39,7 @@ export function mixdown(a: AudioSpec, dur: number, S: MixSource, from = 0, cues:
   // 見せ場の前後で曲を下げる。ふちは耳障りにならないよう滑らかに
   let dip: Float32Array | null = null; const gaps = (a.dips ?? []).filter((q) => q.gap);
   const dive = (q: { t: number; dur: number; to: number }, T: number, inn: number, out: number): number => { const x = T - q.t; if (x < -inn || x > q.dur + out) return 1; const k = x < 0 ? 1 + x / inn : x <= q.dur ? 1 : 1 - (x - q.dur) / out; return 1 - (1 - q.to) * k * k * (3 - 2 * k); };
-  if (a.dips?.length) { dip = new Float32Array(n); for (let i = 0; i < n; i++) { const T = from + i / SR; let g = 1; for (const q of a.dips) g = Math.min(g, q.gap ? dive(q, T, 0.05, 0.004) : dive(q, T, 0.004, 0.5)); dip[i] = g; } }
+  if (a.dips?.length) { dip = new Float32Array(n); for (let i = 0; i < n; i++) { const T = from + i / SR; let g = 1; for (const q of a.dips) g = Math.min(g, q.gap ? dive(q, T, 0.05, 0.004) : dive(q, T, q.soft ? 0.08 : 0.004, 0.5)); dip[i] = g; } }
   const b = a.bgm, bp = b && S.pcm(b.src);
   if (b && bp) {
     const g = trimTo(bp, -16) * (b.vol ?? 1), k = bp.sr / SR, len = bp.ch[0]!.length, l = bp.ch[0]!, r = bp.ch[1] ?? l, fi = (b.fadeIn ?? 0) * SR, fo = Math.max(1, (b.fadeOut ?? 1.2) * SR), fin = Math.min(dur, b.end ?? dur), tot = fin * SR, ps = arrange(bp, a, fin), X = 0.035 * SR, Z = 0.002 * SR;
