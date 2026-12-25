@@ -22,11 +22,14 @@ import { brandFile } from "../engine/brand";
 import { inlineBrand, loadBrand, tellBrand } from "./brand";
 import { load } from "./load";
 import { look, readRef } from "./look";
+import { picsCommand } from "./pics";
+import { sizeOf } from "./png";
 import { soundsCommand } from "./sounds";
 import { resizeProject } from "../kit/edit";
 import { shapeSize, SHAPES, type Shape } from "../kit/shape";
 import { withSong } from "../kit/song";
 import { RETIRED, soundNotes, soundSheet, usedSounds } from "../kit/sound";
+import { picNotes, spare } from "../kit/picture";
 import { wishNotes } from "../kit/wish";
 import { styleOf } from "../kit/styles";
 import { makeTemplate, TEMPLATES } from "../kit/templates";
@@ -37,10 +40,10 @@ const shape = ((): Shape | undefined => { const i = rest.indexOf("--shape"); if 
 const MIME: Record<string, [AssetMeta["kind"], string]> = { png: ["image", "image/png"], jpg: ["image", "image/jpeg"], jpeg: ["image", "image/jpeg"], webp: ["image", "image/webp"], svg: ["image", "image/svg+xml"], mp4: ["video", "video/mp4"], webm: ["video", "video/webm"], mov: ["video", "video/quicktime"], mp3: ["audio", "audio/mpeg"], wav: ["audio", "audio/wav"], m4a: ["audio", "audio/mp4"], ogg: ["audio", "audio/ogg"] };
 type FileAsset = AssetMeta & { file?: string };
 function read(f: string): { p: Project; notes: string[]; assets: FileAsset[] } {
-  const x = (() => { try { return load(f); } catch (e) { return die((e as Error).message); } })() as Record<string, unknown>, notes: string[] = [], files = (Array.isArray(x.assets) ? x.assets : []) as { id?: string; file?: string; name?: string; sync?: number; dur?: number }[];
-  // 届いた効果音（oto_番号）のファイルだけは、無くなっていても止めない。仮の音か無音に戻して、知らせる
-  const at = (g: string): string => (isAbsolute(g) ? g : join(dirname(resolve(f)), g)), lost = files.filter((a) => typeof a.file === "string" && /^oto_\d+$/.test(a.id ?? "") && !existsSync(at(a.file))); for (const a of lost) notes.push(`この動画の音「${a.name ?? a.id}」のファイル（${a.file}）がありません。届く前の状態に戻しました`); if (lost.length) x.assets = files.filter((a) => !lost.includes(a));
-  const assets = files.filter((a) => typeof a.file === "string" && a.id && !lost.includes(a)).map((a): FileAsset => { const e = extname(a.file!).slice(1).toLowerCase(), m = MIME[e]; if (!m) die(`素材 ${a.file} の形式には対応していません`); const abs = isAbsolute(a.file!) ? a.file! : join(dirname(resolve(f)), a.file!); if (!existsSync(abs)) die(`素材 ${a.file} がありません`); return { id: a.id!, name: a.name ?? basename(a.file!), kind: m![0], mime: m![1], file: abs, ...(typeof a.sync === "number" ? { sync: a.sync } : {}), ...(typeof a.dur === "number" ? { dur: a.dur } : {}) }; });
+  const x = (() => { try { return load(f); } catch (e) { return die((e as Error).message); } })() as Record<string, unknown>, notes: string[] = [], files = (Array.isArray(x.assets) ? x.assets : []) as { id?: string; file?: string; name?: string; sync?: number; dur?: number; what?: string }[];
+  // 届いた効果音（oto_番号）と画像（gazo_番号）のファイルだけは、無くなっていても止めない。届く前の状態に戻して、知らせる
+  const at = (g: string): string => (isAbsolute(g) ? g : join(dirname(resolve(f)), g)), lost = files.filter((a) => typeof a.file === "string" && /^(oto|gazo)_\d+$/.test(a.id ?? "") && !existsSync(at(a.file))); for (const a of lost) notes.push(`この動画の${/^gazo/.test(a.id!) ? "画像" : "音"}「${a.name ?? a.id}」のファイル（${a.file}）がありません。届く前の状態に戻しました`); if (lost.length) x.assets = files.filter((a) => !lost.includes(a));
+  const assets = files.filter((a) => typeof a.file === "string" && a.id && !lost.includes(a)).map((a): FileAsset => { const e = extname(a.file!).slice(1).toLowerCase(), m = MIME[e]; if (!m) die(`素材 ${a.file} の形式には対応していません`); const abs = isAbsolute(a.file!) ? a.file! : join(dirname(resolve(f)), a.file!); if (!existsSync(abs)) die(`素材 ${a.file} がありません`); return { id: a.id!, name: a.name ?? basename(a.file!), kind: m![0], mime: m![1], file: abs, ...(typeof a.sync === "number" ? { sync: a.sync } : {}), ...(typeof a.dur === "number" ? { dur: a.dur } : {}), ...(typeof a.what === "string" ? { what: a.what.slice(0, 120) } : {}), ...(m![0] === "image" ? sizeOf(abs) ?? {} : {}) }; });
   const full = x.hakudo === 1 && Array.isArray(x.scenes) && (x.scenes as { layers?: unknown }[]).every((s) => Array.isArray(s.layers));
   // 会社の設定。ファイルの名前でも、中身をそのまま書いてもよい
   if (typeof x.brand === "string") { const b = x.brand; x.brand = loadBrand(isAbsolute(b) ? b : join(dirname(resolve(f)), b), die); } else if (x.brand && typeof x.brand === "object") x.brand = inlineBrand(x.brand as Record<string, unknown>, dirname(resolve(f)), die);
@@ -69,18 +72,20 @@ function song(f: string): Song {
 const out = (p: Project, assets: FileAsset[]): string => JSON.stringify({ ...p, assets: p.assets.map((a) => ({ ...a, ...(assets.find((x) => x.id === a.id)?.file ? { file: assets.find((x) => x.id === a.id)!.file } : {}) })) });
 /** 渡す時に伝える、まだ無い音と、次の動画のための控え */
 const tellSounds = (p: Project): void => { const N = wishNotes(p); if (N.length) console.log("この動画だけの音で、まだ頼む物\n" + N.map((n) => "  " + n).join("\n")); const U = usedSounds(p); if (U.length) console.log(`音の控え（次の動画の --before に書く）：${U.join(",")}`); };
+/** 渡す時に伝える、まだ無い画像 */
+const tellPics = (p: Project): void => { const N = picNotes(p); if (N.length) console.log("この動画だけの画像で、まだ頼む物（このままでも動画は完成する。頼み文は pics 台本.json 頼み文.txt）\n" + N.map((n) => "  " + n).join("\n")); };
 switch (cmd) {
   case "guide": console.log(storyGuide()); break;
   case "layers": console.log(LAYER_DOC); break;
   case "list": { const L: Record<string, () => string> = { recipes: recipeDoc, styles: styleDoc, songs: songDoc, sfx: () => SFX.filter((s) => !RETIRED.has(s.id)).map((s) => `${s.id}｜${s.label}`).join("\n"), fonts: () => FONTS.map((f) => `${f.family}（${f.tag}）`).join("\n"), templates: () => TEMPLATES.map((t) => `${t.id}｜${t.name}：${t.use}`).join("\n") }; console.log(L[rest[0] ?? "recipes"]?.() ?? die("recipes / styles / songs / sfx / fonts / templates のどれかを指定してください")); break; }
   case "template": { const t = TEMPLATES.find((x) => x.id === rest[0]) ?? die("その見本はありません（list templates で見られます）"); writeFileSync(resolve(rest[1] ?? `${t!.id}.json`), JSON.stringify(makeTemplate(t!.id))); console.log("✓", rest[1] ?? `${t!.id}.json`); break; }
-  case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); const F = inspect(r.p), K = starNote(r.p); if (K) console.log("\n" + (K.ok ? "★ " : "✗ ") + K.text); if (F.length) console.log("\n見る人が困る所（✗は必ず直す。▲はたぶん直す。△は気にとめる）\n" + F.map(say).join("\n")); const v = review(r.p), b = blanks(r.p), H = heroes(r.p); if (H.length) console.log("\n使っている飾りの絵（題材とつながる理由を言えない物は、替えるか外す）\n" + H.map((h) => `  ${h.i + 1}番目　${h.name}`).join("\n")); if (v.length) console.log("\n演出で気になる所（直すか、わざとなら理由を持って残す）\n" + v.map((n) => "◇ " + n).join("\n")); console.log("\n音（画面の何の音か。答えられない物は外す）\n" + soundSheet(r.p).map((n) => "  " + n).join("\n")); const W = soundNotes(r.p); if (W.length) console.log("\n音で気になる所\n" + W.map((n) => "◇ " + n).join("\n")); const N = wishNotes(r.p); if (N.length) console.log("\nこの動画のために作ってもらう音（頼み文は sounds で出す。届くまでは、このままで完成する）\n" + N.map((n) => "  " + n).join("\n")); if (b.length) console.log("\n差し替えてもらう所\n" + b.map((n) => "○ " + n).join("\n")); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
+  case "check": { const r = read(rest[0] ?? die("ファイルを指定してください")!); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); const F = inspect(r.p), K = starNote(r.p); if (K) console.log("\n" + (K.ok ? "★ " : "✗ ") + K.text); if (F.length) console.log("\n見る人が困る所（✗は必ず直す。▲はたぶん直す。△は気にとめる）\n" + F.map(say).join("\n")); const v = review(r.p), b = blanks(r.p), H = heroes(r.p); if (H.length) console.log("\n使っている飾りの絵（題材とつながる理由を言えない物は、替えるか外す）\n" + H.map((h) => `  ${h.i + 1}番目　${h.name}`).join("\n")); if (v.length) console.log("\n演出で気になる所（直すか、わざとなら理由を持って残す）\n" + v.map((n) => "◇ " + n).join("\n")); console.log("\n音（画面の何の音か。答えられない物は外す）\n" + soundSheet(r.p).map((n) => "  " + n).join("\n")); const W = soundNotes(r.p); if (W.length) console.log("\n音で気になる所\n" + W.map((n) => "◇ " + n).join("\n")); const N = wishNotes(r.p); if (N.length) console.log("\nこの動画のために作ってもらう音（頼み文は sounds で出す。届くまでは、このままで完成する）\n" + N.map((n) => "  " + n).join("\n")); const G = picNotes(r.p); if (G.length) console.log("\nこの動画のために作ってもらう画像（頼み文は pics で出す。届くまでは、このままで完成する）\n" + G.map((n) => "  " + n).join("\n")); if (b.length) console.log("\n差し替えてもらう所\n" + b.map((n) => "○ " + n).join("\n")); if (rest[1]) { writeFileSync(resolve(rest[1]), out(r.p, r.assets)); console.log("✓", rest[1]); } break; }
   case "html": {
     // 作品を埋め込んだ、開けばそのまま編集・書き出しできる1ファイルを作る
-    if (!rest[0] || !rest[1]) die("使い方: html 台本.json 出力.html"); const r = read(rest[0]!), pics = r.p.assets.filter((a) => a.data), app = [join(HERE, "../assets/HAKUDO.html"), join(HERE, "HAKUDO.html"), join(HERE, "../../dist/HAKUDO.html"), join(HERE, "../dist/HAKUDO.html")].find((f) => existsSync(f)) ?? die("HAKUDO.html がありません");
+    if (!rest[0] || !rest[1]) die("使い方: html 台本.json 出力.html"); const r = read(rest[0]!), old = spare(r.p); if (old.size) { r.p.assets = r.p.assets.filter((a) => !old.has(a.id)); r.assets = r.assets.filter((a) => !old.has(a.id)); } const pics = r.p.assets.filter((a) => a.data), app = [join(HERE, "../assets/HAKUDO.html"), join(HERE, "HAKUDO.html"), join(HERE, "../../dist/HAKUDO.html"), join(HERE, "../dist/HAKUDO.html")].find((f) => existsSync(f)) ?? die("HAKUDO.html がありません");
     const esc = (s: string) => s.replace(/</g, "\\u003c"), as = Object.fromEntries([...r.assets.map((a) => [a.id, `data:${a.mime};base64,${readFileSync(a.file!).toString("base64")}`]), ...pics.map((a) => [a.id, a.data!])]), h = readFileSync(app!, "utf8"), i = h.lastIndexOf("</body>");
     const tag = `<script type="application/json" id="hk-project">${esc(JSON.stringify({ ...r.p, assets: r.p.assets.map(({ data: _d, ...a }) => a) }))}</script>` + (Object.keys(as).length ? `<script type="application/json" id="hk-assets">${esc(JSON.stringify(as))}</script>` : ""), page = h.slice(0, i) + tag + h.slice(i), mb = Buffer.byteLength(page) / 1048576;
-    writeFileSync(resolve(rest[1]!), page); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); console.log(`✓ ${rest[1]}  ${mb.toFixed(1)}MB${mb > 16 ? "（16MB を超えたので、アーティファクトには載せられません。素材を小さくしてください）" : ""}`); tellSounds(r.p); break;
+    writeFileSync(resolve(rest[1]!), page); console.log(sum(r.p)); for (const n of r.notes) console.log("・" + n); console.log(`✓ ${rest[1]}  ${mb.toFixed(1)}MB${mb > 16 ? "（16MB を超えたので、アーティファクトには載せられません。素材を小さくしてください）" : ""}`); tellSounds(r.p); tellPics(r.p); break;
   }
   case "brand": {
     // 会社の設定を確かめて、ロゴの絵まで入った1つのファイルにする
@@ -106,6 +111,7 @@ switch (cmd) {
     catch (e) { if (!(e instanceof SpaceError)) throw e; console.error(`✗ ${e.message}\n・続けて頼み直さず、ブラウザで作る（references/song.md の2）か、指示書を渡す方に切り替えてください`); process.exit(3); } break;
   }
   case "sounds": await soundsCommand(rest, read, die, out); break;
+  case "pics": picsCommand(rest, read, die, out); break;
   case "music": {
     // できた曲の拍を調べて、場面の切れ目を合わせる。何曲かある時は、合う1曲を選ぶ
     if (rest.length < 3) die("使い方: music 台本.json 曲のファイル… 出力.json"); const o = rest.at(-1)!; if (extname(o).toLowerCase() !== ".json") die("最後に、出力する .json の名前を書いてください"); const r = read(rest[0]!), want = { bpm: aceOrder(r.p, r.p.audio.music ?? {}, moodOf(r.p)).bpm, dur: r.p.scenes.reduce((a, s) => a + s.dur, 0) };
@@ -161,6 +167,10 @@ switch (cmd) {
   sounds <台本.json> <届いた音…> <出力.json>   届いた音（ファイル・フォルダ・zip）を整えて、決めた所に入れる
   sounds <台本.json> --again <番号> [だめな点] [頼み直し文.txt]   だめだった1つだけの、頼み直し文を出す
   sounds <台本.json> --before <前の動画か、音の id> [出力.json]   小さな音を、前の動画と違う物にする
+  pics <台本.json> [頼み文.txt]   足りない画像（変わった後の姿・大きい背景・空いた写真の枠）を見つけて、頼み文を出す
+  pics <台本.json> <届いた画像…> <出力.json>   届いた画像（ファイル・フォルダ・zip）の透けと縁を直し、測って入れる
+  pics <台本.json> --again <番号> [だめな点] [頼み直し文.txt]   だめだった1枚だけの、頼み直し文を出す
+  pics --clean <画像…> <フォルダ>   台本なしで、もらった画像の透けと縁を直すだけ
   lines <台本.json> [出力.txt]   読み上げる文だけを取り出す（AivisSpeech の「テキスト読み込み」に使う）
   voice <台本.json> <出力.json> --wav <フォルダ>   書き出した WAV を場面に入れ、長さを合わせる
                                 --aivis [--speaker 番号] [--cast "母=番号"]   このパソコンの AivisSpeech に読ませる

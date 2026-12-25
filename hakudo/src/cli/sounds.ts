@@ -25,9 +25,9 @@ function decode(name: string, b: Buffer, die: Die): Got {
   if (!o?.length) return die(`${name} は、音として読めませんでした（中身が壊れているか、音の入っていないファイルです）`);
   const n = Math.floor(o.length / 8), L = new Float32Array(n), R = new Float32Array(n); for (let i = 0; i < n; i++) { L[i] = o.readFloatLE(i * 8); R[i] = o.readFloatLE(i * 8 + 4); } return { name, ch: [L, R], sr: 48000, bytes: b.length };
 }
-function unzip(b: Buffer, name: string, die: Die): { name: string; b: Buffer }[] {
+export function unzip(b: Buffer, name: string, die: Die, want = SOUND): { name: string; b: Buffer }[] {
   let e = b.length - 22; while (e >= 0 && b.readUInt32LE(e) !== 0x06054b50) e--; if (e < 0) return die(`${name} を開けませんでした`); const o: { name: string; b: Buffer }[] = []; let p = b.readUInt32LE(e + 16);
-  for (let n = b.readUInt16LE(e + 10); n--; ) { const m = b.readUInt16LE(p + 10), cs = b.readUInt32LE(p + 20), nl = b.readUInt16LE(p + 28), f = b.toString("utf8", p + 46, p + 46 + nl), at = b.readUInt32LE(p + 42), d = at + 30 + b.readUInt16LE(at + 26) + b.readUInt16LE(at + 28), raw = b.subarray(d, d + cs); if (SOUND.test(f) && !/(^|\/)(\.|__MACOSX)/.test(f)) o.push({ name: basename(f), b: m ? inflateRawSync(raw, { maxOutputLength: 1 << 28 }) : raw }); p += 46 + nl + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32); }
+  for (let n = b.readUInt16LE(e + 10); n--; ) { const m = b.readUInt16LE(p + 10), cs = b.readUInt32LE(p + 20), nl = b.readUInt16LE(p + 28), f = b.toString("utf8", p + 46, p + 46 + nl), at = b.readUInt32LE(p + 42), d = at + 30 + b.readUInt16LE(at + 26) + b.readUInt16LE(at + 28), raw = b.subarray(d, d + cs); if (want.test(f) && !/(^|\/)(\.|__MACOSX)/.test(f)) o.push({ name: basename(f), b: m ? inflateRawSync(raw, { maxOutputLength: 1 << 28 }) : raw }); p += 46 + nl + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32); }
   return o;
 }
 const number = (f: string): number | undefined => { const m = /(?:^|[^a-z])oto[\s_-]*0*(\d{1,2})/i.exec(f) ?? /^0*(\d{1,2})(?=\D)/.exec(f) ?? /(\d{1,2})番/.exec(f); return m ? Number(m[1]) : undefined; };
@@ -64,7 +64,7 @@ function patchProject(p: Project, w: Wish, id: string, vol: number | undefined, 
 }
 
 /** Windows のメモ帳でも読める形で書く */
-const sheet = (f: string, s: string): void => writeFileSync(resolve(f), "\ufeff" + s.replace(/\n/g, "\r\n") + "\r\n");
+export const sheet = (f: string, s: string): void => writeFileSync(resolve(f), "\ufeff" + s.replace(/\n/g, "\r\n") + "\r\n");
 export async function soundsCommand(rest: string[], read: Read, die: Die, write: (p: Project, a: FileAsset[]) => string): Promise<void> {
   const g = rest.indexOf("--again"), again = g >= 0 ? rest.splice(g, 2)[1] ?? die("--again の後に、頼み直す音の番号を書いてください") : undefined, b = rest.indexOf("--before"), prev = b >= 0 ? rest.splice(b, 2)[1] ?? die("--before の後に、前の動画の台本・HTML か、音の id を書いてください") : undefined, src = rest[0] ?? die("使い方: sounds 台本.json [頼み文.txt] ／ sounds 台本.json 届いた音… 出力.json ／ sounds 台本.json --before 前の動画 [出力.json]");
   const raw = load(src) as Obj, full = raw.hakudo === 1, o = rest.length > 1 ? rest.at(-1)! : undefined;

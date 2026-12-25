@@ -380,6 +380,8 @@ export interface Scene {
   star?: { of: string; what?: string };
   /** この動画のために作ってもらう音（t は場面の頭から）。made は、届いて入っている音の素材の id */
   need?: { t: number; of: string; what: string; dur?: number; made?: string; /** 作り方を考え直してもらう、難しい音 */ hard?: boolean; /** はっきり鳴り続けてほしい秒数 */ hold?: number; /** 聞いて決める、合格の条件 */ pass?: string; /** 入っている音の、だめな点。頼み直す */ fault?: string }[];
+  /** この動画のために作ってもらう画像（kit/picture.ts）。空の並びは「この場面では頼まない」。to=置く所 swap=前の姿から入れ替わる ref=見本に添える素材 was=替えた元の素材 temp=届くまで出しておく絵の tag made=届いて入っている素材の id */
+  pics?: { t: number; of: string; what: string; as?: "thing" | "back" | "photo"; to?: string; swap?: boolean; ref?: string; was?: string; thing?: string; view?: string; temp?: string; clear?: boolean; hard?: boolean; pass?: string; made?: string; fault?: string }[];
   /** わざと止めて見せる場面の、理由 */
   still?: string;
   /** 会社のロゴを、この場面のすみに出すか。書かなければ会社の設定どおり */
@@ -436,7 +438,7 @@ export interface AudioSpec {
 
 export interface CaptionStyle { on?: boolean; preset?: string; size?: number; y?: number; font?: string; color?: Color; em?: Color; box?: Color; stroke?: Color }
 
-export interface AssetMeta { id: string; name: string; kind: "image" | "video" | "audio" | "font" | "svg"; mime: string; w?: number; h?: number; dur?: number; family?: string; /** 効果音の、当たる瞬間（秒） */ sync?: number; /** ファイルの中身（data: の文字）。開く時に取り出して外す */ data?: string }
+export interface AssetMeta { id: string; name: string; kind: "image" | "video" | "audio" | "font" | "svg"; mime: string; w?: number; h?: number; dur?: number; family?: string; /** 効果音の、当たる瞬間（秒） */ sync?: number; /** 何の絵か（画像を頼む時の説明に使う） */ what?: string; /** 引き伸ばしてある絵の、元の細かさの横（px） */ real?: number; /** ファイルの中身（data: の文字）。開く時に取り出して外す */ data?: string }
 
 export interface Project {
   hakudo: 1;
@@ -447,6 +449,8 @@ export interface Project {
   style?: string;
   palette: Palette;
   fonts: FontSet;
+  /** 作ってもらう画像の、そろえる見た目（光・色・質感） */
+  look?: string;
   /** 会社の設定 */
   brand?: Brand;
   scenes: Scene[];
